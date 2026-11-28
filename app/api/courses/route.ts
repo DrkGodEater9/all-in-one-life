@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withAuth } from "@/lib/auth";
-import { created, ok } from "@/lib/http";
+import { ApiError, created, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import { computeProgress, courseFields, emptyToNull } from "./_lib";
 
@@ -8,10 +8,16 @@ const createSchema = z.object(courseFields);
 
 /** GET /api/courses — cursos con su avance calculado (sin exponer la contraseña). */
 export const GET = withAuth(async () => {
-  const courses = await prisma.course.findMany({
-    orderBy: { createdAt: "desc" },
-    include: { nodes: { select: { id: true, parentId: true, done: true } } },
-  });
+  // TEMPORAL (diagnóstico): mostrar la causa real del fallo en pantalla.
+  const courses = await prisma.course
+    .findMany({
+      orderBy: { createdAt: "desc" },
+      include: { nodes: { select: { id: true, parentId: true, done: true } } },
+    })
+    .catch((e: unknown) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      throw new ApiError(500, `DIAG: ${msg.slice(-600)}`);
+    });
   return ok(
     courses.map(({ nodes, credPassword, ...course }) => ({
       ...course,
