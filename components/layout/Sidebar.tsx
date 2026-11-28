@@ -12,6 +12,8 @@ import {
   Home,
   Lightbulb,
   NotebookPen,
+  PanelLeftClose,
+  PanelLeftOpen,
   Salad,
   Settings,
   Wallet,
@@ -52,44 +54,72 @@ export function isNavItemActive(pathname: string | null, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
-function NavLink({ item, active }: { item: NavItem; active: boolean }) {
+function NavLink({
+  item,
+  active,
+  collapsed = false,
+}: {
+  item: NavItem;
+  active: boolean;
+  collapsed?: boolean;
+}) {
   const Icon = item.icon;
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
+      title={collapsed ? item.label : undefined}
+      aria-label={collapsed ? item.label : undefined}
       className={cn(
         "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
+        collapsed && "justify-center",
         active
           ? "bg-accent-soft text-accent"
           : "text-text-2 hover:bg-surface-2 hover:text-text"
       )}
     >
       <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-      <span className="truncate">{item.label}</span>
+      {!collapsed && <span className="truncate">{item.label}</span>}
     </Link>
   );
 }
 
-export function Sidebar() {
+export interface SidebarProps {
+  collapsed?: boolean;
+  onToggle?: () => void;
+}
+
+export function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[240px] flex-col border-r border-border bg-surface md:flex">
-      <div className="flex h-14 shrink-0 items-center px-5">
+    <aside
+      className={cn(
+        "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-border bg-surface transition-[width] duration-200 md:flex",
+        collapsed ? "w-[68px]" : "w-[240px]"
+      )}
+    >
+      <div
+        className={cn(
+          "flex h-14 shrink-0 items-center",
+          collapsed ? "justify-center px-3" : "px-5"
+        )}
+      >
         <Link
           href="/"
+          title="Personal OS"
           className="text-xl tracking-tight text-text transition-colors hover:text-accent"
         >
-          Personal OS
+          {collapsed ? "P" : "Personal OS"}
         </Link>
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-3 py-2">
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.href}
             item={item}
+            collapsed={collapsed}
             active={isNavItemActive(pathname, item.href)}
           />
         ))}
@@ -98,12 +128,41 @@ export function Sidebar() {
       <div className="shrink-0 border-t border-border px-3 py-3">
         <NavLink
           item={SETTINGS_ITEM}
+          collapsed={collapsed}
           active={isNavItemActive(pathname, SETTINGS_ITEM.href)}
         />
-        <div className="mt-2 flex items-center justify-between gap-2 px-2.5 pt-2">
-          <span className="truncate text-xs text-text-3">Cuenta personal</span>
+        <div
+          className={cn(
+            "mt-2 flex items-center gap-2 px-2.5 pt-2",
+            collapsed ? "flex-col" : "justify-between"
+          )}
+        >
+          {!collapsed && (
+            <span className="truncate text-xs text-text-3">Cuenta personal</span>
+          )}
           <ThemeToggle />
         </div>
+        {onToggle && (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={collapsed ? "Expandir menú" : "Contraer menú"}
+            title={collapsed ? "Expandir menú" : "Contraer menú"}
+            className={cn(
+              "mt-2 flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-text-2 transition-colors hover:bg-surface-2 hover:text-text",
+              collapsed && "justify-center"
+            )}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            ) : (
+              <>
+                <PanelLeftClose className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Contraer</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
     </aside>
   );
