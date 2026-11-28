@@ -58,6 +58,7 @@ const ROOT_MODELS = new Set([
   "ProjectTag",
   "BlogPost",
   "Concept",
+  "Course",
   "JobPortal",
   "JobApplication",
   "ApiToken",
@@ -83,6 +84,7 @@ const CHILD_SCOPE: Record<string, (userId: string) => Where> = {
   ProjectNote: (userId) => ({ project: { userId } }),
   ProjectLink: (userId) => ({ project: { userId } }),
   BlogLink: (userId) => ({ post: { userId } }),
+  CourseNode: (userId) => ({ course: { userId } }),
 };
 
 /** Modelos compartidos a propósito (sin dueño). */

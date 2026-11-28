@@ -9,6 +9,7 @@ import {
   Calendar,
   CircleCheck,
   Dumbbell,
+  GraduationCap,
   Home,
   Lightbulb,
   NotebookPen,
@@ -39,6 +40,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/projects", label: "Proyectos", icon: Lightbulb },
   { href: "/blog", label: "Blog", icon: NotebookPen },
   { href: "/concepts", label: "Conceptos", icon: BookOpen },
+  { href: "/courses", label: "Cursos", icon: GraduationCap },
   { href: "/jobs", label: "Empleo", icon: Briefcase },
 ];
 

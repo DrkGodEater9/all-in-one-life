@@ -671,3 +671,47 @@ model ApiToken {
 
   @@index([userId])
 }
+
+// ── Cursos (becas/rutas con grupos y subgrupos infinitos) ─────────────────
+model Course {
+  /// Dueño de la fila (auth.users.id de Supabase). Lo rellena lib/db.ts solo.
+  userId      String   @default("")
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  /// URL de una imagen de portada (opcional).
+  imageUrl    String?
+  /// Credenciales de acceso a la plataforma, para no olvidarlas.
+  platformUrl String?
+  credUser    String?
+  credPassword String?
+  credNotes   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  nodes CourseNode[]
+
+  @@index([userId])
+}
+
+/// Árbol de grupos/ítems de un curso: cualquier nodo puede tener hijos sin
+/// límite de profundidad. El avance se calcula sobre las hojas.
+model CourseNode {
+  id       Int     @id @default(autoincrement())
+  courseId Int
+  parentId Int?
+  title    String
+  done     Boolean @default(false)
+  /// Qué aprendí (notas libres, en cualquier nivel).
+  learned  String?
+  position Int     @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course   Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  parent   CourseNode?  @relation("CourseTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children CourseNode[] @relation("CourseTree")
+
+  @@index([courseId])
+  @@index([parentId])
+}
