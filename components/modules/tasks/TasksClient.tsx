@@ -26,7 +26,7 @@ import {
 } from "./constants";
 import { isOverdue } from "./format";
 import { EisenhowerMatrix } from "./EisenhowerMatrix";
-import { KanbanBoard } from "./KanbanBoard";
+import { GroupBoard } from "./GroupBoard";
 import { TaskList } from "./TaskList";
 import { TaskDialog, type TaskFormPayload } from "./TaskDialog";
 import { nextStatus } from "./TaskCard";
@@ -212,6 +212,75 @@ export function TasksClient() {
     []
   );
 
+  /**
+   * Mover una card a otro grupo = cambiar su etiqueta principal. La tarea
+   * conserva sus demás etiquetas; al soltar en "Sin grupo" se limpian todas.
+   */
+  const handleMoveToGroup = React.useCallback(
+    async (task: TaskDTO, labelId: number | null) => {
+      const previousLabels = task.labels;
+      const nextLabels: TaskLabelDTO[] =
+        labelId === null
+          ? []
+          : [
+              ...labels
+                .filter((l) => l.id === labelId)
+                .map(({ id, name, color }) => ({ id, name, color })),
+              ...previousLabels.slice(1).filter((l) => l.id !== labelId),
+            ];
+
+      setTasks((current) =>
+        current.map((item) =>
+          item.id === task.id ? { ...item, labels: nextLabels } : item
+        )
+      );
+
+      try {
+        const updated = await api.patch<TaskDTO>(`/tasks/${task.id}`, {
+          labelIds: nextLabels.map((l) => l.id),
+        });
+        setTasks((current) =>
+          current.map((item) => (item.id === updated.id ? updated : item))
+        );
+      } catch (error) {
+        setTasks((current) =>
+          current.map((item) =>
+            item.id === task.id ? { ...item, labels: previousLabels } : item
+          )
+        );
+        toast({
+          variant: "destructive",
+          title: "No se pudo mover la tarea",
+          description: errorMessage(error, "El cambio se revirtió."),
+        });
+      }
+    },
+    [labels]
+  );
+
+  const handleQuickAdd = React.useCallback(
+    async (title: string, labelId: number | null): Promise<boolean> => {
+      try {
+        await api.post<TaskDTO>("/tasks", {
+          title,
+          quadrant: "schedule",
+          status: "pending",
+          labelIds: labelId === null ? [] : [labelId],
+        });
+        await refresh();
+        return true;
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          title: "No se pudo crear la tarea",
+          description: errorMessage(error, "Inténtalo de nuevo."),
+        });
+        return false;
+      }
+    },
+    [refresh]
+  );
+
   const handleSubmit = React.useCallback(
     async (payload: TaskFormPayload, task: TaskDTO | null): Promise<boolean> => {
       const body = {
@@ -313,9 +382,9 @@ export function TasksClient() {
               <List />
               Lista
             </TabsTrigger>
-            <TabsTrigger value="kanban">
+            <TabsTrigger value="board">
               <Columns3 />
-              Kanban
+              Tablero
             </TabsTrigger>
           </TabsList>
 
@@ -349,11 +418,14 @@ export function TasksClient() {
           />
         </TabsContent>
 
-        <TabsContent value="kanban">
-          <KanbanBoard
-            tasks={tasks}
+        <TabsContent value="board">
+          <GroupBoard
+            tasks={openTasks}
+            labels={labels}
             loading={loading}
-            onSetStatus={handleSetStatus}
+            onMoveToGroup={handleMoveToGroup}
+            onCreateGroup={handleCreateLabel}
+            onQuickAdd={handleQuickAdd}
             onOpen={openEdit}
             onAdvanceStatus={handleAdvanceStatus}
             onDelete={handleDelete}
