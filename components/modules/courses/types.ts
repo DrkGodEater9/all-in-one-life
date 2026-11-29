@@ -23,6 +23,7 @@ export interface CourseNode {
   title: string;
   done: boolean;
   learned: string | null;
+  url: string | null;
   position: number;
 }
 

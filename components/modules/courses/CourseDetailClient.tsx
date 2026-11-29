@@ -14,6 +14,7 @@ import {
   FolderPlus,
   GraduationCap,
   KeyRound,
+  Link2,
   NotebookPen,
   Pencil,
   Plus,
@@ -207,6 +208,7 @@ interface NodeActions {
   add: (parentId: number | null, title: string) => Promise<void>;
   rename: (node: TreeNode, title: string) => Promise<void>;
   saveLearned: (node: TreeNode, learned: string) => Promise<void>;
+  saveUrl: (node: TreeNode, url: string) => Promise<void>;
   remove: (node: TreeNode) => Promise<void>;
 }
 
@@ -217,6 +219,8 @@ function NodeRow({ node, depth, actions }: { node: TreeNode; depth: number; acti
   const [titleDraft, setTitleDraft] = useState(node.title);
   const [showLearned, setShowLearned] = useState(Boolean(node.learned));
   const [learnedDraft, setLearnedDraft] = useState(node.learned ?? "");
+  const [editingUrl, setEditingUrl] = useState(false);
+  const [urlDraft, setUrlDraft] = useState(node.url ?? "");
 
   const isGroup = node.children.length > 0;
   const progress = nodeProgress(node);
@@ -274,7 +278,18 @@ function NodeRow({ node, depth, actions }: { node: TreeNode; depth: number; acti
               node.done && "text-text-3 line-through"
             )}
           >
-            {node.title}
+            {node.url ? (
+              <a
+                href={node.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex items-center gap-1 hover:text-accent hover:underline"
+              >
+                {node.title} <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
+              </a>
+            ) : (
+              node.title
+            )}
           </span>
         )}
         {isGroup ? (
@@ -283,6 +298,15 @@ function NodeRow({ node, depth, actions }: { node: TreeNode; depth: number; acti
           </span>
         ) : null}
         <div className="flex shrink-0 items-center">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Enlace de ${node.title}`}
+            onClick={() => setEditingUrl((v) => !v)}
+            className={node.url ? "text-accent" : undefined}
+          >
+            <Link2 className="h-3.5 w-3.5" />
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -324,6 +348,27 @@ function NodeRow({ node, depth, actions }: { node: TreeNode; depth: number; acti
           </Button>
         </div>
       </div>
+
+      {editingUrl ? (
+        <form
+          className="ml-[3.25rem] mt-1 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void actions.saveUrl(node, urlDraft).then(() => setEditingUrl(false));
+          }}
+        >
+          <Input
+            value={urlDraft}
+            autoFocus
+            placeholder="https://… (vacío para quitar el enlace)"
+            aria-label={`Enlace de ${node.title}`}
+            onChange={(e) => setUrlDraft(e.target.value)}
+          />
+          <Button type="submit" size="sm" className="h-9">
+            Guardar
+          </Button>
+        </form>
+      ) : null}
 
       {showLearned ? (
         <div className="ml-[3.25rem] mt-1 space-y-1.5">
@@ -419,6 +464,8 @@ export function CourseDetailClient({ courseId }: { courseId: number }) {
         mutate(() => api.patch(`/courses/${courseId}/nodes/${node.id}`, { title }), "No se pudo renombrar").catch(() => undefined),
       saveLearned: (node, learned) =>
         mutate(() => api.patch(`/courses/${courseId}/nodes/${node.id}`, { learned }), "No se pudo guardar").catch(() => undefined),
+      saveUrl: (node, url) =>
+        mutate(() => api.patch(`/courses/${courseId}/nodes/${node.id}`, { url }), "No se pudo guardar el enlace").catch(() => undefined),
       remove: async (node) => {
         if (!window.confirm(`¿Borrar "${node.title}" y todo lo que contiene?`)) return;
         await mutate(() => api.delete(`/courses/${courseId}/nodes/${node.id}`), "No se pudo borrar").catch(() => undefined);

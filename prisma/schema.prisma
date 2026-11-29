@@ -704,6 +704,8 @@ model CourseNode {
   done     Boolean @default(false)
   /// Qué aprendí (notas libres, en cualquier nivel).
   learned  String?
+  /// Enlace directo a la lección/curso en la plataforma.
+  url      String?
   position Int     @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

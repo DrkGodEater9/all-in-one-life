@@ -17,6 +17,7 @@ export const courseFields = {
 };
 
 export const titleSchema = z.string().trim().min(1, "El título es obligatorio").max(300);
+export const urlSchema = z.string().trim().max(2000).nullable().optional();
 export const learnedSchema = z.string().trim().max(10000).nullable().optional();
 
 export interface FlatNode {

@@ -2,10 +2,11 @@ import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { badRequest, created } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { assertCourse, parseId, syncAncestors, titleSchema } from "../../_lib";
+import { assertCourse, emptyToNull, parseId, syncAncestors, titleSchema, urlSchema } from "../../_lib";
 
 const createSchema = z.object({
   title: titleSchema,
+  url: urlSchema,
   parentId: z.number().int().positive().nullable().optional(),
 });
 
@@ -27,7 +28,7 @@ export const POST = withAuth<{ id: string }>(async ({ params, req }) => {
     select: { position: true },
   });
   const node = await prisma.courseNode.create({
-    data: { courseId, parentId, title: d.title, position: (last?.position ?? -1) + 1 },
+    data: { courseId, parentId, title: d.title, url: emptyToNull(d.url), position: (last?.position ?? -1) + 1 },
   });
   // Un hijo nuevo sin completar desmarca a sus ancestros.
   await syncAncestors(courseId, parentId);

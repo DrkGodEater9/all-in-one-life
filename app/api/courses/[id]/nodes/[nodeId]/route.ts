@@ -9,6 +9,7 @@ import {
   parseId,
   syncAncestors,
   titleSchema,
+  urlSchema,
 } from "../../../_lib";
 
 const patchSchema = z
@@ -16,6 +17,7 @@ const patchSchema = z
     title: titleSchema.optional(),
     done: z.boolean().optional(),
     learned: learnedSchema,
+    url: urlSchema,
   })
   .refine((v) => Object.keys(v).length > 0, { message: "Nada que actualizar" });
 
@@ -41,6 +43,7 @@ export const PATCH = withAuth<{ id: string; nodeId: string }>(async ({ params, r
     data: {
       ...(d.title !== undefined && { title: d.title }),
       ...(d.done !== undefined && { done: d.done }),
+      ...(d.url !== undefined && { url: emptyToNull(d.url) }),
       ...(d.learned !== undefined && { learned: emptyToNull(d.learned) }),
     },
   });
