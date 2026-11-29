@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { GraduationCap, KeyRound, Plus } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -9,6 +8,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/use-toast";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { CourseDetailClient } from "./CourseDetailClient";
 import { CourseFormDialog } from "./CourseFormDialog";
 import { errorDescription, type CourseFormValues, type CourseSummary } from "./types";
 
@@ -17,6 +25,17 @@ export function CoursesClient() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const openCourse = courses.find((c) => c.id === openId) ?? null;
+
+  /** Refresca la grilla (avance, credenciales) tras cambios dentro del modal. */
+  const refresh = useCallback(async () => {
+    try {
+      setCourses(await api.get<CourseSummary[]>("/courses"));
+    } catch {
+      // La grilla anterior se mantiene.
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,9 +97,10 @@ export function CoursesClient() {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {courses.map((c) => (
             <li key={c.id} className="min-w-0">
-              <Link
-                href={`/courses/${c.id}`}
-                className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-accent/50"
+              <button
+                type="button"
+                onClick={() => setOpenId(c.id)}
+                className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-border bg-surface text-left transition-colors hover:border-accent/50"
               >
                 <div className="relative aspect-[16/9] w-full bg-surface-2">
                   {c.imageUrl ? (
@@ -114,11 +134,30 @@ export function CoursesClient() {
                     </p>
                   </div>
                 </div>
-              </Link>
+              </button>
             </li>
           ))}
         </ul>
       )}
+
+      <Dialog open={openId !== null} onOpenChange={(o) => !o && setOpenId(null)}>
+        <DialogContent className="h-[92dvh] max-w-4xl">
+          <DialogHeader>
+            <DialogTitle className="break-words text-lg">{openCourse?.name ?? "Curso"}</DialogTitle>
+            <DialogDescription className="sr-only">Contenido y avance del curso</DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {openId !== null ? (
+              <CourseDetailClient
+                courseId={openId}
+                embedded
+                onChanged={() => void refresh()}
+                onClose={() => setOpenId(null)}
+              />
+            ) : null}
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
 
       <CourseFormDialog open={creating} onOpenChange={setCreating} onSubmit={handleCreate} />
     </div>

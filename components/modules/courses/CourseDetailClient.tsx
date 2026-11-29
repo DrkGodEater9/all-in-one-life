@@ -408,7 +408,19 @@ function NodeRow({ node, depth, actions }: { node: TreeNode; depth: number; acti
   );
 }
 
-export function CourseDetailClient({ courseId }: { courseId: number }) {
+export function CourseDetailClient({
+  courseId,
+  embedded = false,
+  onChanged,
+  onClose,
+}: {
+  courseId: number;
+  /** Dentro de un modal: sin enlace "volver" y sin título repetido. */
+  embedded?: boolean;
+  /** Se llama tras cualquier cambio para que la lista refresque el avance. */
+  onChanged?: () => void;
+  onClose?: () => void;
+}) {
   const router = useRouter();
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -417,7 +429,8 @@ export function CourseDetailClient({ courseId }: { courseId: number }) {
 
   const reload = useCallback(async () => {
     setCourse(await api.get<CourseDetail>(`/courses/${courseId}`));
-  }, [courseId]);
+    onChanged?.();
+  }, [courseId, onChanged]);
 
   useEffect(() => {
     let cancelled = false;
@@ -491,7 +504,9 @@ export function CourseDetailClient({ courseId }: { courseId: number }) {
     try {
       await api.delete(`/courses/${courseId}`);
       toast({ title: "Curso borrado" });
-      router.push("/courses");
+      onChanged?.();
+      if (embedded) onClose?.();
+      else router.push("/courses");
     } catch (e) {
       toast({ variant: "destructive", title: "No se pudo borrar", description: errorDescription(e) });
     }
@@ -522,9 +537,11 @@ export function CourseDetailClient({ courseId }: { courseId: number }) {
 
   return (
     <div className="space-y-5">
-      <Link href="/courses" className="inline-flex items-center gap-1.5 text-sm text-text-2 hover:text-text">
-        <ArrowLeft className="h-4 w-4" /> Cursos
-      </Link>
+      {embedded ? null : (
+        <Link href="/courses" className="inline-flex items-center gap-1.5 text-sm text-text-2 hover:text-text">
+          <ArrowLeft className="h-4 w-4" /> Cursos
+        </Link>
+      )}
 
       <section className="overflow-hidden rounded-lg border border-border bg-surface">
         {course.imageUrl ? (
@@ -534,7 +551,9 @@ export function CourseDetailClient({ courseId }: { courseId: number }) {
         <div className="space-y-3 p-4">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h1 className="break-words text-2xl leading-tight text-text">{course.name}</h1>
+              {embedded ? null : (
+                <h1 className="break-words text-2xl leading-tight text-text">{course.name}</h1>
+              )}
               {course.description ? (
                 <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-2">
                   {course.description}
