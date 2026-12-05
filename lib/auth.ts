@@ -2,9 +2,10 @@ import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { toErrorResponse, unauthorized } from "@/lib/http";
+import { forbidden, toErrorResponse, unauthorized } from "@/lib/http";
 import { runAsUser } from "@/lib/user-context";
 import { prismaAdmin } from "@/lib/db";
+import { scopeAllows } from "@/lib/token-scopes";
 
 /** Usuario autenticado o null. Para Server Components. */
 export async function getUser(): Promise<User | null> {
@@ -39,9 +40,12 @@ async function userFromBearer(req: NextRequest): Promise<User | null> {
   if (!match) return null;
   const row = await prismaAdmin.apiToken.findUnique({
     where: { tokenHash: hashApiToken(match[1]) },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, scopes: true },
   });
   if (!row?.userId) return null;
+  if (!scopeAllows(row.scopes, new URL(req.url).pathname, req.method)) {
+    throw forbidden("Este token no tiene permiso para esta operación");
+  }
   void prismaAdmin.apiToken
     .update({ where: { id: row.id }, data: { lastUsedAt: new Date() } })
     .catch(() => undefined);

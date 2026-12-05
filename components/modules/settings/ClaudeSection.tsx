@@ -11,12 +11,28 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   toast,
 } from "@/components/ui";
+import { TOKEN_MODULES, TOKEN_MODULE_LABEL, type TokenModule } from "@/lib/token-scopes";
+
+type Level = "none" | "read" | "write";
+const LEVEL_LABEL: Record<Level, string> = {
+  none: "Sin acceso",
+  read: "Solo lectura",
+  write: "Lectura y escritura",
+};
+const allLevels = (level: Level) =>
+  Object.fromEntries(TOKEN_MODULES.map((m) => [m, level])) as Record<TokenModule, Level>;
 
 interface TokenRow {
   id: number;
   name: string;
+  scopes: string[];
   createdAt: string;
   lastUsedAt: string | null;
 }
@@ -31,6 +47,8 @@ export function ClaudeSection() {
   const [name, setName] = React.useState("Claude Desktop");
   const [fresh, setFresh] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
+  const [levels, setLevels] = React.useState<Record<TokenModule, Level>>(() => allLevels("write"));
+  const [custom, setCustom] = React.useState(false);
 
   const load = React.useCallback(() => {
     api.get<TokenRow[]>("/tokens").then(setTokens).catch(() => undefined);
@@ -41,7 +59,15 @@ export function ClaudeSection() {
     if (!name.trim()) return;
     setCreating(true);
     try {
-      const res = await api.post<TokenRow & { token: string }>("/tokens", { name: name.trim() });
+      // Acceso total = sin scopes. Personalizado: un scope por módulo permitido.
+      const scopes = custom
+        ? TOKEN_MODULES.filter((m) => levels[m] !== "none").map((m) => `${m}:${levels[m]}`)
+        : [];
+      if (custom && scopes.length === 0) {
+        toast({ variant: "destructive", title: "Elige al menos un módulo" });
+        return;
+      }
+      const res = await api.post<TokenRow & { token: string }>("/tokens", { name: name.trim(), scopes });
       setFresh(res.token);
       load();
     } catch (error) {
@@ -102,6 +128,34 @@ export function ClaudeSection() {
           </Button>
         </div>
 
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-xs text-text-2">
+            <input type="checkbox" checked={custom} onChange={(e) => setCustom(e.target.checked)} />
+            Limitar el acceso por módulo (para apps externas)
+          </label>
+          {custom ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {TOKEN_MODULES.map((m) => (
+                <div key={m} className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-text">{TOKEN_MODULE_LABEL[m]}</span>
+                  <Select value={levels[m]} onValueChange={(v) => setLevels((p) => ({ ...p, [m]: v as Level }))}>
+                    <SelectTrigger className="w-44">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(LEVEL_LABEL) as Level[]).map((l) => (
+                        <SelectItem key={l} value={l}>
+                          {LEVEL_LABEL[l]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
         {fresh ? (
           <div className="space-y-2 rounded-md border border-accent/40 bg-accent-soft p-3">
             <p className="text-xs text-text-2">Cópialo ahora; no se vuelve a mostrar:</p>
@@ -124,7 +178,8 @@ export function ClaudeSection() {
                 <div className="min-w-0">
                   <p className="truncate text-sm text-text">{t.name}</p>
                   <p className="text-xs text-text-3">
-                    Creado {fmt(t.createdAt)} · último uso {fmt(t.lastUsedAt)}
+                    {t.scopes.length === 0 ? "Acceso total" : `${t.scopes.length} permisos`} · creado{" "}
+                    {fmt(t.createdAt)} · último uso {fmt(t.lastUsedAt)}
                   </p>
                 </div>
                 <Button variant="ghost" size="icon-sm" aria-label={`Revocar ${t.name}`} onClick={() => void revoke(t)}>

@@ -147,3 +147,43 @@ describe("assertCronSecret", () => {
     expect(() => assertCronSecret(req)).toThrow();
   });
 });
+
+describe("tokens con alcance", () => {
+  const TOKEN = "pos_" + "a".repeat(30);
+  const bearer = (path: string, method = "GET") =>
+    makeRequest(path, { method, headers: { authorization: `Bearer ${TOKEN}` } });
+  const route = withAuth(async ({ user }) => ok({ id: user.id }));
+
+  async function withScopes(scopes: string[]) {
+    const { prismaAdmin } = await import("@/lib/db");
+    (prismaAdmin as any).apiToken.findUnique.mockResolvedValue({ id: 1, userId: "dueno", scopes });
+    (prismaAdmin as any).apiToken.update.mockResolvedValue({});
+  }
+
+  it("sin scopes (token antiguo) tiene acceso total", async () => {
+    await withScopes([]);
+    const { status, body } = await callRoute(route, bearer("/api/finance/balance", "POST"));
+    expect(status).toBe(200);
+    expect(body).toEqual({ id: "dueno" });
+  });
+
+  it("lectura: permite GET del módulo y bloquea escribir (403)", async () => {
+    await withScopes(["finance:read"]);
+    expect((await callRoute(route, bearer("/api/finance/balance"))).status).toBe(200);
+    expect((await callRoute(route, bearer("/api/finance/transactions", "POST"))).status).toBe(403);
+    expect((await callRoute(route, bearer("/api/finance/transactions/3", "DELETE"))).status).toBe(403);
+  });
+
+  it("escritura incluye lectura, pero solo en su módulo", async () => {
+    await withScopes(["jobs:write"]);
+    expect((await callRoute(route, bearer("/api/jobs/applications"))).status).toBe(200);
+    expect((await callRoute(route, bearer("/api/jobs/applications", "POST"))).status).toBe(200);
+    expect((await callRoute(route, bearer("/api/finance/balance"))).status).toBe(403);
+  });
+
+  it("un token con alcance no llega a /api/tokens ni /api/auth", async () => {
+    await withScopes(["tasks:write"]);
+    expect((await callRoute(route, bearer("/api/tokens"))).status).toBe(403);
+    expect((await callRoute(route, bearer("/api/auth/me"))).status).toBe(403);
+  });
+});

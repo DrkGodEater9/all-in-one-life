@@ -14,6 +14,7 @@ export class ApiError extends Error {
 }
 
 export const unauthorized = (msg = "No autenticado") => new ApiError(401, msg);
+export const forbidden = (msg = "Sin permiso") => new ApiError(403, msg);
 export const notFound = (msg = "No encontrado") => new ApiError(404, msg);
 export const badRequest = (msg = "Solicitud inválida", details?: unknown) =>
   new ApiError(400, msg, details);

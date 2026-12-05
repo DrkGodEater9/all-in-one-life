@@ -709,6 +709,8 @@ model ApiToken {
   userId     String    @default("")
   name       String
   tokenHash  String    @unique
+  /// Alcance: "modulo:read" o "modulo:write" (write incluye read). Vacío = acceso total.
+  scopes     String[]  @default([])
   lastUsedAt DateTime?
   createdAt  DateTime  @default(now())
 
