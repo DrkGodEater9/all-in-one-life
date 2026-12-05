@@ -1,175 +1,94 @@
 "use client";
 
 import * as React from "react";
-import { CalendarClock, ExternalLink, Pencil, Plus, Trash2, Trophy } from "lucide-react";
+import { Plus, Search, Trophy, X } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
-import { Badge, Button, EmptyState, Skeleton, toast } from "@/components/ui";
 import {
-  DATES_CONFIDENCE_LABEL,
+  Button,
+  EmptyState,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  toast,
+} from "@/components/ui";
+import { cn } from "@/lib/utils";
+import {
+  HACKATHON_STATUSES,
   HACKATHON_STATUS_LABEL,
-  HACKATHON_STATUS_TONE,
+  MODALITIES,
   MODALITY_LABEL,
 } from "./constants";
+import { HackathonCard } from "./HackathonCard";
 import { HackathonDialog } from "./HackathonDialog";
+import { HackathonTimeline } from "./HackathonTimeline";
 import type { Hackathon } from "./types";
 import {
   ARCHIVED,
-  MILESTONES,
-  daysUntil,
-  formatInstant,
-  nextMilestone,
-  relativeDays,
-  sortHackathons,
+  DEFAULT_FILTERS,
+  filterHackathons,
+  hasActiveFilters,
+  type Filters,
+  type SortKey,
 } from "./utils";
 
-type Filter = "active" | "all" | "archived";
-const FILTERS: [Filter, string][] = [
-  ["active", "Activos"],
-  ["all", "Todos"],
-  ["archived", "Archivados"],
-];
+const ALL = "all";
+
+const SORT_LABEL: Record<SortKey, string> = {
+  next: "Próximo hito",
+  start: "Fecha de inicio",
+  name: "Nombre (A–Z)",
+  recent: "Agregados recientemente",
+};
 
 function errorMessage(e: unknown) {
   return e instanceof ApiClientError ? e.message : "Inténtalo de nuevo";
 }
 
-function HackathonCard({
-  h,
-  onEdit,
-  onDelete,
-  onDonePending,
+/** Atajo de la fila de cifras: aplica un filtro con un clic. */
+function StatTile({
+  label,
+  value,
+  active,
+  onClick,
 }: {
-  h: Hackathon;
-  onEdit: () => void;
-  onDelete: () => void;
-  onDonePending: (item: string) => void;
+  label: string;
+  value: number;
+  active: boolean;
+  onClick: () => void;
 }) {
-  const next = ARCHIVED.has(h.status) ? null : nextMilestone(h);
-  const dates = MILESTONES.filter(([key]) => h[key]);
-  const facts: [string, string | null][] = [
-    ["Temática", h.theme],
-    ["Premios", h.prizes],
-    ["Equipo", h.teamSize],
-    ["Elegibilidad", h.eligibility],
-  ];
-
   return (
-    <article className="space-y-3 rounded-lg border border-border bg-surface p-4">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-sm font-medium text-text">{h.name}</h3>
-          <p className="mt-0.5 text-xs text-text-2">
-            {[h.organizer, h.platform, h.location].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-1">
-          <Button variant="ghost" size="icon-sm" aria-label="Editar" onClick={onEdit}>
-            <Pencil />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Eliminar" onClick={onDelete}>
-            <Trash2 />
-          </Button>
-        </div>
-      </header>
-
-      <div className="flex flex-wrap gap-1.5">
-        <Badge variant={HACKATHON_STATUS_TONE[h.status]}>{HACKATHON_STATUS_LABEL[h.status]}</Badge>
-        <Badge variant="outline">{MODALITY_LABEL[h.modality]}</Badge>
-        {h.datesConfidence !== "confirmada" ? (
-          <Badge variant="warning">{DATES_CONFIDENCE_LABEL[h.datesConfidence]}</Badge>
-        ) : null}
-      </div>
-
-      {next ? (
-        <p className="flex items-center gap-1.5 text-xs text-accent">
-          <CalendarClock className="h-3.5 w-3.5" />
-          {next.label} {relativeDays(next.iso)} · {formatInstant(next.iso)}
-        </p>
-      ) : null}
-
-      {dates.length > 0 ? (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-          {dates.map(([key, label]) => (
-            <React.Fragment key={key}>
-              <dt className="text-text-3">{label}</dt>
-              <dd className={daysUntil(h[key]!) < 0 ? "text-text-3" : "text-text"}>
-                {formatInstant(h[key])}
-              </dd>
-            </React.Fragment>
-          ))}
-        </dl>
-      ) : (
-        <p className="text-xs text-text-3">Sin fechas todavía.</p>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "rounded-lg border bg-surface p-3 text-left transition-colors hover:border-accent/50",
+        active ? "border-accent bg-accent-soft" : "border-border"
       )}
-
-      {facts.some(([, v]) => v) ? (
-        <dl className="space-y-1 text-xs">
-          {facts
-            .filter(([, v]) => v)
-            .map(([label, value]) => (
-              <div key={label} className="flex gap-2">
-                <dt className="w-20 shrink-0 text-text-3">{label}</dt>
-                <dd className="text-text-2">{value}</dd>
-              </div>
-            ))}
-        </dl>
-      ) : null}
-
-      {h.pending.length > 0 ? (
-        <div className="rounded-md border border-border bg-surface-2 p-2.5">
-          <p className="mb-1.5 text-xs font-medium text-text">Pendiente</p>
-          <ul className="space-y-1">
-            {h.pending.map((item) => (
-              <li key={item} className="flex items-start gap-2 text-xs text-text-2">
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  aria-label={`Marcar hecho: ${item}`}
-                  onChange={() => onDonePending(item)}
-                />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {h.notes ? <p className="text-xs text-text-3">{h.notes}</p> : null}
-
-      {h.url || h.signupUrl ? (
-        <div className="flex flex-wrap gap-3 text-xs">
-          {h.url ? (
-            <a
-              className="inline-flex items-center gap-1 text-accent hover:underline"
-              href={h.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink className="h-3 w-3" /> Página
-            </a>
-          ) : null}
-          {h.signupUrl && h.signupUrl !== h.url ? (
-            <a
-              className="inline-flex items-center gap-1 text-accent hover:underline"
-              href={h.signupUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink className="h-3 w-3" /> Inscripción
-            </a>
-          ) : null}
-        </div>
-      ) : null}
-    </article>
+    >
+      <p className="font-mono text-2xl tabular-nums text-text">{value}</p>
+      <p className="mt-0.5 text-xs text-text-2">{label}</p>
+    </button>
   );
 }
 
 export function HackathonsClient() {
   const [items, setItems] = React.useState<Hackathon[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [filter, setFilter] = React.useState<Filter>("active");
+  const [filters, setFilters] = React.useState<Filters>(DEFAULT_FILTERS);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Hackathon | null>(null);
+
+  const set = <K extends keyof Filters>(key: K, value: Filters[K]) =>
+    setFilters((f) => ({ ...f, [key]: value }));
 
   const load = React.useCallback(() => {
     api
@@ -187,17 +106,42 @@ export function HackathonsClient() {
 
   React.useEffect(load, [load]);
 
-  const sorted = React.useMemo(() => sortHackathons(items), [items]);
-  const visible = sorted.filter((h) =>
-    filter === "all" ? true : filter === "archived" ? ARCHIVED.has(h.status) : !ARCHIVED.has(h.status)
+  const platforms = React.useMemo(
+    () =>
+      Array.from(new Set(items.map((h) => h.platform).filter((p): p is string => Boolean(p)))).sort(
+        (a, b) => a.localeCompare(b, "es")
+      ),
+    [items]
   );
 
+  const visible = React.useMemo(() => filterHackathons(items, filters), [items, filters]);
+
   const active = items.filter((h) => !ARCHIVED.has(h.status));
-  const stats = [
-    { label: "Activos", value: active.length },
-    { label: "Inscritos", value: active.filter((h) => h.applied).length },
-    { label: "Por abrir", value: active.filter((h) => h.status === "aun_no_abre").length },
-    { label: "Pendientes", value: active.reduce((n, h) => n + h.pending.length, 0) },
+  const tiles = [
+    {
+      label: "Activos",
+      value: active.length,
+      on: filters.status === "active" && !filters.onlyApplied && !filters.onlyPending,
+      go: () => setFilters({ ...DEFAULT_FILTERS }),
+    },
+    {
+      label: "Inscritos",
+      value: active.filter((h) => h.applied).length,
+      on: filters.onlyApplied,
+      go: () => setFilters({ ...DEFAULT_FILTERS, onlyApplied: true }),
+    },
+    {
+      label: "Por abrir",
+      value: active.filter((h) => h.status === "aun_no_abre").length,
+      on: filters.status === "aun_no_abre",
+      go: () => setFilters({ ...DEFAULT_FILTERS, status: "aun_no_abre" }),
+    },
+    {
+      label: "Con pendientes",
+      value: active.filter((h) => h.pending.length > 0).length,
+      on: filters.onlyPending,
+      go: () => setFilters({ ...DEFAULT_FILTERS, onlyPending: true }),
+    },
   ];
 
   async function donePending(h: Hackathon, item: string) {
@@ -223,30 +167,21 @@ export function HackathonsClient() {
     }
   }
 
+  const filtered = hasActiveFilters(filters);
+
   return (
-    <div className="space-y-5">
+    <Tabs defaultValue="cards" className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-lg border border-border bg-surface p-3">
-            <p className="font-mono text-2xl tabular-nums text-text">{s.value}</p>
-            <p className="mt-0.5 text-xs text-text-2">{s.label}</p>
-          </div>
+        {tiles.map((t) => (
+          <StatTile key={t.label} label={t.label} value={t.value} active={t.on} onClick={t.go} />
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1">
-          {FILTERS.map(([value, label]) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={filter === value ? "secondary" : "ghost"}
-              onClick={() => setFilter(value)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <TabsList>
+          <TabsTrigger value="cards">Tarjetas</TabsTrigger>
+          <TabsTrigger value="timeline">Cronología</TabsTrigger>
+        </TabsList>
         <Button
           size="sm"
           onClick={() => {
@@ -255,36 +190,134 @@ export function HackathonsClient() {
           }}
         >
           <Plus className="h-4 w-4" />
-          Nuevo hackatón
+          <span className="hidden sm:inline">Nuevo hackatón</span>
+          <span className="sr-only sm:hidden">Nuevo hackatón</span>
         </Button>
       </div>
 
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
+          <Input
+            value={filters.search}
+            onChange={(e) => set("search", e.target.value)}
+            maxLength={200}
+            placeholder="Buscar hackatón"
+            className="pl-9"
+            aria-label="Buscar hackatón"
+          />
+        </div>
+
+        <Select value={filters.status} onValueChange={(v) => set("status", v as Filters["status"])}>
+          <SelectTrigger className="sm:w-44" aria-label="Filtrar por estado">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="active">Activos</SelectItem>
+            <SelectItem value="all">Todos los estados</SelectItem>
+            {HACKATHON_STATUSES.map((s) => (
+              <SelectItem key={s} value={s}>
+                {HACKATHON_STATUS_LABEL[s]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={filters.modality} onValueChange={(v) => set("modality", v as Filters["modality"])}>
+          <SelectTrigger className="sm:w-40" aria-label="Filtrar por modalidad">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Toda modalidad</SelectItem>
+            {MODALITIES.map((m) => (
+              <SelectItem key={m} value={m}>
+                {MODALITY_LABEL[m]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {platforms.length > 0 ? (
+          <Select value={filters.platform} onValueChange={(v) => set("platform", v)}>
+            <SelectTrigger className="sm:w-40" aria-label="Filtrar por plataforma">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Toda plataforma</SelectItem>
+              {platforms.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {p}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
+
+        <Select value={filters.sort} onValueChange={(v) => set("sort", v as SortKey)}>
+          <SelectTrigger className="sm:w-52" aria-label="Ordenar por">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+              <SelectItem key={k} value={k}>
+                {SORT_LABEL[k]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {filtered ? (
+          <Button variant="ghost" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)}>
+            <X className="h-4 w-4" />
+            Limpiar
+          </Button>
+        ) : null}
+
+        <p className="text-xs text-text-3 sm:ml-auto">
+          {visible.length} de {items.length}
+        </p>
+      </div>
+
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Skeleton className="h-56 w-full" />
-          <Skeleton className="h-56 w-full" />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Skeleton className="h-72 w-full" />
+          <Skeleton className="h-72 w-full" />
+          <Skeleton className="h-72 w-full" />
         </div>
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon={Trophy}
-          title={items.length === 0 ? "Aún no hay hackatones" : "Nada en esta vista"}
-          description="Agrega los hackatones que sigas con sus fechas y lo que te falta por hacer."
-        />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {visible.map((h) => (
-            <HackathonCard
-              key={h.id}
-              h={h}
-              onEdit={() => {
-                setEditing(h);
-                setDialogOpen(true);
-              }}
-              onDelete={() => void remove(h)}
-              onDonePending={(item) => void donePending(h, item)}
-            />
-          ))}
-        </div>
+        <>
+          <TabsContent value="cards" className="mt-0">
+            {visible.length === 0 ? (
+              <EmptyState
+                icon={Trophy}
+                title={filtered ? "Ningún hackatón coincide" : "Aún no hay hackatones"}
+                description={
+                  filtered
+                    ? "Prueba con otros filtros o limpia la búsqueda."
+                    : "Agrega los que sigas con sus fechas y lo que te falta por hacer."
+                }
+              />
+            ) : (
+              <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {visible.map((h) => (
+                  <HackathonCard
+                    key={h.id}
+                    h={h}
+                    onEdit={() => {
+                      setEditing(h);
+                      setDialogOpen(true);
+                    }}
+                    onDelete={() => void remove(h)}
+                    onDonePending={(item) => void donePending(h, item)}
+                  />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+          <TabsContent value="timeline" className="mt-0">
+            <HackathonTimeline items={visible} />
+          </TabsContent>
+        </>
       )}
 
       <HackathonDialog
@@ -293,6 +326,6 @@ export function HackathonsClient() {
         onOpenChange={setDialogOpen}
         onSaved={load}
       />
-    </div>
+    </Tabs>
   );
 }

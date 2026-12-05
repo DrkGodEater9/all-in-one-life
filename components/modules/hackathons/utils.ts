@@ -100,3 +100,129 @@ export function sortHackathons(list: Hackathon[], now: Date = new Date()): Hacka
   };
   return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "es"));
 }
+
+// ── Filtros y orden ───────────────────────────────────────────────────────
+export type StatusFilter = "active" | "all" | Hackathon["status"];
+export type SortKey = "next" | "start" | "name" | "recent";
+
+export interface Filters {
+  search: string;
+  status: StatusFilter;
+  modality: "all" | Hackathon["modality"];
+  platform: "all" | string;
+  onlyApplied: boolean;
+  onlyPending: boolean;
+  sort: SortKey;
+}
+
+export const DEFAULT_FILTERS: Filters = {
+  search: "",
+  status: "active",
+  modality: "all",
+  platform: "all",
+  onlyApplied: false,
+  onlyPending: false,
+  sort: "next",
+};
+
+export function hasActiveFilters(f: Filters): boolean {
+  return (
+    f.search.trim() !== "" ||
+    f.status !== DEFAULT_FILTERS.status ||
+    f.modality !== "all" ||
+    f.platform !== "all" ||
+    f.onlyApplied ||
+    f.onlyPending
+  );
+}
+
+/** Minúsculas y sin tildes, para buscar "datathon" y "Datatón" igual. */
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function matchesSearch(h: Hackathon, q: string): boolean {
+  const haystack = fold(
+    [h.name, h.organizer, h.platform, h.location, h.theme, h.prizes, h.notes, ...h.pending]
+      .filter(Boolean)
+      .join(" ")
+  );
+  return fold(q)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
+}
+
+export function filterHackathons(list: Hackathon[], f: Filters, now: Date = new Date()): Hackathon[] {
+  const kept = list.filter((h) => {
+    if (f.status === "active" ? ARCHIVED.has(h.status) : f.status !== "all" && h.status !== f.status) {
+      return false;
+    }
+    if (f.modality !== "all" && h.modality !== f.modality) return false;
+    if (f.platform !== "all" && h.platform !== f.platform) return false;
+    if (f.onlyApplied && !h.applied) return false;
+    if (f.onlyPending && h.pending.length === 0) return false;
+    return f.search.trim() === "" || matchesSearch(h, f.search);
+  });
+
+  const byName = (a: Hackathon, b: Hackathon) => a.name.localeCompare(b.name, "es");
+  switch (f.sort) {
+    case "name":
+      return kept.sort(byName);
+    case "recent":
+      return kept.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    case "start":
+      return kept.sort(
+        (a, b) =>
+          (a.startsAt ? Date.parse(a.startsAt) : Infinity) -
+            (b.startsAt ? Date.parse(b.startsAt) : Infinity) || byName(a, b)
+      );
+    default:
+      return sortHackathons(kept, now);
+  }
+}
+
+// ── Progreso del evento ───────────────────────────────────────────────────
+export interface EventProgress {
+  /** 0–100 */
+  percent: number;
+  /** Día actual del evento (1 = primer día) y total de días. */
+  day: number;
+  totalDays: number;
+}
+
+/** Solo si el evento está en marcha (entre inicio y fin); si no, null. */
+export function eventProgress(h: Hackathon, now: Date = new Date()): EventProgress | null {
+  if (!h.startsAt || !h.endsAt || ARCHIVED.has(h.status)) return null;
+  const start = Date.parse(h.startsAt);
+  const end = Date.parse(h.endsAt);
+  const t = now.getTime();
+  if (t < start || t > end || end <= start) return null;
+  return {
+    percent: Math.round(((t - start) / (end - start)) * 100),
+    day: daysUntil(now.toISOString(), new Date(start)) + 1,
+    totalDays: daysUntil(h.endsAt, new Date(start)) + 1,
+  };
+}
+
+/** Urgencia de una cuenta regresiva para colorearla. */
+export function urgency(days: number): "today" | "soon" | "later" {
+  return days <= 0 ? "today" : days <= 7 ? "soon" : "later";
+}
+
+export interface AgendaItem {
+  iso: string;
+  label: string;
+  hackathon: Hackathon;
+}
+
+/** Todos los hitos que aún no pasan, en orden cronológico (para la Cronología). */
+export function upcomingAgenda(list: Hackathon[], now: Date = new Date()): AgendaItem[] {
+  const items: AgendaItem[] = [];
+  for (const h of list) {
+    if (ARCHIVED.has(h.status)) continue;
+    for (const [key, label] of MILESTONES) {
+      const iso = h[key];
+      if (iso && daysUntil(iso, now) >= 0) items.push({ iso, label, hackathon: h });
+    }
+  }
+  return items.sort((a, b) => Date.parse(a.iso) - Date.parse(b.iso));
+}

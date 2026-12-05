@@ -12,7 +12,8 @@
     --color-accent-soft: #7c6af720;
     --color-text: #e8e8ed;
     --color-text-2: #8e8e9a;
-    --color-text-3: #4a4a56;
+    /* Texto terciario (etiquetas, placeholders): ≥4,5:1 sobre bg y surface (antes 2:1). */
+    --color-text-3: #868693;
 
     /* Semáforo proyectos */
     --color-green: #4ade80;
@@ -40,20 +41,20 @@
     --color-accent-soft: #6553e01f;
     --color-text: #17171a;
     --color-text-2: #64646f;
-    --color-text-3: #a0a0ab;
+    --color-text-3: #70707c;
 
-    --color-green: #16a34a;
-    --color-yellow: #ca8a04;
+    --color-green: #15803d;
+    --color-yellow: #a16207;
     --color-red: #dc2626;
 
-    --color-success: #16a34a;
-    --color-warning: #ca8a04;
+    --color-success: #15803d;
+    --color-warning: #a16207;
     --color-danger: #dc2626;
 
     --color-cat-medical: #dc2626;
     --color-cat-work: #6553e0;
-    --color-cat-personal: #16a34a;
-    --color-cat-study: #ca8a04;
+    --color-cat-personal: #15803d;
+    --color-cat-study: #a16207;
   }
 
   * {
@@ -90,6 +91,23 @@
       border-color 150ms ease,
       color 150ms ease,
       opacity 150ms ease;
+  }
+
+  /* Foco de teclado siempre visible y consistente (los componentes pueden afinarlo). */
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible,
+  [role="combobox"]:focus-visible {
+    outline: none;
+  }
+
+  /* Los números se alinean en columnas en toda la app. */
+  table,
+  time {
+    font-variant-numeric: tabular-nums;
   }
 
   ::selection {
@@ -167,5 +185,17 @@
   .num {
     font-family: var(--font-jetbrains-mono, ui-monospace), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Respeta la preferencia del sistema: sin animaciones ni transiciones largas. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

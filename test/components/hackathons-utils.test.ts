@@ -57,3 +57,67 @@ describe("utilidades de hackatones", () => {
     expect(sortHackathons([a, c, d, b], NOW).map((h) => h.name)).toEqual(["B", "A", "C", "D"]);
   });
 });
+
+import {
+  DEFAULT_FILTERS,
+  eventProgress,
+  filterHackathons,
+  hasActiveFilters,
+  upcomingAgenda,
+  urgency,
+} from "@/components/modules/hackathons/utils";
+
+describe("filtros de hackatones", () => {
+  const list = [
+    hk({ id: 1, name: "Datatón WiDS", status: "aun_no_abre", platform: "Kaggle", modality: "online", startsAt: "2027-01-28" }),
+    hk({ id: 2, name: "DeveloperWeek", status: "inscrito", applied: true, platform: "Devpost", modality: "hibrida", pending: ["crear equipo"], startsAt: "2027-01-25T10:00:00-08:00" }),
+    hk({ id: 3, name: "Viejo", status: "finalizado", platform: "Devpost", modality: "online" }),
+  ];
+  const f = (o: object) => filterHackathons(list, { ...DEFAULT_FILTERS, ...o }, NOW).map((h) => h.id);
+
+  it("por defecto oculta los archivados", () => expect(f({})).toEqual([2, 1]));
+  it("'all' los incluye y un estado concreto filtra", () => {
+    expect(f({ status: "all" })).toHaveLength(3);
+    expect(f({ status: "finalizado" })).toEqual([3]);
+  });
+  it("filtra por modalidad, plataforma, inscritos y pendientes", () => {
+    expect(f({ modality: "hibrida" })).toEqual([2]);
+    expect(f({ platform: "Kaggle" })).toEqual([1]);
+    expect(f({ onlyApplied: true })).toEqual([2]);
+    expect(f({ onlyPending: true })).toEqual([2]);
+  });
+  it("busca sin tildes ni mayúsculas, por varias palabras y en pendientes", () => {
+    expect(f({ search: "dataton wids" })).toEqual([1]);
+    expect(f({ search: "EQUIPO" })).toEqual([2]);
+    expect(f({ search: "nada de esto" })).toEqual([]);
+  });
+  it("ordena por nombre y por inicio", () => {
+    expect(f({ sort: "name", status: "all" })).toEqual([1, 2, 3]);
+    expect(f({ sort: "start" })).toEqual([2, 1]);
+  });
+  it("detecta cuándo hay filtros activos", () => {
+    expect(hasActiveFilters(DEFAULT_FILTERS)).toBe(false);
+    expect(hasActiveFilters({ ...DEFAULT_FILTERS, search: "x" })).toBe(true);
+  });
+});
+
+describe("progreso y agenda", () => {
+  it("calcula día y porcentaje solo mientras el evento está en marcha", () => {
+    const h = hk({ startsAt: "2026-12-01T00:00:00-05:00", endsAt: "2026-12-11T00:00:00-05:00" });
+    const p = eventProgress(h, NOW);
+    expect(p).toMatchObject({ day: 4, totalDays: 11, percent: 36 });
+    expect(eventProgress(hk({ startsAt: "2027-01-01", endsAt: "2027-02-01" }), NOW)).toBeNull();
+    expect(eventProgress(hk({ status: "finalizado", startsAt: "2026-12-01", endsAt: "2026-12-11" }), NOW)).toBeNull();
+  });
+  it("clasifica la urgencia", () => {
+    expect([urgency(0), urgency(5), urgency(30)]).toEqual(["today", "soon", "later"]);
+  });
+  it("la agenda junta hitos futuros de todos en orden", () => {
+    const a = hk({ id: 1, name: "A", startsAt: "2027-01-10", endsAt: "2026-01-01" });
+    const b = hk({ id: 2, name: "B", signupClosesAt: "2026-12-20" });
+    expect(upcomingAgenda([a, b], NOW).map((x) => `${x.hackathon.name}:${x.label}`)).toEqual([
+      "B:Cierra inscripción",
+      "A:Inicio",
+    ]);
+  });
+});
