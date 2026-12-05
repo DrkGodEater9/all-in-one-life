@@ -53,7 +53,7 @@ describe("utilidades de hackatones", () => {
     const a = hk({ id: 1, name: "A", startsAt: "2027-01-25T10:00:00-08:00" });
     const b = hk({ id: 2, name: "B", startsAt: "2026-12-12T13:00:00-05:00" });
     const c = hk({ id: 3, name: "C" });
-    const d = hk({ id: 4, name: "D", status: "finalizado", startsAt: "2026-12-05" });
+    const d = hk({ id: 4, name: "D", status: "finalizado", startsAt: "2026-12-05T00:00:00-05:00" });
     expect(sortHackathons([a, c, d, b], NOW).map((h) => h.name)).toEqual(["B", "A", "C", "D"]);
   });
 });
@@ -119,5 +119,27 @@ describe("progreso y agenda", () => {
       "B:Cierra inscripción",
       "A:Inicio",
     ]);
+  });
+});
+
+import { formatSpan, relativeDays, spanTo } from "@/components/modules/hackathons/utils";
+
+describe("meses y días", () => {
+  it("separa meses y días de calendario", () => {
+    expect(spanTo("2027-01-25T10:00:00-08:00", NOW)).toEqual({ months: 1, days: 21, past: false });
+    expect(spanTo("2027-02-04T00:00:00-05:00", NOW)).toEqual({ months: 2, days: 0, past: false });
+    expect(spanTo("2026-12-31T00:00:00-05:00", NOW)).toEqual({ months: 0, days: 27, past: false });
+    expect(spanTo("2026-10-04T00:00:00-05:00", NOW)).toMatchObject({ months: 2, days: 0, past: true });
+  });
+  it("formatea con singular/plural y une con 'y'", () => {
+    expect(formatSpan({ months: 1, days: 21, past: false })).toBe("1 mes y 21 días");
+    expect(formatSpan({ months: 3, days: 0, past: false })).toBe("3 meses");
+    expect(formatSpan({ months: 0, days: 1, past: false })).toBe("1 día");
+  });
+  it("relativeDays usa meses y días", () => {
+    expect(relativeDays("2027-01-25T10:00:00-08:00", NOW)).toBe("en 1 mes y 21 días");
+    expect(relativeDays("2026-12-04T20:00:00-05:00", NOW)).toBe("hoy");
+    expect(relativeDays("2026-12-05T00:00:00-05:00", NOW)).toBe("mañana");
+    expect(relativeDays("2026-10-04T00:00:00-05:00", NOW)).toBe("hace 2 meses");
   });
 });

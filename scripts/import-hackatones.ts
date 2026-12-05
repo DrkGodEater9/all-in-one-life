@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import type { Prisma } from "@prisma/client";
 import { prisma, runAsUser } from "../lib/db";
+import { syncHackathonEvents } from "../app/api/hackathons/_calendar";
 
 const SEED_USER_ID = process.env.SEED_USER_ID;
 if (!SEED_USER_ID) {
@@ -65,13 +66,14 @@ async function main() {
     for (const h of rows) {
       const data = toData(h);
       const existing = await prisma.hackathon.findFirst({ where: { slug: data.slug } });
-      if (existing) {
+      await prisma.$transaction(async (tx) => {
         const { slug: _slug, ...rest } = data;
-        await prisma.hackathon.update({ where: { id: existing.id }, data: rest });
-      } else {
-        await prisma.hackathon.create({ data });
-        created += 1;
-      }
+        const row = existing
+          ? await tx.hackathon.update({ where: { id: existing.id }, data: rest })
+          : await tx.hackathon.create({ data });
+        if (!existing) created += 1;
+        await syncHackathonEvents(tx, row); // también deja sus eventos en el calendario
+      });
     }
     console.log(`✓ Hackatones: ${created} nuevos, ${rows.length - created} actualizados`);
   } finally {

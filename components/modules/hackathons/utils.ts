@@ -1,3 +1,4 @@
+import { addMonths, differenceInCalendarDays } from "date-fns";
 import { HACKATHON_TZ } from "./constants";
 import type { Hackathon } from "./types";
 
@@ -59,12 +60,48 @@ export function daysUntil(iso: string, now: Date = new Date()): number {
   return Math.round((target - today) / MS_DAY);
 }
 
+/** "2026-12-04" → Date local a medianoche (para aritmética de calendario sin husos). */
+function localDay(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export interface Span {
+  months: number;
+  days: number;
+  /** true si la fecha ya pasó. */
+  past: boolean;
+}
+
+/** Meses y días de calendario entre hoy y la fecha (hora de Bogotá). */
+export function spanTo(iso: string, now: Date = new Date()): Span {
+  const from = localDay(parts(now.toISOString()).date);
+  const to = localDay(parts(iso).date);
+  const past = to < from;
+  const [a, b] = past ? [to, from] : [from, to];
+  let months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  if (addMonths(a, months) > b) months -= 1;
+  return { months, days: differenceInCalendarDays(b, addMonths(a, months)), past };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "1 mes y 21 días", "3 meses", "5 días". */
+export function formatSpan({ months, days }: Span): string {
+  const parts: string[] = [];
+  if (months > 0) parts.push(plural(months, "mes", "meses"));
+  if (days > 0 || months === 0) parts.push(plural(days, "día", "días"));
+  return parts.join(" y ");
+}
+
+/** "hoy", "mañana", "en 1 mes y 21 días", "hace 2 meses". */
 export function relativeDays(iso: string, now?: Date): string {
   const d = daysUntil(iso, now);
   if (d === 0) return "hoy";
   if (d === 1) return "mañana";
   if (d === -1) return "ayer";
-  return d > 0 ? `en ${d} días` : `hace ${-d} días`;
+  const span = formatSpan(spanTo(iso, now));
+  return d > 0 ? `en ${span}` : `hace ${span}`;
 }
 
 /** Hitos con fecha de un hackatón, en orden cronológico típico. */

@@ -31,6 +31,7 @@ import {
   formatInstant,
   nextMilestone,
   relativeDays,
+  spanTo,
   urgency,
 } from "./utils";
 
@@ -52,6 +53,17 @@ const URGENCY_CLASS = {
 
 function Countdown({ iso, label }: { iso: string; label: string }) {
   const days = daysUntil(iso);
+  const { months, days: restDays } = spanTo(iso);
+  // ≥1 mes: "2 meses" y debajo "y 5 días"; si no, los días solos.
+  const big = days <= 0 ? "Hoy" : months > 0 ? String(months) : String(restDays);
+  const small =
+    days <= 0
+      ? label
+      : months > 0
+        ? `${months === 1 ? "mes" : "meses"}${restDays > 0 ? ` y ${restDays} d` : ""}`
+        : restDays === 1
+          ? "día"
+          : "días";
   return (
     <div
       className={cn(
@@ -60,10 +72,8 @@ function Countdown({ iso, label }: { iso: string; label: string }) {
       )}
       title={`${label} · ${formatInstant(iso)}`}
     >
-      <span className="font-mono text-xl leading-6 tabular-nums">{days <= 0 ? "Hoy" : days}</span>
-      <span className="text-[10px] uppercase tracking-wide opacity-80">
-        {days <= 0 ? label : days === 1 ? "día" : "días"}
-      </span>
+      <span className="font-mono text-xl leading-6 tabular-nums">{big}</span>
+      <span className="text-[10px] uppercase tracking-wide opacity-80">{small}</span>
     </div>
   );
 }

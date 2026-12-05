@@ -26,6 +26,7 @@ describe("GET /api/hackathons", () => {
 describe("POST /api/hackathons", () => {
   it("crea y convierte fechas: ISO con offset y YYYY-MM-DD como medianoche de Bogotá", async () => {
     prismaMock.hackathon.create.mockResolvedValue(row);
+    prismaMock.calendarEvent.findMany.mockResolvedValue([]);
     const { status } = await post(POST, "/api/hackathons", {
       name: "Hack",
       startsAt: "2026-12-12T13:00:00-05:00",
@@ -45,6 +46,62 @@ describe("POST /api/hackathons", () => {
     expect((await post(POST, "/api/hackathons", { name: "" })).status).toBe(400);
     expect((await post(POST, "/api/hackathons", { name: "x", startsAt: "mañana" })).status).toBe(400);
     expect((await post(POST, "/api/hackathons", { name: "x", status: "raro" })).status).toBe(400);
+  });
+});
+
+describe("calendario", () => {
+  const at = (iso: string) => new Date(iso);
+  const withDates = {
+    ...row,
+    name: "Hack",
+    location: "Bogotá",
+    url: "https://x.dev",
+    startsAt: at("2026-12-12T18:00:00.000Z"), // 13:00 Bogotá
+    signupClosesAt: at("2027-02-15T05:00:00.000Z"), // fecha sin hora → 09:00
+    submissionDueAt: null,
+  };
+
+  it("al crear, agrega el evento de inicio (y cierre de inscripción) en hora de Bogotá", async () => {
+    prismaMock.hackathon.create.mockResolvedValue(withDates);
+    prismaMock.calendarEvent.findMany.mockResolvedValue([]);
+    const { status } = await post(POST, "/api/hackathons", { name: "Hack" });
+    expect(status).toBe(201);
+    const created = prismaMock.calendarEvent.create.mock.calls.map((c: any) => c[0].data);
+    expect(created).toHaveLength(2);
+    expect(created[0]).toMatchObject({ title: "Hack: inicio", source: "hackathon:1:start", category: "work" });
+    expect(created[0].date.toISOString().slice(0, 10)).toBe("2026-12-12");
+    expect(created[0].time.toISOString().slice(11, 16)).toBe("13:00");
+    expect(created[1].source).toBe("hackathon:1:signup-close");
+    expect(created[1].time.toISOString().slice(11, 16)).toBe("09:00");
+  });
+
+  it("al editar la fecha actualiza el evento existente y borra los que ya no aplican", async () => {
+    prismaMock.hackathon.findUnique.mockResolvedValue({ id: 1 });
+    prismaMock.hackathon.update.mockResolvedValue({ ...withDates, signupClosesAt: null });
+    prismaMock.calendarEvent.findMany.mockResolvedValue([
+      { id: 10, source: "hackathon:1:start" },
+      { id: 11, source: "hackathon:1:signup-close" },
+    ]);
+    await patch(PATCH, "/api/hackathons/1", { startsAt: "2026-12-12T13:00:00-05:00" }, { id: "1" });
+    expect(prismaMock.calendarEvent.update.mock.calls[0][0].where).toEqual({ id: 10 });
+    expect(prismaMock.calendarEvent.create).not.toHaveBeenCalled();
+    expect(prismaMock.calendarEvent.deleteMany.mock.calls[0][0].where).toEqual({ id: { in: [11] } });
+  });
+
+  it("marcar un pendiente no toca el calendario", async () => {
+    prismaMock.hackathon.findUnique.mockResolvedValue({ id: 1 });
+    prismaMock.hackathon.update.mockResolvedValue(withDates);
+    await patch(PATCH, "/api/hackathons/1", { pending: [] }, { id: "1" });
+    expect(prismaMock.calendarEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it("al borrar el hackatón borra sus eventos", async () => {
+    prismaMock.hackathon.findUnique.mockResolvedValue({ id: 1 });
+    prismaMock.hackathon.delete.mockResolvedValue(row);
+    await del(DELETE, "/api/hackathons/1", { id: "1" });
+    expect(prismaMock.calendarEvent.deleteMany.mock.calls[0][0].where).toEqual({
+      source: { startsWith: "hackathon:1:" },
+    });
   });
 });
 

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { withAuth } from "@/lib/auth";
 import { created, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
+import { syncHackathonEvents } from "./_calendar";
 import { bodyToData, hackathonBodySchema, toHackathonDTO } from "./_lib";
 
 /**
@@ -20,8 +21,12 @@ export const GET = withAuth(async ({ req }) => {
 /** POST /api/hackathons */
 export const POST = withAuth(async ({ req }) => {
   const data = hackathonBodySchema.parse(await req.json());
-  const row = await prisma.hackathon.create({
-    data: { ...bodyToData(data), name: data.name } as Prisma.HackathonUncheckedCreateInput,
+  const row = await prisma.$transaction(async (tx) => {
+    const hackathon = await tx.hackathon.create({
+      data: { ...bodyToData(data), name: data.name } as Prisma.HackathonUncheckedCreateInput,
+    });
+    await syncHackathonEvents(tx, hackathon);
+    return hackathon;
   });
   return created(toHackathonDTO(row));
 });
