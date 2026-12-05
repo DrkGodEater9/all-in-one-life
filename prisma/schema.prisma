@@ -657,6 +657,49 @@ model JobApplication {
   @@index([userId])
 }
 
+// ── Hackatones ────────────────────────────────────────────────────────────
+/// Un hackatón (o datatón/concurso) que sigues: cuándo abre, si ya te inscribiste
+/// y qué te falta. Las fechas son instantes (UTC en base; la UI las muestra en Bogotá).
+model Hackathon {
+  id                  Int       @id @default(autoincrement())
+  /// Dueño de la fila (auth.users.id de Supabase). Lo rellena lib/db.ts solo.
+  userId              String    @default("")
+  /// Identificador legible estable (slug); sirve para importar sin duplicar.
+  slug                String?
+  name                String
+  organizer           String?
+  modality            String    @default("online") // 'online' | 'presencial' | 'hibrida'
+  location            String?
+  url                 String?
+  signupUrl           String?
+  platform            String?   // Devpost, Luma, Kaggle…
+  status              String    @default("aun_no_abre")
+  // 'aun_no_abre' | 'inscrito' | 'en_curso' | 'entregado' | 'finalizado' | 'descartado'
+  applied             Boolean   @default(false) // ya te postulaste / inscribiste
+  appliedAt           DateTime?
+  signupOpensAt       DateTime?
+  signupClosesAt      DateTime?
+  startsAt            DateTime?
+  endsAt              DateTime?
+  submissionDueAt     DateTime?
+  finalsStartsAt      DateTime?
+  finalsEndsAt        DateTime?
+  teamSize            String?
+  theme               String?
+  prizes              String?
+  eligibility         String?
+  answersSent         String?
+  /// Cosas que te faltan hacer.
+  pending             String[]  @default([])
+  datesConfidence     String    @default("confirmada") // 'confirmada' | 'estimada' | 'incierta'
+  notes               String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([userId, slug])
+  @@index([userId])
+}
+
 // ── Tokens personales (Claude Desktop / MCP) ──────────────────────────────
 /// Token para que un cliente externo (el servidor MCP) llame a la API como el
 /// usuario. Solo se guarda el hash SHA-256: el token en claro se muestra una vez.

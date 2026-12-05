@@ -66,7 +66,7 @@ async function cleanup() {
 
   try {
     const tools = (await client.listTools()).tools.map((x) => x.name);
-    ok(tools.length >= 110, "herramientas: " + tools.length);
+    ok(tools.length >= 115, "herramientas: " + tools.length);
 
     // ── Empleo ──
     let r = await t("add_application", { company: "ZZ", position: "Dev" }); good(r, "add_application");
@@ -77,6 +77,13 @@ async function cleanup() {
     good(await t("update_portal", { id: r.id, status: "perfil_completo" }), "update_portal");
     ok((await t("list_portals")).length === 1, "list_portals");
     good(await t("delete_portal", { id: r.id }), "delete_portal");
+
+    // ── Hackatones ──
+    const hk = await t("add_hackathon", { name: "ZZ Hack", startsAt: "2099-01-01T10:00:00-05:00", pending: ["a", "b"] }); good(hk, "add_hackathon");
+    good(await t("update_hackathon", { id: hk.id, status: "inscrito", applied: true, pending: ["b"] }), "update_hackathon");
+    ok((await t("list_hackathons", { status: "inscrito", upcoming: true })).length === 1, "list_hackathons");
+    ok((await t("next_hackathon_dates")).some((x: any) => x.id === hk.id), "next_hackathon_dates");
+    good(await t("delete_hackathon", { id: hk.id }), "delete_hackathon");
 
     // ── Tareas ──
     const task = await t("add_task", { title: "ZZ tarea", quadrant: "do", date: TODAY, labelNames: ["zz-etq"] });

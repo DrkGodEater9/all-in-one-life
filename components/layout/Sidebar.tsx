@@ -17,6 +17,7 @@ import {
   PanelLeftOpen,
   Salad,
   Settings,
+  Trophy,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -42,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/concepts", label: "Conceptos", icon: BookOpen },
   { href: "/courses", label: "Cursos", icon: GraduationCap },
   { href: "/jobs", label: "Empleo", icon: Briefcase },
+  { href: "/hackathons", label: "Hackatones", icon: Trophy },
 ];
 
 export const SETTINGS_ITEM: NavItem = {

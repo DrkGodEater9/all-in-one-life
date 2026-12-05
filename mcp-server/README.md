@@ -1,7 +1,7 @@
 # Personal OS para Claude Desktop (MCP)
 
 Deja que Claude Desktop lea y modifique **todos los módulos** de la app: tareas, calendario,
-finanzas, gym, nutrición, proyectos, blog, conceptos, rachas y empleo (114 herramientas).
+finanzas, gym, nutrición, proyectos, blog, conceptos, rachas, empleo y hackatones (119 herramientas).
 Usa un token personal, así que solo ve los datos de su dueño.
 
 ## Instalación
@@ -31,7 +31,7 @@ Usa un token personal, así que solo ve los datos de su dueño.
 
 | Variable | Para qué |
 |---|---|
-| `POS_MODULES` | Expone solo algunos módulos, separados por coma: `jobs,tasks,calendar,finance,gym,nutrition,projects,notes`. Por defecto todos. Con menos herramientas Claude acierta más y gasta menos contexto. |
+| `POS_MODULES` | Expone solo algunos módulos, separados por coma: `jobs,hackathons,tasks,calendar,finance,gym,nutrition,projects,notes`. Por defecto todos. Con menos herramientas Claude acierta más y gasta menos contexto. |
 | `POS_TIMEZONE` | Zona horaria para "hoy". Por defecto `America/Bogota`. |
 | `POS_DOWNLOAD_DIR` | Dónde se guardan los Excel exportados. Por defecto tu carpeta `Descargas`. |
 
@@ -49,6 +49,7 @@ Ejemplo: `"POS_MODULES": "tasks,calendar,finance"`.
 | `projects` | `list_projects`, `get_project`, `add_project`, `update_project`, `delete_project`, notas, enlaces, categorías y tags |
 | `notes` | Blog (`list_posts`, `get_post`, `add_post`, `update_post`, `delete_post`, enlaces), conceptos (`list_concepts`, `add_concept`, `update_concept`, `delete_concept`) y rachas (`list_streaks`, `add_streak`, `checkin_streak`, `delete_streak`) |
 | `jobs` | `list_applications`, `add_application`, `update_application`, `delete_application`, `list_portals`, `add_portal`, `update_portal`, `delete_portal` |
+| `hackathons` | `list_hackathons`, `next_hackathon_dates`, `add_hackathon`, `update_hackathon`, `delete_hackathon` |
 | (todos) | `daily_overview`: saldo, tareas pendientes, próximos eventos, nutrición de hoy y rachas en una sola llamada |
 
 Ejemplos de lo que le puedes decir:

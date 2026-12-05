@@ -10,13 +10,14 @@
  *   POS_URL       base de la app, p. ej. https://all-in-one-life.vercel.app
  *   POS_TOKEN     token que empieza por pos_
  *   POS_MODULES   (opcional) módulos a exponer separados por coma; por defecto todos:
- *                 jobs,tasks,calendar,finance,gym,nutrition,projects,notes
+ *                 jobs,hackathons,tasks,calendar,finance,gym,nutrition,projects,notes
  *   POS_TIMEZONE  (opcional) zona horaria para "hoy"; por defecto America/Bogota
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { assertConfig, call, makeRegistrar, today, z } from "./lib.mjs";
 import * as jobs from "./modules/jobs.mjs";
+import * as hackathons from "./modules/hackathons.mjs";
 import * as tasks from "./modules/tasks.mjs";
 import * as calendar from "./modules/calendar.mjs";
 import * as finance from "./modules/finance.mjs";
@@ -27,7 +28,7 @@ import * as notes from "./modules/notes.mjs";
 
 assertConfig();
 
-const MODULES = { jobs, tasks, calendar, finance, gym, nutrition, projects, notes };
+const MODULES = { jobs, hackathons, tasks, calendar, finance, gym, nutrition, projects, notes };
 
 const requested = (process.env.POS_MODULES ?? "")
   .split(",")
@@ -44,7 +45,7 @@ const server = new McpServer(
   { name: "personal-os", version: "2.0.0" },
   {
     instructions: [
-      "Personal OS: la vida del usuario en un solo lugar (finanzas, nutrición, gym, calendario, tareas, proyectos, blog, conceptos, rachas, empleo).",
+      "Personal OS: la vida del usuario en un solo lugar (finanzas, nutrición, gym, calendario, tareas, proyectos, blog, conceptos, rachas, empleo, hackatones).",
       "Las fechas son YYYY-MM-DD y las horas HH:mm en 24 h. Si el usuario no da fecha, se usa hoy en su zona horaria.",
       "Los montos son en pesos colombianos (COP), sin separadores de miles.",
       "Antes de usar una herramienta delete_*, confirma con el usuario: borrar es irreversible.",
