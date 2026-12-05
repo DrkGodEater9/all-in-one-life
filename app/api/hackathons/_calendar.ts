@@ -11,9 +11,10 @@ import { HACKATHON_TZ } from "@/components/modules/hackathons/constants";
  * actualizar o borrar sin duplicar ni tocar los eventos que creó el usuario).
  */
 const MILESTONES = [
-  { key: "start", field: "startsAt", label: "inicio" },
-  { key: "signup-close", field: "signupClosesAt", label: "cierra la inscripción" },
-  { key: "deadline", field: "submissionDueAt", label: "entrega del proyecto" },
+  { key: "signup-open", field: "signupOpensAt", label: "abre la inscripción", opening: true },
+  { key: "start", field: "startsAt", label: "inicio", opening: true },
+  { key: "signup-close", field: "signupClosesAt", label: "cierra la inscripción", opening: false },
+  { key: "deadline", field: "submissionDueAt", label: "entrega del proyecto", opening: false },
 ] as const;
 
 /** Hora por defecto cuando la fecha viene sin hora (medianoche en Bogotá). */
@@ -38,17 +39,29 @@ export function bogotaWallClock(at: Date) {
 
 const markerPrefix = (id: number) => `hackathon:${id}:`;
 
-/** Eventos que debería tener este hackatón (ninguno si está descartado). */
+/**
+ * Eventos que debería tener este hackatón (ninguno si está descartado).
+ *
+ * Nunca se inventan fechas: si las fechas no están confirmadas, solo se agregan
+ * las de apertura/inicio (marcadas "fecha estimada"); el cierre y la entrega
+ * solo entran al calendario cuando son confirmadas.
+ */
 export function desiredEvents(h: Hackathon) {
   if (h.status === "descartado") return [];
-  return MILESTONES.flatMap(({ key, field, label }) => {
+  const confirmed = h.datesConfidence === "confirmada";
+  const seen = new Set<string>();
+  return MILESTONES.flatMap(({ key, field, label, opening }) => {
     const at = h[field];
-    if (!at) return [];
+    if (!at || (!confirmed && !opening)) return [];
     const { date, time } = bogotaWallClock(at);
+    // Abre y empieza el mismo día: un solo evento (el de inicio).
+    if (key === "signup-open" && h.startsAt && bogotaWallClock(h.startsAt).date === date) return [];
+    if (seen.has(`${key}`)) return [];
+    seen.add(key);
     return [
       {
         source: `${markerPrefix(h.id)}${key}`,
-        title: `${h.name}: ${label}`,
+        title: `${h.name}: ${label}${confirmed ? "" : " (fecha estimada)"}`,
         date,
         time,
         location: h.location,
@@ -59,7 +72,10 @@ export function desiredEvents(h: Hackathon) {
 }
 
 /** Campos del hackatón que se reflejan en el calendario. */
-const CALENDAR_FIELDS = ["name", "status", "location", "url", "startsAt", "signupClosesAt", "submissionDueAt"];
+const CALENDAR_FIELDS = [
+  "name", "status", "location", "url", "datesConfidence",
+  "signupOpensAt", "startsAt", "signupClosesAt", "submissionDueAt",
+];
 
 /** ¿Este PATCH toca algo que viaja al calendario? (marcar un pendiente, no). */
 export const affectsCalendar = (patch: object) => CALENDAR_FIELDS.some((f) => f in patch);

@@ -54,6 +54,7 @@ describe("calendario", () => {
   const withDates = {
     ...row,
     name: "Hack",
+    datesConfidence: "confirmada",
     location: "Bogotá",
     url: "https://x.dev",
     startsAt: at("2026-12-12T18:00:00.000Z"), // 13:00 Bogotá
@@ -73,6 +74,22 @@ describe("calendario", () => {
     expect(created[0].time.toISOString().slice(11, 16)).toBe("13:00");
     expect(created[1].source).toBe("hackathon:1:signup-close");
     expect(created[1].time.toISOString().slice(11, 16)).toBe("09:00");
+  });
+
+  it("con fechas estimadas NO crea cierre ni entrega, solo apertura/inicio marcado como estimado", async () => {
+    prismaMock.hackathon.create.mockResolvedValue({
+      ...withDates,
+      datesConfidence: "estimada",
+      signupOpensAt: at("2027-01-28T05:00:00.000Z"),
+      startsAt: at("2027-01-28T05:00:00.000Z"),
+      signupClosesAt: at("2027-04-30T05:00:00.000Z"),
+      submissionDueAt: at("2027-05-01T05:00:00.000Z"),
+    });
+    prismaMock.calendarEvent.findMany.mockResolvedValue([]);
+    await post(POST, "/api/hackathons", { name: "Hack", datesConfidence: "estimada" });
+    const created = prismaMock.calendarEvent.create.mock.calls.map((c: any) => c[0].data);
+    expect(created.map((e: any) => e.source)).toEqual(["hackathon:1:start"]); // abre = inicio: uno solo
+    expect(created[0].title).toBe("Hack: inicio (fecha estimada)");
   });
 
   it("al editar la fecha actualiza el evento existente y borra los que ya no aplican", async () => {
