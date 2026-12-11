@@ -1,4 +1,4 @@
-import { memo, useId, type Dispatch } from 'react';
+import { memo, useId, type CSSProperties, type Dispatch } from 'react';
 import { INSTRUMENTS } from '../audio/instruments';
 import type { ProjectAction } from '../model/projectReducer';
 import { INSTRUMENT_IDS, STEPS_PER_BEAT_OPTIONS, type Voice } from '../model/types';
@@ -10,6 +10,8 @@ import { FunctionGraph } from './FunctionGraph';
 interface Props {
   rv: ResolvedVoice;
   index: number;
+  /** Color propio de la voz (borde, gráfica, cursor). */
+  color: string;
   total: number;
   music: MusicContext;
   dispatch: Dispatch<ProjectAction>;
@@ -41,7 +43,7 @@ const RHYTHM_RULES = [
 
 const fmtNum = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
-function VoiceCardImpl({ rv, index, total, music, dispatch, getBeat }: Props) {
+function VoiceCardImpl({ rv, index, color, total, music, dispatch, getBeat }: Props) {
   const { voice } = rv;
   const formulaId = useId();
   const errorId = useId();
@@ -68,7 +70,8 @@ function VoiceCardImpl({ rv, index, total, music, dispatch, getBeat }: Props) {
 
   return (
     <article
-      className={`voice${voice.muted ? ' is-muted' : ''}`}
+      className={`voice glass${voice.muted ? ' is-muted' : ''}`}
+      style={{ '--voice': color } as CSSProperties}
       aria-labelledby={`${formulaId}-title`}
     >
       <header className="voice-head">
@@ -175,7 +178,7 @@ function VoiceCardImpl({ rv, index, total, music, dispatch, getBeat }: Props) {
         )}
       </p>
 
-      <FunctionGraph rv={rv} music={music} getBeat={getBeat} />
+      <FunctionGraph rv={rv} music={music} color={color} getBeat={getBeat} />
 
       {Object.keys(voice.params).length > 0 && (
         <fieldset className="params">

@@ -68,7 +68,7 @@ export function ProjectMenu({
   };
 
   return (
-    <section className="project-menu" aria-label="Composición">
+    <section className="project-menu glass" aria-label="Composición">
       <input
         className="project-name"
         aria-label="Nombre de la composición"
@@ -145,7 +145,7 @@ export function ProjectMenu({
         </button>
       </div>
 
-      <dialog ref={openDialog} className="dialog" aria-labelledby="open-title">
+      <dialog ref={openDialog} className="dialog glass" aria-labelledby="open-title">
         <h2 id="open-title">Abrir composición</h2>
         <h3>Ejemplos</h3>
         <ul className="list">

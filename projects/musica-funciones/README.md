@@ -22,6 +22,7 @@ Es una app web 100 % en el navegador: no tiene backend, no necesita cuenta y gua
 - [Modelo de datos](#modelo-de-datos)
 - [Decisiones técnicas](#decisiones-técnicas)
 - [Estructura del código](#estructura-del-código)
+- [Diseño](#diseño)
 - [Calidad, seguridad y accesibilidad](#calidad-seguridad-y-accesibilidad)
 - [Hoja de ruta](#hoja-de-ruta)
 - [Investigación y referencias](#investigación-y-referencias)
@@ -431,6 +432,18 @@ musica-funciones/
 │   └── main.tsx
 └── *.test.ts                  Junto a cada capa
 ```
+
+## Diseño
+
+La interfaz usa un estilo **aurora**: fondo oscuro profundo con manchas grandes de color (violeta, cian, magenta, verde y azul) que se desplazan despacio, y encima paneles de vidrio con brillos de neón.
+
+- **Tokens**: todos los colores, radios, desenfoque, sombras, brillos, espaciados y tipografías son variables CSS en `:root` (`src/styles.css`). Cambiar el tema es cambiar esos valores.
+- **Fondo** (`src/ui/Aurora.tsx`): las manchas son gradientes radiales (ya difusos, sin `filter: blur`) animados solo con `transform`, que el navegador compone en la GPU sin recalcular el layout.
+- **Reacción a la música**: el motor mide el nivel de salida con un `AnalyserNode` (512 muestras por fotograma). Un bucle escribe solo la variable `--energy`, suavizada con ataque rápido y caída lenta, y solo cuando cambia de forma apreciable; las manchas la usan en `opacity` y `scale`.
+- **Vidrio** (clase reutilizable `.glass`): fondo semitransparente oscuro, `backdrop-filter: blur() saturate()`, borde fino claro y sombra suave. Sin soporte de `backdrop-filter` el panel pasa a un fondo opaco. En móvil el desenfoque se reduce.
+- **Color por voz** (`src/ui/theme.ts`): cada voz toma un color de la paleta aurora para su borde, sus controles, su gráfica y su cursor.
+- **Gráficas tipo osciloscopio**: pantalla oscura con líneas de barrido, curva con halo de brillo y núcleo casi blanco, notas como barras de neón y un cursor luminoso con estela y un punto que recorre la curva.
+- **Accesibilidad**: una capa oscura bajo el vidrio y un velo sobre la aurora mantienen el contraste; las pruebas verifican que el texto y los colores de voz cumplen WCAG AA (4,5:1) sobre el peor caso del panel. El foco es visible con un anillo luminoso, `prefers-reduced-motion` deja el fondo quieto y sin reacción, y `prefers-contrast: more` vuelve los paneles casi opacos.
 
 ## Calidad, seguridad y accesibilidad
 

@@ -3,7 +3,7 @@ import { CONSTANTS, FUNCTIONS, FUNCTION_ALIASES, VARIABLES, VARIABLE_HELP } from
 /** Referencia rápida de la sintaxis: variables, operadores y funciones disponibles. */
 export function HelpPanel() {
   return (
-    <details className="help">
+    <details className="help glass">
       <summary>Ayuda: cómo escribir funciones</summary>
       <div className="help-body">
         <h3>Variables</h3>

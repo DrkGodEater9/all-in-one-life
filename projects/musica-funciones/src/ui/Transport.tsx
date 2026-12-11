@@ -48,7 +48,7 @@ export function Transport({ project, dispatch, playing, onToggle, getBeat, cycle
       : `El conjunto se repite cada ${cycleBeats} pulsos (${+(cycleBeats / project.beatsPerBar).toFixed(2)} compases)`;
 
   return (
-    <section className="transport" aria-label="Transporte y ajustes globales">
+    <section className="transport glass" aria-label="Transporte y ajustes globales">
       <div className="transport-main">
         <button
           type="button"

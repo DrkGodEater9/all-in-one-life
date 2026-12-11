@@ -10,9 +10,11 @@ import { exportLengthBars, projectContext, projectCycleBeats } from './music/seq
 import { nextResolvedState, type ResolvedState } from './music/resolveState';
 import { ProjectRepository, browserStore } from './storage/projects';
 import { downloadFile, slugify } from './ui/download';
+import { Aurora } from './ui/Aurora';
 import { HelpPanel } from './ui/HelpPanel';
 import { ProjectMenu } from './ui/ProjectMenu';
 import { Transport } from './ui/Transport';
+import { voiceColor } from './ui/theme';
 import { VoiceCard } from './ui/VoiceCard';
 
 const repo = new ProjectRepository(browserStore());
@@ -54,6 +56,7 @@ export function App() {
   useEffect(() => () => void engineRef.current?.dispose(), []);
 
   const getBeat = useCallback(() => engineRef.current?.currentBeat() ?? null, []);
+  const getLevel = useCallback(() => engineRef.current?.level() ?? 0, []);
 
   const toggle = useCallback(async () => {
     const engine = (engineRef.current ??= new AudioEngine(snapshot));
@@ -125,8 +128,11 @@ export function App() {
 
   return (
     <div className="app">
+      <Aurora getLevel={getLevel} />
       <header className="app-header">
-        <h1>Música con funciones</h1>
+        <h1>
+          Música con <span className="brand-accent">funciones</span>
+        </h1>
         <p className="tagline">Cada función matemática es una voz o un ritmo.</p>
       </header>
 
@@ -157,6 +163,7 @@ export function App() {
             key={rv.voice.id}
             rv={rv}
             index={index}
+            color={voiceColor(index)}
             total={resolved.length}
             music={music}
             dispatch={dispatch}
@@ -166,7 +173,7 @@ export function App() {
         {resolved.length === 0 && <p className="muted">No hay voces. Agrega una para empezar.</p>}
       </main>
 
-      <div className="add-voice">
+      <div className="add-voice glass">
         <button
           type="button"
           disabled={project.voices.length >= LIMITS.voices}
