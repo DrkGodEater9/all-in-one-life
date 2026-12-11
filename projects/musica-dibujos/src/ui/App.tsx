@@ -13,12 +13,18 @@ import { loopSeconds, totalBeats } from '../mapping/timing'
 import { downloadBlob, safeFilename } from '../persistence/prefs'
 import { LibraryPanel } from './LibraryPanel'
 import { ProjectBar } from './ProjectBar'
-import { ThemeSwitch } from './ThemeSwitch'
 import { ToolPanel } from './ToolPanel'
 import { TOOLS } from './tools'
 import { TransportBar } from './TransportBar'
 import { useAudio } from './useAudio'
 import { useStudio } from './useStudio'
+
+/** Verdadero si ningún píxel tiene opacidad: el lienzo está vacío. */
+function isTransparent(img: ImageData): boolean {
+  const d = img.data
+  for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) return false
+  return true
+}
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -118,10 +124,14 @@ export function App() {
 
   const { update } = audio
   const { markChanged } = studio
+  const [canvasEmpty, setCanvasEmpty] = useState(false)
   const onChange = useCallback(
     (img: ImageData, committed: boolean) => {
       update(img)
-      if (committed) markChanged()
+      if (committed) {
+        markChanged()
+        setCanvasEmpty(isTransparent(img))
+      }
     },
     [update, markChanged],
   )
@@ -143,7 +153,7 @@ export function App() {
           new Blob([wav], { type: 'audio/wav' }),
           `${safeFilename(studio.meta.name)}.wav`,
         )
-        setStatus('Audio exportado en WAV.')
+        setStatus('Audio exportado: revisa tus descargas.')
       } catch {
         setStatus('No se pudo exportar el audio.')
       } finally {
@@ -155,6 +165,7 @@ export function App() {
   const exportPng = () => {
     void paintRef.current?.toBlob().then((blob) => {
       downloadBlob(blob, `${safeFilename(studio.meta.name)}.png`)
+      setStatus('Imagen exportada: revisa tus descargas.')
     })
   }
 
@@ -164,6 +175,7 @@ export function App() {
         new Blob([text], { type: 'application/json' }),
         `${safeFilename(studio.meta.name)}.json`,
       )
+      setStatus('Proyecto exportado: revisa tus descargas.')
     })
   }
 
@@ -187,23 +199,14 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <div className="brand">
-          <h1>Música con dibujos</h1>
-          <p className="tagline">
-            Pinta como en un programa de dibujo y escucha: una línea recorre el lienzo y convierte
-            los colores en sonido.
-          </p>
-        </div>
-        <ThemeSwitch />
-      </header>
-
       <ProjectBar
         name={studio.meta.name}
         currentId={studio.meta.id}
         projects={studio.projects}
+        saveState={studio.saveState}
         canUndo={history.canUndo}
         canRedo={history.canRedo}
+        exporting={exporting}
         onRename={studio.rename}
         onOpen={(id) => {
           setSelection(null)
@@ -217,104 +220,75 @@ export function App() {
           setSelection(null)
           void studio.deleteProject()
         }}
-        onExportJson={exportJson}
+        onClear={() => {
+          paintRef.current?.clear()
+        }}
+        onExportWav={exportWav}
         onExportPng={exportPng}
+        onExportJson={exportJson}
         onImportJson={(text) => {
           void studio.importJson(text)
         }}
         onUndo={undo}
         onRedo={redo}
-        onClear={() => {
-          paintRef.current?.clear()
-        }}
-      />
-
-      <TransportBar
-        settings={settings}
-        playing={audio.playing}
-        volume={audio.volume}
-        exporting={exporting}
-        onToggle={toggle}
-        onStop={stop}
-        onSettings={studio.updateSettings}
-        onVolume={audio.setVolume}
-        onExportWav={exportWav}
       />
 
       <div className="workspace">
         <main className="stage">
-          <nav className="ruler" aria-label="Ir a un compás">
-            {Array.from({ length: settings.bars }, (_, i) => (
-              <button
-                key={i}
-                type="button"
-                className="ruler-bar"
-                onClick={() => {
-                  audio.seek(i / settings.bars)
-                }}
-                aria-label={`Ir al compás ${i + 1}`}
-              >
-                {i + 1}
-              </button>
-            ))}
-          </nav>
-          <PaintCanvas
-            ref={paintRef}
-            tool={tool}
-            options={options}
-            showGrid={showGrid}
-            grid={grid}
-            stamp={stamp}
-            selection={selection}
-            onSelectionChange={setSelection}
-            onChange={onChange}
-            onHistoryChange={onHistoryChange}
-            onPickColor={(color) => {
-              setOptions((o) => ({ ...o, color }))
-              setTool('brush')
-            }}
-            getPlayhead={audio.getPlayhead}
-            describe={describe}
+          <TransportBar
+            settings={settings}
+            playing={audio.playing}
+            volume={audio.volume}
+            status={audio.error ?? studio.status}
+            onToggle={toggle}
+            onStop={stop}
+            onSettings={studio.updateSettings}
+            onVolume={audio.setVolume}
           />
-          <p className="hint">
-            Arriba suena agudo y abajo grave; de izquierda a derecha pasa el tiempo. El color elige
-            el timbre, el brillo y la opacidad el volumen, y una mancha alta suena como ruido.
-          </p>
-          {!studio.ready && <p className="hint">Cargando...</p>}
-          {audio.error && (
-            <p className="error" role="alert">
-              {audio.error}
+          <section className="canvas-card clay" aria-label="Lienzo">
+            <nav className="ruler" aria-label="Ir a un compás">
+              {Array.from({ length: settings.bars }, (_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="ruler-bar"
+                  onClick={() => {
+                    audio.seek(i / settings.bars)
+                  }}
+                  aria-label={`Ir al compás ${i + 1}`}
+                >
+                  {i + 1}
+                </button>
+              ))}
+            </nav>
+            <PaintCanvas
+              ref={paintRef}
+              tool={tool}
+              options={options}
+              showGrid={showGrid}
+              grid={grid}
+              stamp={stamp}
+              selection={selection}
+              emptyHint={
+                canvasEmpty && studio.ready
+                  ? 'Lienzo vacío. Elige un color y pinta: arriba suena agudo, abajo grave.'
+                  : null
+              }
+              onSelectionChange={setSelection}
+              onChange={onChange}
+              onHistoryChange={onHistoryChange}
+              onPickColor={(color) => {
+                setOptions((o) => ({ ...o, color }))
+                setTool('brush')
+              }}
+              getPlayhead={audio.getPlayhead}
+              describe={describe}
+            />
+            <p className="hint">
+              El tiempo avanza de izquierda a derecha. El color elige el timbre, el brillo y la
+              opacidad el volumen, y una mancha alta suena como ruido.
             </p>
-          )}
-          <LibraryPanel
-            items={studio.library}
-            selection={selection}
-            activeStampId={tool === 'stamp' ? (stamp?.id ?? null) : null}
-            onSaveSelection={async (name, kind) => {
-              if (!selection) return false
-              const ok = await studio.saveRegion(selection, name, kind)
-              if (ok) setSelection(null)
-              return ok
-            }}
-            onDeleteSelection={() => {
-              if (!selection) return
-              paintRef.current?.eraseRect(selection)
-              setSelection(null)
-            }}
-            onUse={(item) => {
-              void selectStamp(item)
-            }}
-            onPreview={(item) => {
-              void previewItem(item)
-            }}
-            onRename={(item, name) => {
-              void studio.renameLibraryItem(item, name)
-            }}
-            onDelete={(item) => {
-              if (stamp?.id === item.id) setStamp(null)
-              void studio.deleteLibraryItem(item.id)
-            }}
-          />
+          </section>
         </main>
 
         <ToolPanel
@@ -329,11 +303,36 @@ export function App() {
           onSettings={studio.updateSettings}
           onShowGrid={setShowGrid}
         />
+        <LibraryPanel
+          items={studio.library}
+          selection={selection}
+          activeStampId={tool === 'stamp' ? (stamp?.id ?? null) : null}
+          onSaveSelection={async (name, kind) => {
+            if (!selection) return false
+            const ok = await studio.saveRegion(selection, name, kind)
+            if (ok) setSelection(null)
+            return ok
+          }}
+          onDeleteSelection={() => {
+            if (!selection) return
+            paintRef.current?.eraseRect(selection)
+            setSelection(null)
+          }}
+          onUse={(item) => {
+            void selectStamp(item)
+          }}
+          onPreview={(item) => {
+            void previewItem(item)
+          }}
+          onRename={(item, name) => {
+            void studio.renameLibraryItem(item, name)
+          }}
+          onDelete={(item) => {
+            if (stamp?.id === item.id) setStamp(null)
+            void studio.deleteLibraryItem(item.id)
+          }}
+        />
       </div>
-
-      <p className="status" role="status" aria-live="polite">
-        {studio.status}
-      </p>
     </div>
   )
 }

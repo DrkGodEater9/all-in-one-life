@@ -20,6 +20,13 @@ type Filter = LibraryKind | 'all'
 
 const KINDS: LibraryKind[] = ['sound', 'rhythm', 'pattern']
 
+const PLURALS: Record<Filter, string> = {
+  all: 'elementos',
+  sound: 'sonidos',
+  rhythm: 'ritmos',
+  pattern: 'patrones',
+}
+
 function Thumbnail({ item }: { item: LibraryItem }) {
   const ref = useRef<HTMLImageElement>(null)
   useEffect(() => {
@@ -116,7 +123,15 @@ export function LibraryPanel(p: Props) {
       )}
 
       {visible.length === 0 ? (
-        <p className="hint">No hay elementos en esta categoría.</p>
+        <div className="empty-state">
+          <p className="empty-title">
+            {p.items.length === 0 ? 'Tu librería está vacía' : `Todavía no hay ${PLURALS[filter]}`}
+          </p>
+          <p className="hint">
+            Pulsa S (Selección), arrastra sobre una parte del dibujo y guárdala con un nombre.
+            Después la escuchas aquí o la estampas con el botón Usar.
+          </p>
+        </div>
       ) : (
         <ul className="library-list">
           {visible.map((item) => (

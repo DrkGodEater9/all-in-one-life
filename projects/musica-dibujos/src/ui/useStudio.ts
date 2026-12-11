@@ -16,6 +16,7 @@ import { PAINT_HEIGHT, PAINT_WIDTH } from '../mapping/raster'
 import { totalBeats } from '../mapping/timing'
 import { createIndexedDbRepository } from '../persistence/db'
 import type { Repository } from '../persistence/db'
+import type { SaveState } from './ProjectBar'
 import { readPref, writePref } from '../persistence/prefs'
 import { parseProjectFile } from '../persistence/validate'
 import type { ProjectFile } from '../persistence/validate'
@@ -50,6 +51,7 @@ export function useStudio(getPaint: () => PaintCanvasHandle | null) {
   const [status, setStatus] = useState('')
   /** Cambia cada vez que la imagen se modifica; dispara el autoguardado. */
   const [revision, setRevision] = useState(0)
+  const [saveState, setSaveState] = useState<SaveState>('saved')
   const persistent = useRef(true)
 
   const repo = useCallback((): Repository => {
@@ -130,8 +132,12 @@ export function useStudio(getPaint: () => PaintCanvasHandle | null) {
     if (!ready || !meta.id) return
     const timer = setTimeout(() => {
       saveNow()
-        .then(refreshProjects)
+        .then(async () => {
+          setSaveState(persistent.current ? 'saved' : 'error')
+          await refreshProjects()
+        })
         .catch(() => {
+          setSaveState('error')
           setStatus('No se pudo guardar el proyecto.')
         })
     }, AUTOSAVE_MS)
@@ -142,14 +148,17 @@ export function useStudio(getPaint: () => PaintCanvasHandle | null) {
 
   const markChanged = useCallback(() => {
     setRevision((r) => r + 1)
+    setSaveState('pending')
   }, [])
 
   const updateSettings = useCallback((patch: Partial<ProjectSettings>) => {
     setSettings((s) => ({ ...s, ...patch }))
+    setSaveState('pending')
   }, [])
 
   const rename = useCallback((name: string) => {
     setMeta((m) => ({ ...m, name }))
+    setSaveState('pending')
   }, [])
 
   const newProject = useCallback(async () => {
@@ -276,6 +285,7 @@ export function useStudio(getPaint: () => PaintCanvasHandle | null) {
 
   return {
     ready,
+    saveState,
     meta,
     settings,
     projects,

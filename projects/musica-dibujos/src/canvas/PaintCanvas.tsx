@@ -65,6 +65,8 @@ export interface PaintCanvasProps {
   grid: GridOptions
   stamp: StampImage | null
   selection: Rect | null
+  /** Indicación sobre el lienzo cuando está vacío (no recibe clics). */
+  emptyHint: string | null
   onSelectionChange: (rect: Rect | null) => void
   /** La imagen cambió. `committed` es falso mientras se está dibujando. */
   onChange: (image: ImageData, committed: boolean) => void
@@ -550,6 +552,11 @@ export function PaintCanvas({ ref, ...props }: PaintCanvasProps) {
             focused.current = false
           }}
         />
+        {props.emptyHint && (
+          <p className="canvas-empty" aria-hidden="true">
+            {props.emptyHint}
+          </p>
+        )}
       </div>
       <p id="canvas-help" className="sr-only">
         Con el teclado: las flechas mueven el cursor (con Mayúsculas, más rápido). Enter pinta un

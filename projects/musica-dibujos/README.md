@@ -18,7 +18,7 @@ La idea viene del sintetizador ANS (1958), del UPIC de Xenakis y de programas co
 - [Cómo funciona por dentro](#cómo-funciona-por-dentro)
 - [Arquitectura](#arquitectura)
 - [Modelo de datos](#modelo-de-datos)
-- [Diseño](#diseño)
+- [Diseño y fundamentos](#diseño-y-fundamentos)
 - [Decisiones técnicas](#decisiones-técnicas)
 - [Instalar, correr y probar](#instalar-correr-y-probar)
 - [Crear su propio repositorio](#crear-su-propio-repositorio)
@@ -32,10 +32,10 @@ La idea viene del sintetizador ANS (1958), del UPIC de Xenakis y de programas co
 | Dibujo            | Lápiz, pincel de bordes suaves, aerosol, línea, rectángulo, elipse (contorno o relleno), bote de pintura, borrador, cuentagotas, selección y sello.            |
 | Color             | Paleta de 16 colores, selector libre, grosor de 1 a 80 px, opacidad (que es el volumen), presión del lápiz óptico.                                             |
 | Sonido            | Escáner en tiempo real con un banco de osciladores en un AudioWorklet; se escucha mientras se dibuja, sin esperar a soltar el trazo.                           |
-| Reproducción      | Reproducir, pausar, detener, loop activable, tempo (BPM), compases y pulsos por compás, volumen, saltar a un compás.                                           |
+| Reproducción      | Reproducir, pausar, detener, repetir (loop), tempo (BPM), compases y pulsos por compás, volumen, saltar a un compás.                                           |
 | Afinación         | Modo continuo (microtonos, glissandos) o afinado a una escala: pentatónica mayor y menor, mayor, menor, dórica, blues y cromática; tónica y número de octavas. |
 | Librería          | Guardar una selección como sonido, ritmo o patrón; escucharla, renombrarla, borrarla y estamparla en cualquier proyecto. Incluye tres elementos de ejemplo.    |
-| Proyectos         | Varios proyectos con autoguardado en IndexedDB, deshacer y rehacer (Ctrl+Z, Ctrl+Shift+Z), limpiar lienzo.                                                     |
+| Proyectos         | Varios proyectos con autoguardado en IndexedDB (indicador Guardando/Guardado), deshacer y rehacer (Ctrl+Z, Ctrl+Shift+Z), limpiar lienzo.                      |
 | Exportar/importar | WAV (audio, 44,1 kHz, 16 bits, estéreo), PNG (la imagen) y JSON (proyecto más librería, autocontenido).                                                        |
 | Accesibilidad     | Todo se maneja con teclado (incluido dibujar), etiquetas en todos los controles, anuncios para lectores de pantalla, diseño adaptable a móvil.                 |
 
@@ -44,7 +44,7 @@ La idea viene del sintetizador ANS (1958), del UPIC de Xenakis y de programas co
 1. Pulsa **Reproducir** (o la barra espaciadora). El proyecto de ejemplo ya suena.
 2. Elige una herramienta y un color, y pinta. Lo que pintes delante del cabezal se oye en esa misma pasada.
 3. Con **Selección** marca un rectángulo y guárdalo en la librería. Con **Usar** lo conviertes en sello y lo estampas con un clic.
-4. Exporta el resultado a WAV cuando te guste.
+4. Cuando te guste, exporta el audio desde el menú **Archivo** (WAV, PNG o JSON).
 
 Qué suena cada color:
 
@@ -235,47 +235,51 @@ Representaciones intermedias para el audio:
 
 El archivo JSON exportado tiene `format: "musica-dibujos"`, la versión, el proyecto y la librería, con las imágenes en data URL PNG. Todo lo que llega de IndexedDB o de un archivo pasa por `persistence/validate.ts`: lo inválido se descarta o se corrige a valores por defecto.
 
-## Diseño
+## Diseño y fundamentos
 
-La interfaz usa **claymorphism**: cada panel y cada botón parece una pieza de plastilina inflada. El efecto sale de tres ingredientes que se combinan en cada superficie:
+La interfaz usa **claymorphism** (superficies como plastilina: bordes redondeados y doble sombra exterior e interior), pero con una regla: **la profundidad comunica, no decora**. No hay brillos, gradientes de fondo, sombras de color ni animaciones de adorno. Cada decisión responde a un principio de UI/UX:
 
-1. **Bordes muy redondeados** (16 a 28 px).
-2. **Doble sombra exterior**: una sombra suave desplazada hacia abajo a la derecha y una luz hacia arriba a la izquierda, que despegan la pieza del fondo.
-3. **Doble sombra interior** (`box-shadow: inset`): luz arriba y sombra abajo dentro de la pieza, que le dan volumen.
-
-Los botones se **levantan** un poco al pasar el mouse y se **aplastan** al presionarlos (sombra interior y `scale(0.97)`). Los campos de texto, los selectores, las pistas de los sliders y las casillas están **hundidos** en la superficie; las perillas de los sliders y las gotas de la paleta sobresalen.
+| Decisión                                                                                                                                       | Principio                                   | Por qué                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Relieve hacia afuera solo en lo que se presiona (botones, perillas, colores); hundido en lo que se escribe o ajusta (campos, pistas, casillas) | Affordance                                  | La forma dice qué se puede hacer con cada elemento antes de tocarlo.                                                                                                    |
+| Al presionar, el botón se hunde (`scale(0.97)` y sombra interior); el activo queda hundido y con el acento; el deshabilitado queda plano       | Feedback inmediato y visibilidad del estado | El usuario ve en el mismo instante que el clic se registró y qué herramienta, pestaña o modo está activo.                                                               |
+| El lienzo ocupa el ancho principal; la barra del proyecto es compacta y las acciones de archivo van en un menú                                 | Jerarquía visual                            | Dibujar y escuchar es la tarea; guardar o exportar es ocasional y no debe competir por la atención.                                                                     |
+| El transporte (reproducir, tempo, repetir, volumen) está justo encima del lienzo                                                               | Proximidad (Gestalt) y mapeo natural        | Los controles quedan junto a lo que controlan.                                                                                                                          |
+| El panel lateral se divide en Dibujo (pintar, formas, reutilizar, color, trazo) y Sonido (afinación); Archivo va arriba                        | Agrupación por función (Gestalt)            | Se encuentra cada cosa por lo que hace, no por orden de creación.                                                                                                       |
+| Reproducir es el botón más grande (56 px de alto, 152 px de ancho); todo lo presionable mide al menos 44 px                                    | Ley de Fitts y WCAG 2.5.8                   | El tiempo para alcanzar un objetivo crece con la distancia y se reduce con el tamaño; la acción más frecuente debe ser la más fácil de acertar, también con el dedo.    |
+| Métrica del loop, escala, tónica, octavas y la leyenda de colores van plegadas; "Formas rellenas" solo aparece con rectángulo o elipse         | Ley de Hick y divulgación progresiva        | Menos opciones visibles a la vez significa decidir más rápido; lo avanzado sigue a un clic.                                                                             |
+| En una columna (tablet y móvil) el orden es lienzo, herramientas y librería; en móvil la barra superior se compacta                            | Ley de Fitts y jerarquía                    | Las herramientas quedan cerca del lienzo y el lienzo aparece sin desplazarse.                                                                                           |
+| Un solo color de acento (lavanda) para la acción principal y el estado activo; rosa solo para acciones destructivas                            | Color con significado                       | Los colores del pincel son contenido (son el sonido); si la interfaz usara muchos colores competiría con el dibujo y el color dejaría de significar algo.               |
+| El lienzo conserva su fondo casi negro en ambos temas                                                                                          | Consistencia con el modelo mental           | En este instrumento el negro es silencio: lo que se ve tiene que coincidir con lo que suena.                                                                            |
+| Todos los botones, campos y menús salen de los mismos componentes y tokens                                                                     | Consistencia                                | Un elemento que se ve igual se comporta igual; se aprende una vez.                                                                                                      |
+| Mensajes de estado junto al transporte ("Audio exportado", "Guardado en la librería") y un indicador "Guardando... / Guardado" en la barra     | Feedback y visibilidad del estado           | Confirma acciones sin diálogos que interrumpan; el autoguardado es visible para que el usuario confíe en él.                                                            |
+| Lienzo vacío con una indicación de qué hacer; librería vacía explica cómo llenarla                                                             | Estados vacíos útiles                       | Un espacio vacío sin guía parece un error; con una frase se convierte en el primer paso.                                                                                |
+| Confirmación antes de limpiar el lienzo o eliminar el proyecto                                                                                 | Prevención de errores                       | Son acciones destructivas; limpiar además se puede deshacer y el mensaje lo dice.                                                                                       |
+| Escala tipográfica modular 1,25 (0,8 / 1 / 1,25 rem) y espaciado en rejilla de 8 px                                                            | Ritmo y jerarquía tipográfica               | Pocos tamaños con relación constante y espacios múltiplos de 8 dan orden visual sin decidir cada medida a ojo.                                                          |
+| Nunito, redondeada, servida localmente                                                                                                         | Coherencia de forma                         | Sus terminaciones redondas acompañan las formas clay y es muy legible en tamaños pequeños; local para no depender de servicios externos.                                |
+| Contraste medido con la fórmula de WCAG en ambos temas                                                                                         | Accesibilidad (WCAG 1.4.3 y 1.4.11)         | El claymorphism tiende a quedarse sin contraste. Texto principal entre 12:1 y 15:1, secundario 6,1:1 o más, texto sobre acento 7,4:1 o más, anillo de foco 5,2:1 o más. |
+| Anillo de foco de 3 px separado 3 px del elemento, en un color que no se usa para nada más                                                     | Accesibilidad (WCAG 2.4.7)                  | Con teclado siempre se sabe dónde se está, y no se confunde con el estado activo ni con las sombras.                                                                    |
+| Transiciones de 120 ms sin rebote, solo en presionar y desplegar; desactivadas con `prefers-reduced-motion`                                    | Movimiento con propósito                    | El movimiento confirma una interacción; no adorna y respeta a quien lo desactiva.                                                                                       |
 
 ### Tokens
 
 Todo el estilo sale de variables CSS en `src/styles.css`; los componentes no repiten valores sueltos.
 
-| Grupo      | Tokens                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Color      | `--bg`, `--surface`, `--surface-raised`, `--surface-sunken`, `--text`, `--muted`, `--accent`, `--mint`, `--danger` y sus colores de texto `--on-*`, `--focus` |
-| Luz        | `--light`, `--shade`, `--inner-light`, `--inner-shade`                                                                                                        |
-| Sombras    | `--clay-shadow`, `--clay-shadow-sm`, `--clay-shadow-hover`, `--clay-pressed`, `--clay-inset`                                                                  |
-| Forma      | `--radius-xl` (28), `--radius-lg` (22), `--radius-md` (16), `--radius-pill`                                                                                   |
-| Espacio    | `--space-1` a `--space-5` (4, 8, 12, 16, 24 px)                                                                                                               |
-| Tipografía | `--font` (Nunito, redondeada, servida localmente con `@fontsource-variable/nunito`), `--text-sm`, `--text-md`                                                 |
-| Movimiento | `--speed`, `--ease-bounce` (un pequeño rebote, como algo blando)                                                                                              |
+| Grupo       | Tokens                                                                                                                                                          |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Color       | `--bg`, `--surface`, `--surface-raised`, `--surface-sunken`, `--text`, `--muted`, `--accent` y `--on-accent`, `--danger` y `--on-danger`, `--focus`, `--canvas` |
+| Luz         | `--light`, `--shade`, `--inner-light`, `--inner-shade` (neutros, sin tinte de color)                                                                            |
+| Relieve     | `--relief-panel` (contenedor), `--relief-control` (presionable), `--relief-hover`, `--relief-pressed` (activo o presionado), `--relief-sunken` (editable)       |
+| Forma       | `--radius-lg` (24), `--radius-md` (16), `--radius-sm` (12), `--radius-pill`                                                                                     |
+| Espacio     | `--space-half` (4, medio paso), `--space-1` a `--space-4` (8, 16, 24, 32 px)                                                                                    |
+| Tipografía  | `--font`, `--text-sm` (0,8 rem), `--text-md` (1 rem), `--text-lg` (1,25 rem), `--text-xl` (1,5625 rem)                                                          |
+| Interacción | `--target` (44 px), `--speed` (120 ms), `--ease`                                                                                                                |
 
-Componentes reutilizables: `.clay` (superficie inflada), `.btn` con variantes `.btn-primary`, `.btn-go`, `.btn-danger` y `.btn-small`, `.field` y `.field-inline`, y estilos comunes para entradas, sliders, casillas y gotas de color. El estado activo de un botón se expresa con `aria-pressed`, así el estilo y la accesibilidad salen del mismo atributo.
+Componentes: `.clay` y `.panel` (contenedores), `.btn` con `.btn-primary`, `.btn-danger` y `.btn-small`, `.field` y `.field-inline`, `.disclosure` (opciones plegadas), `.menu` (menú de archivo), `.empty-state`, y estilos comunes para entradas, sliders, casillas y la paleta. El estado activo de un botón sale de `aria-pressed`, así el estilo y la accesibilidad dependen del mismo atributo.
 
 ### Temas
 
-- **Claro pastel**: lavanda con brillos rosa y celeste en el fondo.
-- **Oscuro clay**: violeta profundo; las luces se vuelven tenues y las sombras más densas para que el volumen se siga leyendo.
-
-Por defecto sigue `prefers-color-scheme`. El selector Auto, Claro u Oscuro de la cabecera fija `data-theme` en `<html>` y se recuerda en `localStorage`; un script mínimo en `index.html` lo aplica antes de pintar para evitar un parpadeo.
-
-### Decisiones
-
-- **El lienzo no se vuelve pastel.** Conserva su fondo casi negro porque en este instrumento el negro es silencio y lo que se ve tiene que coincidir con lo que suena. La plastilina queda como un marco alrededor, y el cabezal blanco se distingue en ambos temas.
-- **Contraste AA verificado.** El claymorphism tiende a quedarse sin contraste (texto gris sobre fondo pastel). Cada par de texto y fondo se midió con la fórmula de WCAG: el texto principal supera 10:1, el texto secundario 5,9:1 y el texto sobre los botones de color 6,7:1 o más, en ambos temas.
-- **Foco visible.** Contorno de 3 px en naranja oscuro (tema claro) o amarillo (tema oscuro), separado del elemento para que no se confunda con las sombras.
-- **Movimiento reducido.** Con `prefers-reduced-motion: reduce` se quitan transiciones, rebotes y desplazamientos al pasar el mouse.
-- **Objetivos táctiles de 44 px** en botones y campos, y en móvil los paneles pasan a una columna con radios algo menores.
-- **Distribución.** La librería va debajo del lienzo y las herramientas en una columna lateral; en pantallas angostas todo se apila.
+El tema claro usa una base lavanda muy suave; el oscuro, violeta profundo con luces tenues y sombras más densas para que el relieve se siga leyendo. Por defecto se sigue `prefers-color-scheme`; el selector Auto, Claro u Oscuro fija `data-theme` en `<html>` y se recuerda en `localStorage`. Un script mínimo en `index.html` lo aplica antes de pintar para evitar un parpadeo.
 
 ## Decisiones técnicas
 
