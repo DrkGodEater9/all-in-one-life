@@ -72,6 +72,7 @@ export function CourseDialog({
   const [grade, setGrade] = React.useState("");
   const [name, setName] = React.useState("");
   const [cuts, setCuts] = React.useState<CutDraft[]>([]);
+  const [submitted, setSubmitted] = React.useState(false);
 
   React.useEffect(() => {
     if (!slot) return;
@@ -80,6 +81,7 @@ export function CourseDialog({
     setGrade(current?.grade != null ? String(current.grade) : "");
     setName(current?.name ?? presetName ?? "");
     setCuts((current?.cuts.length ? current.cuts : DEFAULT_CUTS).map(toDraft));
+    setSubmitted(false);
   }, [slot, current, suggestedPeriod, presetName]);
 
   if (!slot) return null;
@@ -109,13 +111,14 @@ export function CourseDialog({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!periodOk || !gradeOk || !cutsOk) return;
+    setSubmitted(true);
+    if (!periodOk || !gradeOk || (status === "cursando" && !cutsOk)) return;
     onSave(slot.key, {
       status,
       period: periodNum,
       grade: status === "vista" ? gradeNum : null,
-      // Los cortes solo se guardan si tienen alguna nota.
-      cuts: status !== "planeada" && hasCutGrades ? parsedCuts : [],
+      // Los cortes son solo para lo que estás viendo, y si tienen alguna nota.
+      cuts: status === "cursando" && hasCutGrades ? parsedCuts : [],
       ...(slot.kind === "free" && name.trim() ? { name: name.trim() } : {}),
     });
   };
@@ -203,7 +206,7 @@ export function CourseDialog({
               </button>
             )}
 
-            {status !== "planeada" && (
+            {status === "cursando" && (
               <fieldset className="space-y-2">
                 <legend className="mb-1 text-sm text-text">Notas por corte</legend>
                 <div className="grid grid-cols-[2.5rem_1fr_1fr_auto] gap-2 text-xs text-text-2">
@@ -272,8 +275,10 @@ export function CourseDialog({
               </fieldset>
             )}
 
-            {!gradeOk && <p className="text-xs text-danger">Pon la nota definitiva (0.0 a 5.0).</p>}
-            {!cutsOk && <p className="text-xs text-danger">Revisa los cortes: notas de 0.0 a 5.0.</p>}
+            {!gradeOk && (submitted || grade.trim() !== "") && (
+              <p className="text-xs text-danger">Pon la nota definitiva (0.0 a 5.0).</p>
+            )}
+            {status === "cursando" && !cutsOk && <p className="text-xs text-danger">Revisa los cortes: notas de 0.0 a 5.0.</p>}
             {!periodOk && <p className="text-xs text-danger">El semestre va de 1 a {MAX_PERIOD}.</p>}
           </DialogBody>
           <DialogFooter>
@@ -285,7 +290,7 @@ export function CourseDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={!periodOk || !gradeOk || !cutsOk}>
+            <Button type="submit" disabled={!periodOk || (status === "cursando" && !cutsOk)}>
               Guardar
             </Button>
           </DialogFooter>
