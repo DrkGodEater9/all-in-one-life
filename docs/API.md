@@ -6,7 +6,7 @@ La misma información, en formato máquina, está en **`GET /api/openapi.json`**
 
 ## Autenticación
 
-1. Configuración → *Conexión con Claude Desktop* → **Crear token** (se muestra una sola vez).
+1. Configuración → *Conexión con asistentes de IA* → **Crear token** (se muestra una sola vez).
 2. Marca *Limitar el acceso por módulo* y dale al token solo lo que necesite.
 3. Envíalo en cada petición: `Authorization: Bearer pos_…`
 
@@ -260,6 +260,6 @@ curl -X PATCH $POS_URL/api/hackathons/2 \
 - Descubre las operaciones con `GET /api/openapi.json`: cada una trae `operationId` (nombre de herramienta), parámetros, cuerpo como JSON Schema y `x-scope`.
 - Para modificar o eliminar por id, lista primero (con filtros) para obtener el id correcto.
 - Las operaciones `DELETE` son irreversibles: confírmalas con el usuario.
-- El agente de Telegram de la app (`lib/agent`) usa estas mismas operaciones como herramientas, ver `docs/AGENT.md`. El servidor MCP (`mcp-server/`) las expone para Claude Desktop.
+- El agente de Telegram de la app (`lib/agent`) usa estas mismas operaciones como herramientas, ver `docs/AGENT.md`. El servidor MCP (`mcp-server/`) las expone a cualquier cliente MCP.
 
 Otros módulos (cursos, nutrición, gym, proyectos, blog, rachas, pensum) también aceptan token con su scope, con rutas bajo `/api/<módulo>`; no están en este documento ni en la especificación.

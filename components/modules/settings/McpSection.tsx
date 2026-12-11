@@ -41,10 +41,10 @@ function fmt(iso: string | null) {
   return iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) : "nunca";
 }
 
-/** Tokens personales para conectar Claude Desktop (servidor MCP) a tu cuenta. */
-export function ClaudeSection() {
+/** Tokens personales para conectar clientes externos (servidor MCP, agentes de IA) a tu cuenta. */
+export function McpSection() {
   const [tokens, setTokens] = React.useState<TokenRow[]>([]);
-  const [name, setName] = React.useState("Claude Desktop");
+  const [name, setName] = React.useState("Asistente MCP");
   const [fresh, setFresh] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [levels, setLevels] = React.useState<Record<TokenModule, Level>>(() => allLevels("write"));
@@ -107,9 +107,9 @@ export function ClaudeSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Conexión con Claude Desktop</CardTitle>
+        <CardTitle>Conexión con asistentes de IA (MCP y API)</CardTitle>
         <CardDescription>
-          Un token le permite a Claude Desktop (por MCP) leer y modificar tus datos como tú. Trátalo como
+          Un token le permite a un asistente de IA (por MCP o la API) leer y modificar tus datos como tú. Trátalo como
           una contraseña: se muestra una sola vez y puedes revocarlo cuando quieras.
         </CardDescription>
       </CardHeader>

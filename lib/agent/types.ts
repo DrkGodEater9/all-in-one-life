@@ -32,7 +32,7 @@ export interface LlmResponse {
 }
 
 /**
- * Contrato con el proveedor de LLM. Implementar uno nuevo (Anthropic, OpenAI, …)
+ * Contrato con el proveedor de LLM. Implementar uno nuevo (cualquier proveedor)
  * no toca el loop del agente ni las herramientas.
  */
 export interface LlmProvider {

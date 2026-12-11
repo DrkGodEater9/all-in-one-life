@@ -1,6 +1,6 @@
 # Personal OS — Spec completo Fase 1
 
-> Documento para Claude Code. Construir exactamente lo que está aquí, módulo por módulo, sin tomar decisiones de arquitectura por cuenta propia.
+> Documento de especificación. Construir exactamente lo que está aquí, módulo por módulo, sin tomar decisiones de arquitectura por cuenta propia.
 
 ---
 
@@ -978,7 +978,7 @@ npm install date-fns
 
 ---
 
-## Instrucciones para Claude Code
+## Instrucciones de implementación
 
 1. Leer este documento completo antes de escribir una sola línea
 2. Usar exactamente el stack especificado — no sustituir librerías

@@ -2,7 +2,7 @@
   "name": "personal-os-mcp",
   "version": "1.0.0",
   "private": true,
-  "description": "Servidor MCP para que Claude Desktop use Personal OS (empleo por ahora)",
+  "description": "Servidor MCP para que un asistente de IA use Personal OS",
   "type": "module",
   "main": "index.mjs",
   "dependencies": {

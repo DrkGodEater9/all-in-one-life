@@ -700,7 +700,7 @@ model Hackathon {
   @@index([userId])
 }
 
-// ── Tokens personales (Claude Desktop / MCP) ──────────────────────────────
+// ── Tokens personales (MCP / API externa) ─────────────────────────────────
 /// Token para que un cliente externo (el servidor MCP) llame a la API como el
 /// usuario. Solo se guarda el hash SHA-256: el token en claro se muestra una vez.
 model ApiToken {

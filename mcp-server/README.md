@@ -1,14 +1,14 @@
-# Personal OS para Claude Desktop (MCP)
+# Servidor MCP de Personal OS
 
-Deja que Claude Desktop lea y modifique **todos los módulos** de la app: tareas, calendario,
+Deja que un asistente de IA con soporte MCP lea y modifique **todos los módulos** de la app: tareas, calendario,
 finanzas, gym, nutrición, proyectos, blog, conceptos, rachas, empleo y hackatones (132 herramientas).
 Usa un token personal, así que solo ve los datos de su dueño.
 
 ## Instalación
 
-1. En la app: **Configuración → Conexión con Claude Desktop → Crear token**. Cópialo (se muestra una vez).
+1. En la app: **Configuración → Conexión con asistentes de IA → Crear token**. Cópialo (se muestra una vez).
 2. En esta carpeta: `npm install`.
-3. En Claude Desktop: **Configuración → Desarrollador → Editar configuración** y agrega:
+3. En la configuración de servidores MCP de tu cliente agrega:
 
 ```json
 {
@@ -25,13 +25,13 @@ Usa un token personal, así que solo ve los datos de su dueño.
 }
 ```
 
-4. Reinicia Claude Desktop. Aparecen las herramientas de `personal-os`.
+4. Reinicia el cliente. Aparecen las herramientas de `personal-os`.
 
 ### Variables opcionales
 
 | Variable | Para qué |
 |---|---|
-| `POS_MODULES` | Expone solo algunos módulos, separados por coma: `jobs,hackathons,tasks,calendar,finance,gym,nutrition,projects,notes`. Por defecto todos. Con menos herramientas Claude acierta más y gasta menos contexto. |
+| `POS_MODULES` | Expone solo algunos módulos, separados por coma: `jobs,hackathons,tasks,calendar,finance,gym,nutrition,projects,notes`. Por defecto todos. Con menos herramientas el asistente acierta más y gasta menos contexto. |
 | `POS_TIMEZONE` | Zona horaria para "hoy". Por defecto `America/Bogota`. |
 | `POS_DOWNLOAD_DIR` | Dónde se guardan los Excel exportados. Por defecto tu carpeta `Descargas`. |
 
@@ -67,7 +67,7 @@ Ejemplos de lo que le puedes decir:
 - Se revoca desde Configuración y deja de funcionar al instante.
 - Un token no puede crear ni revocar otros tokens.
 - Cada usuario crea sus propios tokens y solo ve sus datos.
-- Las herramientas `delete_*` están marcadas como irreversibles para que Claude te pida confirmación.
+- Las herramientas `delete_*` están marcadas como irreversibles para que el asistente te pida confirmación.
 
 ## Probarlo
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Servidor MCP de Personal OS para Claude Desktop.
+ * Servidor MCP de Personal OS para clientes MCP de escritorio.
  *
  * Habla con la API de la app usando un token personal (Configuración >
- * Conexión con Claude Desktop), así que ve y modifica exactamente los datos
+ * Conexión con asistentes de IA), así que ve y modifica exactamente los datos
  * de su dueño y nada más: usa las mismas rutas /api/* que la web.
  *
  * Variables de entorno:
