@@ -762,3 +762,40 @@ model CourseNode {
   @@index([courseId])
   @@index([parentId])
 }
+
+// ── Pensum (malla de la carrera: notas, promedios y plan de la rama) ──────
+/// Elección del usuario sobre la malla: la ruta de formación (RF). Una fila
+/// por usuario. El catálogo de materias vive en el código
+/// (components/modules/pensum/catalog.ts), no en la base.
+model PensumPlan {
+  /// Dueño de la fila (auth.users.id de Supabase). Lo rellena lib/db.ts solo.
+  userId    String   @default("")
+  id        Int      @id @default(autoincrement())
+  route     String   @default("general") // id de PENSUM_ROUTES
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// Una materia de la malla que ya viste, estás viendo o quieres ver.
+model PensumCourse {
+  /// Dueño de la fila (auth.users.id de Supabase). Lo rellena lib/db.ts solo.
+  userId    String   @default("")
+  id        Int      @id @default(autoincrement())
+  /// Clave estable del espacio en la malla (catalog.ts): código o "ext-1", "elec-2"…
+  key       String
+  status    String   // 'vista' | 'cursando' | 'planeada'
+  /// Semestre (1, 2, 3…) en que la cursaste, la cursas o piensas cursarla.
+  period    Int
+  /// Nota definitiva 0.0–5.0 (solo 'vista').
+  grade     Float?
+  /// Nombre real para espacios genéricos (extrínsecas y electivas).
+  name      String?
+  /// Notas por corte: [{ weight: 35, grade: 4.2 | null }, …].
+  cuts      Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@index([userId])
+}

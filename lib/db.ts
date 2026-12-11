@@ -62,6 +62,8 @@ const ROOT_MODELS = new Set([
   "JobPortal",
   "JobApplication",
   "Hackathon",
+  "PensumPlan",
+  "PensumCourse",
   "ApiToken",
 ]);
 

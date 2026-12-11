@@ -255,3 +255,41 @@ export function resolveSlot(slot: PensumSlot, routeId: string): { name: string; 
   const course = PENSUM_ROUTES.find((r) => r.id === routeId)?.courses[slot.rfIndex];
   return course ?? { name: slot.name };
 }
+
+/**
+ * Banco de electivas para arrastrar a la malla. `group` es el id de una ruta
+ * (sus electivas y electivas flexibles) o "sin-ruta" (extrínsecas y demás
+ * electivas que no dependen de la RF, típicas de los primeros semestres).
+ *
+ * Pendiente: llenarlo con la lista oficial (Resolución 077 de 2023). No se
+ * inventan materias aquí.
+ */
+export type ElectiveKind = "electivo" | "flexible" | "extrinseca";
+
+export interface PensumElective {
+  group: string;
+  kind: ElectiveKind;
+  name: string;
+  code?: string;
+  credits: number;
+}
+
+export const NO_ROUTE_GROUP = { id: "sin-ruta", name: "Sin ruta (extrínsecas y generales)" };
+
+export const PENSUM_ELECTIVES: PensumElective[] = [];
+
+/** Grupos del banco: las 5 rutas y "sin ruta". */
+export const ELECTIVE_GROUPS = [
+  ...PENSUM_ROUTES.filter((r) => r.id !== "general").map((r) => ({ id: r.id, name: r.name })),
+  NO_ROUTE_GROUP,
+];
+
+/** Casillas vacías de la malla donde puede caer cada tipo de electiva. */
+export const ELECTIVE_SLOT_KEYS: Record<ElectiveKind, string[]> = {
+  electivo: ["elec-1", "elec-2", "elec-3", "elec-4", "flex-1", "flex-2", "flex-3", "flex-4"],
+  flexible: ["flex-1", "flex-2", "flex-3", "flex-4", "elec-1", "elec-2", "elec-3", "elec-4"],
+  extrinseca: ["ext-1", "ext-2", "ext-3"],
+};
+
+export const electiveFits = (e: PensumElective, slotKey: string) =>
+  ELECTIVE_SLOT_KEYS[e.kind].includes(slotKey);

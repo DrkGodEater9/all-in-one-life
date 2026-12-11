@@ -31,7 +31,7 @@ function Result({ label, value, hint }: { label: string; value: string; hint?: s
 
 /** Materias en curso con una nota estimada → promedio del semestre y acumulado proyectados. */
 function SemesterSimulator({ progress }: { progress: PensumProgress }) {
-  const inProgress = takenRows(progress).filter((r) => r.course.grade === null);
+  const inProgress = takenRows(progress).filter((r) => r.course.status === "cursando");
   const [guess, setGuess] = React.useState<Record<string, string>>({});
 
   if (inProgress.length === 0) {
@@ -49,7 +49,7 @@ function SemesterSimulator({ progress }: { progress: PensumProgress }) {
     courses: Object.fromEntries(
       Object.entries(progress.courses).map(([k, c]) => [
         k,
-        c.grade === null ? { ...c, grade: parseGrade(guess[k] ?? "") } : c,
+        c.status === "cursando" ? { ...c, status: "vista" as const, grade: parseGrade(guess[k] ?? "") } : c,
       ])
     ),
   };

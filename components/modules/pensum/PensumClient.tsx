@@ -2,6 +2,17 @@
 
 import * as React from "react";
 import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
   Card,
   CardContent,
   Progress,
@@ -10,19 +21,33 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
+  toast,
 } from "@/components/ui";
+import { api, ApiClientError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { PENSUM_ROUTES, TOTAL_CREDITS, resolveSlot, type PensumSlot } from "./catalog";
+import {
+  PENSUM_ROUTES,
+  PENSUM_SLOTS,
+  TOTAL_CREDITS,
+  electiveFits,
+  resolveSlot,
+  type PensumElective,
+  type PensumSlot,
+} from "./catalog";
 import { CourseDialog } from "./CourseDialog";
 import { PensumCalculators, gradeTone } from "./PensumCalculators";
+import { PensumElectives } from "./PensumElectives";
 import { PensumGrid, TYPE_COLOR } from "./PensumGrid";
+import { PensumPlanner } from "./PensumPlanner";
 import {
   EMPTY_PROGRESS,
   STORAGE_KEY,
+  cutsStatus,
   formatAvg,
   parseProgress,
   summarize,
@@ -40,54 +65,147 @@ function Figure({ label, value, sub, className }: { label: string; value: string
   );
 }
 
-/** Progreso guardado en el navegador (todo es local, sin API). */
+/** "En curso", o lo que llevas si ya hay notas de cortes. */
+function cursandoLabel(course: TakenCourse) {
+  const avg = cutsStatus(course.cuts).partialAverage;
+  return avg === null ? "En curso" : `En curso · ${avg.toFixed(1)}`;
+}
+
+function errorMessage(e: unknown) {
+  return e instanceof ApiClientError ? e.message : "Inténtalo de nuevo";
+}
+
+/**
+ * Progreso en la base (/api/pensum). Los cambios se ven al instante y, si la
+ * API falla, se vuelve a lo que hay en el servidor. Lo que la primera versión
+ * dejó en localStorage se sube una vez y se borra.
+ */
 function useProgress() {
   const [progress, setProgress] = React.useState<PensumProgress>(EMPTY_PROGRESS);
   const [loaded, setLoaded] = React.useState(false);
 
+  const reload = React.useCallback(async () => {
+    setProgress(await api.get<PensumProgress>("/pensum"));
+  }, []);
+
   React.useEffect(() => {
-    try {
-      setProgress(parseProgress(localStorage.getItem(STORAGE_KEY)));
-    } catch {
-      // Sin acceso a localStorage: se trabaja en memoria.
-    }
-    setLoaded(true);
-  }, []);
-
-  const update = React.useCallback((fn: (p: PensumProgress) => PensumProgress) => {
-    setProgress((prev) => {
-      const next = fn(prev);
+    (async () => {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // idem
+        let local: PensumProgress = EMPTY_PROGRESS;
+        try {
+          local = parseProgress(localStorage.getItem(STORAGE_KEY));
+        } catch {
+          // Sin acceso a localStorage: nada que migrar.
+        }
+        const remote = await api.get<PensumProgress>("/pensum");
+        if (Object.keys(local.courses).length > 0 && Object.keys(remote.courses).length === 0) {
+          setProgress(await api.post<PensumProgress>("/pensum", local));
+          toast({
+            title: "Pensum migrado",
+            description: "Lo que tenías en este navegador quedó guardado en tu cuenta.",
+          });
+        } else {
+          setProgress(remote);
+        }
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // idem
+        }
+      } catch (e) {
+        toast({ variant: "destructive", title: "No se pudo cargar el pensum", description: errorMessage(e) });
+      } finally {
+        setLoaded(true);
       }
-      return next;
-    });
+    })();
   }, []);
 
-  return { progress, loaded, update };
+  const fail = React.useCallback(
+    (e: unknown) => {
+      toast({ variant: "destructive", title: "No se pudo guardar", description: errorMessage(e) });
+      reload().catch(() => undefined);
+    },
+    [reload]
+  );
+
+  const saveCourse = React.useCallback(
+    (key: string, course: TakenCourse) => {
+      setProgress((p) => ({ ...p, courses: { ...p.courses, [key]: course } }));
+      api.put(`/pensum/courses/${encodeURIComponent(key)}`, course).catch(fail);
+    },
+    [fail]
+  );
+
+  const removeCourse = React.useCallback(
+    (key: string) => {
+      setProgress((p) => {
+        const { [key]: _removed, ...rest } = p.courses;
+        return { ...p, courses: rest };
+      });
+      api.delete(`/pensum/courses/${encodeURIComponent(key)}`).catch(fail);
+    },
+    [fail]
+  );
+
+  const setRoute = React.useCallback(
+    (route: string) => {
+      setProgress((p) => ({ ...p, route }));
+      api.put("/pensum", { route }).catch(fail);
+    },
+    [fail]
+  );
+
+  return { progress, loaded, saveCourse, removeCourse, setRoute };
 }
 
 export function PensumClient() {
-  const { progress, loaded, update } = useProgress();
+  const { progress, loaded, saveCourse, removeCourse, setRoute } = useProgress();
   const [editing, setEditing] = React.useState<PensumSlot | null>(null);
+  const [presetName, setPresetName] = React.useState<string | null>(null);
+  const [dragging, setDragging] = React.useState<PensumElective | null>(null);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(KeyboardSensor)
+  );
   const summary = React.useMemo(() => summarize(progress), [progress]);
 
-  const save = (key: string, course: TakenCourse) => {
-    update((p) => ({ ...p, courses: { ...p.courses, [key]: course } }));
+  const close = () => {
     setEditing(null);
+    setPresetName(null);
+  };
+  const save = (key: string, course: TakenCourse) => {
+    saveCourse(key, course);
+    close();
   };
   const remove = (key: string) => {
-    update((p) => {
-      const { [key]: _removed, ...rest } = p.courses;
-      return { ...p, courses: rest };
-    });
-    setEditing(null);
+    removeCourse(key);
+    close();
   };
 
+  const onDragStart = ({ active }: DragStartEvent) =>
+    setDragging((active.data.current?.elective as PensumElective | undefined) ?? null);
+
+  /** Electiva soltada en una casilla vacía → diálogo para decir si ya la viste o la verás. */
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragging(null);
+    const elective = active.data.current?.elective as PensumElective | undefined;
+    const slot = over && PENSUM_SLOTS.find((s) => s.key === over.id);
+    if (!elective || !slot || progress.courses[slot.key] || !electiveFits(elective, slot.key)) return;
+    setPresetName(elective.name);
+    setEditing(slot);
+  };
+
+  // Lo nuevo se sugiere en el semestre que estás cursando (o el siguiente al último).
+  const cursando = Object.values(progress.courses).filter((c) => c.status === "cursando");
+  const lastPeriod = summary.periods.at(-1);
+  const suggestedPeriod = cursando.length
+    ? Math.max(...cursando.map((c) => c.period))
+    : lastPeriod
+      ? lastPeriod.period + 1
+      : null;
+
   const pct = (summary.approvedCredits / TOTAL_CREDITS) * 100;
-  const last = summary.periods.at(-1);
 
   return (
     <div className="space-y-5">
@@ -98,10 +216,10 @@ export function PensumClient() {
           className={gradeTone(summary.average)}
         />
         <Figure
-          label={last ? `Promedio semestre ${last.period}` : "Promedio del semestre"}
-          value={formatAvg(last?.average ?? null)}
-          className={gradeTone(last?.average ?? null)}
-          sub={last?.inProgress ? `${last.inProgress} en curso` : undefined}
+          label={lastPeriod ? `Promedio semestre ${lastPeriod.period}` : "Promedio del semestre"}
+          value={formatAvg(lastPeriod?.average ?? null)}
+          className={gradeTone(lastPeriod?.average ?? null)}
+          sub={lastPeriod?.inProgress ? `${lastPeriod.inProgress} en curso` : undefined}
         />
         <Figure
           label="Créditos aprobados"
@@ -124,10 +242,7 @@ export function PensumClient() {
               Define las 4 materias obligatorias de RF en los niveles 6 y 7.
             </p>
           </div>
-          <Select
-            value={progress.route}
-            onValueChange={(route) => update((p) => ({ ...p, route }))}
-          >
+          <Select value={progress.route} onValueChange={setRoute} disabled={!loaded}>
             <SelectTrigger className="sm:w-[320px]" aria-label="Ruta de formación">
               <SelectValue />
             </SelectTrigger>
@@ -146,21 +261,43 @@ export function PensumClient() {
         <TabsList>
           <TabsTrigger value="malla">Malla</TabsTrigger>
           <TabsTrigger value="semestres">Por semestre</TabsTrigger>
+          <TabsTrigger value="plan">Mi plan</TabsTrigger>
           <TabsTrigger value="calculadora">Calculadora</TabsTrigger>
         </TabsList>
 
         <TabsContent value="malla" className="mt-4">
           <p className="mb-3 text-sm text-text-2">
-            Toca una materia para marcarla como vista, ponerle la nota y el semestre en que la
-            cursaste.
+            Toca una materia para marcar si ya la viste (con su nota), si la estás viendo (con
+            notas por corte) o si quieres verla. Las electivas se arrastran desde abajo.
           </p>
-          {loaded && <PensumGrid progress={progress} onOpen={setEditing} />}
+          {loaded ? (
+            <DndContext
+              sensors={sensors}
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+              onDragCancel={() => setDragging(null)}
+            >
+              <div className="space-y-6">
+                <PensumGrid progress={progress} onOpen={setEditing} />
+                <PensumElectives progress={progress} />
+              </div>
+              <DragOverlay>
+                {dragging && (
+                  <div className="rounded-md border border-accent bg-surface px-3 py-2 text-sm text-text shadow-lg">
+                    {dragging.name}
+                  </div>
+                )}
+              </DragOverlay>
+            </DndContext>
+          ) : (
+            <Skeleton className="h-96 w-full" />
+          )}
         </TabsContent>
 
         <TabsContent value="semestres" className="mt-4 space-y-3">
           {summary.periods.length === 0 ? (
             <p className="text-sm text-text-2">
-              Aún no has marcado materias. Hazlo desde la pestaña Malla.
+              Aún no has marcado materias vistas. Hazlo desde la pestaña Malla.
             </p>
           ) : (
             summary.periods.map((p) => (
@@ -195,7 +332,9 @@ export function PensumClient() {
                             <span className="text-xs text-text-3">{slot.credits} créditos</span>
                           </span>
                           <span className={cn("font-mono text-sm tabular-nums", gradeTone(course.grade))}>
-                            {course.grade === null ? "En curso" : course.grade.toFixed(1)}
+                            {course.status === "cursando" || course.grade === null
+                              ? cursandoLabel(course)
+                              : course.grade.toFixed(1)}
                           </span>
                         </button>
                       </li>
@@ -207,6 +346,10 @@ export function PensumClient() {
           )}
         </TabsContent>
 
+        <TabsContent value="plan" className="mt-4">
+          <PensumPlanner progress={progress} onOpen={setEditing} />
+        </TabsContent>
+
         <TabsContent value="calculadora" className="mt-4">
           <PensumCalculators progress={progress} />
         </TabsContent>
@@ -216,7 +359,9 @@ export function PensumClient() {
         slot={editing}
         route={progress.route}
         current={editing ? progress.courses[editing.key] : undefined}
-        onClose={() => setEditing(null)}
+        suggestedPeriod={suggestedPeriod}
+        presetName={presetName}
+        onClose={close}
         onSave={save}
         onRemove={remove}
       />

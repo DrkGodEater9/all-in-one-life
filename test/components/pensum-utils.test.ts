@@ -24,9 +24,10 @@ describe("pensum utils", () => {
     const s = summarize({
       route: "general",
       courses: {
-        "25941": { period: 1, grade: 4 }, // Cálculo diferencial, 3 cr
-        "26130": { period: 1, grade: 2 }, // Discretas, 2 cr
-        "7": { period: 2, grade: null }, // Cálculo integral, 3 cr
+        "25941": { status: "vista", period: 1, grade: 4, cuts: [] }, // Cálculo diferencial, 3 cr
+        "26130": { status: "vista", period: 1, grade: 2, cuts: [] }, // Discretas, 2 cr
+        "7": { status: "cursando", period: 2, grade: null, cuts: [] },
+        "9": { status: "planeada", period: 3, grade: null, cuts: [] }, // Cálculo integral, 3 cr
       },
     });
     expect(s.average).toBeCloseTo((4 * 3 + 2 * 2) / 5);
@@ -49,7 +50,7 @@ describe("pensum utils", () => {
       JSON.stringify({ route: "x", courses: { nope: { period: 1, grade: 4 }, "2": { period: 1, grade: 9 } } })
     );
     expect(p.route).toBe("general");
-    expect(p.courses).toEqual({ "2": { period: 1, grade: null } });
+    expect(p.courses).toEqual({ "2": { status: "cursando", period: 1, grade: null, cuts: [] } });
   });
 
   it("la ruta elegida nombra las obligatorias de RF", () => {
@@ -57,5 +58,20 @@ describe("pensum utils", () => {
     expect(resolveSlot(slot, "datos").name).toBe("Estadística multidimensional");
     expect(resolveSlot(slot, "general").name).toBe("Curso obligatorio I RF");
     expect(TOTAL_CREDITS).toBe(151);
+  });
+});
+
+describe("cortes", () => {
+  it("lo que llevas y lo que necesitas para 3.0", async () => {
+    const { cutsStatus } = await import("@/components/modules/pensum/utils");
+    const s = cutsStatus([
+      { weight: 35, grade: 3 },
+      { weight: 35, grade: 2 },
+      { weight: 30, grade: null },
+    ]);
+    expect(s.earned).toBeCloseTo(1.75);
+    expect(s.partialAverage).toBeCloseTo(2.5);
+    expect(s.neededToPass).toBeCloseTo((3 - 1.75) / 0.3);
+    expect(s.complete).toBe(false);
   });
 });

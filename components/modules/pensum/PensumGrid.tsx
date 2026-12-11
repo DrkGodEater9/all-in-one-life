@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Check, Clock } from "lucide-react";
+import { useDroppable } from "@dnd-kit/core";
+import { Bookmark, Check, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   COURSE_TYPES,
@@ -35,16 +36,29 @@ function CourseTile({
   const taken = progress.courses[slot.key];
   const { name, code } = resolveSlot(slot, progress.route);
   const label = slot.kind === "free" && taken?.name ? taken.name : name;
-  const failed = taken?.grade != null && taken.grade < PASSING_GRADE;
+  const failed = taken?.status === "vista" && taken.grade != null && taken.grade < PASSING_GRADE;
+  const planned = taken?.status === "planeada";
+  // Las electivas/extrínsecas vacías son casillas donde soltar una del banco.
+  const { setNodeRef, isOver, active } = useDroppable({
+    id: slot.key,
+    disabled: slot.kind !== "free" || Boolean(taken),
+  });
+  const emptyFree = slot.kind === "free" && !taken;
+  const accepts = emptyFree && active?.data.current?.fits?.(slot.key);
 
   return (
     <button
+      ref={setNodeRef}
       type="button"
       onClick={() => onOpen(slot)}
       aria-pressed={Boolean(taken)}
       className={cn(
         "group flex min-h-[84px] w-full flex-col rounded-md border border-l-4 bg-surface p-2.5 text-left transition-colors hover:border-accent/60",
-        taken && !failed && "bg-accent-soft",
+        emptyFree && "border-dashed bg-transparent",
+        accepts && "border-accent bg-accent-soft/50",
+        accepts && isOver && "ring-2 ring-accent",
+        taken && !failed && !planned && "bg-accent-soft",
+        planned && "border-dashed border-accent/50",
         failed && "bg-danger/10",
         !taken && "border-border"
       )}
@@ -64,7 +78,11 @@ function CourseTile({
         {taken ? (
           <>
             <span className="text-text-3">Sem. {taken.period}</span>
-            {taken.grade === null ? (
+            {planned ? (
+              <span className="inline-flex items-center gap-1 text-accent">
+                <Bookmark className="h-3 w-3" /> Quiero verla
+              </span>
+            ) : taken.status === "cursando" || taken.grade === null ? (
               <span className="inline-flex items-center gap-1 text-warning">
                 <Clock className="h-3 w-3" /> En curso
               </span>
@@ -80,6 +98,8 @@ function CourseTile({
               </span>
             )}
           </>
+        ) : emptyFree ? (
+          <span className="text-text-3">Arrastra una aquí</span>
         ) : (
           <span className="text-text-3 opacity-0 transition-opacity group-hover:opacity-100">
             Marcar como vista
@@ -112,7 +132,9 @@ export function PensumGrid({
       <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:overflow-x-auto lg:pb-2">
         {PENSUM_LEVELS.map((level) => {
           const credits = level.slots.reduce((s, x) => s + x.credits, 0);
-          const done = level.slots.filter((s) => progress.courses[s.key]).length;
+          const done = level.slots.filter(
+            (s) => progress.courses[s.key] && progress.courses[s.key].status !== "planeada"
+          ).length;
           return (
             <section key={level.level} aria-label={`Nivel ${level.level}`} className="space-y-2 lg:w-[172px] lg:shrink-0">
               <header className="flex items-baseline justify-between px-0.5">

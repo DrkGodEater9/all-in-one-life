@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Plus, Trash2 } from "lucide-react";
 import {
   Button,
   Dialog,
@@ -13,30 +14,73 @@ import {
   Input,
   Label,
 } from "@/components/ui";
-import { COURSE_TYPE_LABEL, MAX_PERIOD, SLOT_LEVEL, resolveSlot, type PensumSlot } from "./catalog";
-import { parseGrade, type TakenCourse } from "./utils";
+import { cn } from "@/lib/utils";
+import {
+  COURSE_TYPE_LABEL,
+  MAX_GRADE,
+  MAX_PERIOD,
+  SLOT_LEVEL,
+  resolveSlot,
+  type PensumSlot,
+} from "./catalog";
+import {
+  COURSE_STATUSES,
+  COURSE_STATUS_LABEL,
+  DEFAULT_CUTS,
+  cutsStatus,
+  parseGrade,
+  type CourseStatus,
+  type TakenCourse,
+} from "./utils";
 
 interface Props {
   slot: PensumSlot | null;
   route: string;
   current: TakenCourse | undefined;
+  /** Semestre sugerido para lo nuevo (el que estás cursando, si hay). */
+  suggestedPeriod: number | null;
+  /** Nombre de la electiva que se soltó sobre la casilla, si viene del banco. */
+  presetName?: string | null;
   onClose: () => void;
   onSave: (key: string, course: TakenCourse) => void;
   onRemove: (key: string) => void;
 }
 
-/** Marcar una materia como vista: semestre en que la cursaste, nota y (si aplica) cuál. */
-export function CourseDialog({ slot, route, current, onClose, onSave, onRemove }: Props) {
+interface CutDraft {
+  weight: string;
+  grade: string;
+}
+
+const toDraft = (c: { weight: number; grade: number | null }): CutDraft => ({
+  weight: String(c.weight),
+  grade: c.grade === null ? "" : String(c.grade),
+});
+
+/** Marcar una materia: si ya la viste, la ves o quieres verla; semestre, nota y cortes. */
+export function CourseDialog({
+  slot,
+  route,
+  current,
+  suggestedPeriod,
+  presetName,
+  onClose,
+  onSave,
+  onRemove,
+}: Props) {
+  const [status, setStatus] = React.useState<CourseStatus>("vista");
   const [period, setPeriod] = React.useState("");
   const [grade, setGrade] = React.useState("");
   const [name, setName] = React.useState("");
+  const [cuts, setCuts] = React.useState<CutDraft[]>([]);
 
   React.useEffect(() => {
     if (!slot) return;
-    setPeriod(String(current?.period ?? SLOT_LEVEL.get(slot.key) ?? 1));
+    setStatus(current?.status ?? (presetName ? "planeada" : "vista"));
+    setPeriod(String(current?.period ?? suggestedPeriod ?? SLOT_LEVEL.get(slot.key) ?? 1));
     setGrade(current?.grade != null ? String(current.grade) : "");
-    setName(current?.name ?? "");
-  }, [slot, current]);
+    setName(current?.name ?? presetName ?? "");
+    setCuts((current?.cuts.length ? current.cuts : DEFAULT_CUTS).map(toDraft));
+  }, [slot, current, suggestedPeriod, presetName]);
 
   if (!slot) return null;
   const { name: title, code } = resolveSlot(slot, route);
@@ -44,14 +88,34 @@ export function CourseDialog({ slot, route, current, onClose, onSave, onRemove }
   const periodNum = Number(period);
   const periodOk = Number.isInteger(periodNum) && periodNum >= 1 && periodNum <= MAX_PERIOD;
   const gradeNum = parseGrade(grade);
-  const gradeOk = grade.trim() === "" || gradeNum !== null;
+  const gradeOk = status !== "vista" || gradeNum !== null;
+
+  const parsedCuts = cuts.map((c) => ({ weight: Number(c.weight), grade: parseGrade(c.grade) }));
+  const cutsOk = cuts.every(
+    (c, i) =>
+      Number.isFinite(parsedCuts[i].weight) &&
+      parsedCuts[i].weight >= 0 &&
+      parsedCuts[i].weight <= 100 &&
+      (c.grade.trim() === "" || parsedCuts[i].grade !== null)
+  );
+  const weightSum = parsedCuts.reduce((s, c) => s + (Number.isFinite(c.weight) ? c.weight : 0), 0);
+  const cs = cutsStatus(parsedCuts);
+  // Si los cortes están completos, su nota sirve de definitiva.
+  const fromCuts = cs.complete && Math.abs(weightSum - 100) < 0.01 ? cs.earned : null;
+  const hasCutGrades = parsedCuts.some((c) => c.grade !== null);
+
+  const setCut = (i: number, patch: Partial<CutDraft>) =>
+    setCuts((list) => list.map((c, j) => (j === i ? { ...c, ...patch } : c)));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!periodOk || !gradeOk) return;
+    if (!periodOk || !gradeOk || !cutsOk) return;
     onSave(slot.key, {
+      status,
       period: periodNum,
-      grade: gradeNum,
+      grade: status === "vista" ? gradeNum : null,
+      // Los cortes solo se guardan si tienen alguna nota.
+      cuts: status !== "planeada" && hasCutGrades ? parsedCuts : [],
       ...(slot.kind === "free" && name.trim() ? { name: name.trim() } : {}),
     });
   };
@@ -68,9 +132,27 @@ export function CourseDialog({ slot, route, current, onClose, onSave, onRemove }
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-4">
+            <div role="radiogroup" aria-label="Estado" className="grid grid-cols-3 gap-1 rounded-md border border-border bg-surface p-1">
+              {COURSE_STATUSES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="radio"
+                  aria-checked={status === s}
+                  onClick={() => setStatus(s)}
+                  className={cn(
+                    "rounded px-2 py-1.5 text-xs transition-colors",
+                    status === s ? "bg-accent text-white" : "text-text-2 hover:bg-surface-2"
+                  )}
+                >
+                  {COURSE_STATUS_LABEL[s]}
+                </button>
+              ))}
+            </div>
+
             {slot.kind === "free" && (
               <div className="space-y-1.5">
-                <Label htmlFor="pensum-name">¿Cuál viste?</Label>
+                <Label htmlFor="pensum-name">¿Cuál?</Label>
                 <Input
                   id="pensum-name"
                   value={name}
@@ -80,9 +162,12 @@ export function CourseDialog({ slot, route, current, onClose, onSave, onRemove }
                 />
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
+
+            <div className={cn("grid gap-3", status === "vista" ? "grid-cols-2" : "grid-cols-1")}>
               <div className="space-y-1.5">
-                <Label htmlFor="pensum-period">Semestre en que la viste</Label>
+                <Label htmlFor="pensum-period">
+                  {status === "planeada" ? "Semestre en que piensas verla" : "Semestre en que la viste"}
+                </Label>
                 <Input
                   id="pensum-period"
                   type="number"
@@ -94,43 +179,113 @@ export function CourseDialog({ slot, route, current, onClose, onSave, onRemove }
                   aria-invalid={!periodOk}
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="pensum-grade">Nota (0.0–5.0)</Label>
-                <Input
-                  id="pensum-grade"
-                  inputMode="decimal"
-                  value={grade}
-                  onChange={(e) => setGrade(e.target.value)}
-                  placeholder="En curso"
-                  aria-invalid={!gradeOk}
-                  autoFocus
-                />
-              </div>
+              {status === "vista" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="pensum-grade">Nota definitiva</Label>
+                  <Input
+                    id="pensum-grade"
+                    inputMode="decimal"
+                    value={grade}
+                    onChange={(e) => setGrade(e.target.value)}
+                    placeholder="0.0–5.0"
+                    aria-invalid={!gradeOk}
+                  />
+                </div>
+              )}
             </div>
-            <p className="text-xs text-text-3">
-              Deja la nota vacía si la estás viendo ahora: cuenta como “en curso” y puedes
-              simularla en la calculadora.
-            </p>
-            {!gradeOk && <p className="text-xs text-danger">La nota va de 0.0 a 5.0.</p>}
-            {!periodOk && (
-              <p className="text-xs text-danger">El semestre va de 1 a {MAX_PERIOD}.</p>
+            {status === "vista" && fromCuts !== null && gradeNum === null && (
+              <button
+                type="button"
+                className="text-xs text-accent hover:underline"
+                onClick={() => setGrade(fromCuts.toFixed(1))}
+              >
+                Usar la de los cortes: {fromCuts.toFixed(2)}
+              </button>
             )}
+
+            {status !== "planeada" && (
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-sm text-text">Notas por corte</legend>
+                <div className="grid grid-cols-[2.5rem_1fr_1fr_auto] gap-2 text-xs text-text-2">
+                  <span />
+                  <span>Peso %</span>
+                  <span>Nota</span>
+                  <span className="w-9" />
+                </div>
+                {cuts.map((c, i) => (
+                  <div key={i} className="grid grid-cols-[2.5rem_1fr_1fr_auto] items-center gap-2">
+                    <span className="text-sm text-text-2">{i + 1}°</span>
+                    <Input
+                      aria-label={`Peso del corte ${i + 1}`}
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={c.weight}
+                      onChange={(e) => setCut(i, { weight: e.target.value })}
+                      className="font-mono"
+                    />
+                    <Input
+                      aria-label={`Nota del corte ${i + 1}`}
+                      inputMode="decimal"
+                      placeholder="—"
+                      value={c.grade}
+                      onChange={(e) => setCut(i, { grade: e.target.value })}
+                      className="font-mono"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Quitar corte ${i + 1}`}
+                      onClick={() => setCuts((list) => list.filter((_, j) => j !== i))}
+                      disabled={cuts.length === 1}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                ))}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCuts((list) => [...list, { weight: "0", grade: "" }])}
+                    disabled={cuts.length >= 10}
+                  >
+                    <Plus /> Corte
+                  </Button>
+                  {hasCutGrades && (
+                    <p className="text-xs text-text-2">
+                      Llevas <span className="font-mono text-text">{cs.earned.toFixed(2)}</span>
+                      {cs.neededToPass !== null &&
+                        (cs.neededToPass <= 0
+                          ? " · ya pasaste"
+                          : cs.neededToPass > MAX_GRADE
+                            ? " · no alcanza para 3.0"
+                            : ` · necesitas ${cs.neededToPass.toFixed(2)} en lo que falta`)}
+                    </p>
+                  )}
+                </div>
+                {Math.abs(weightSum - 100) > 0.01 && (
+                  <p className="text-xs text-warning">Los pesos suman {weightSum}%, no 100%.</p>
+                )}
+              </fieldset>
+            )}
+
+            {!gradeOk && <p className="text-xs text-danger">Pon la nota definitiva (0.0 a 5.0).</p>}
+            {!cutsOk && <p className="text-xs text-danger">Revisa los cortes: notas de 0.0 a 5.0.</p>}
+            {!periodOk && <p className="text-xs text-danger">El semestre va de 1 a {MAX_PERIOD}.</p>}
           </DialogBody>
           <DialogFooter>
             {current && (
-              <Button
-                type="button"
-                variant="danger"
-                className="sm:mr-auto"
-                onClick={() => onRemove(slot.key)}
-              >
+              <Button type="button" variant="danger" className="sm:mr-auto" onClick={() => onRemove(slot.key)}>
                 Desmarcar
               </Button>
             )}
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={!periodOk || !gradeOk}>
+            <Button type="submit" disabled={!periodOk || !gradeOk || !cutsOk}>
               Guardar
             </Button>
           </DialogFooter>
