@@ -261,7 +261,8 @@ export function resolveSlot(slot: PensumSlot, routeId: string): { name: string; 
  * (sus electivas y electivas flexibles) o "sin-ruta" (extrínsecas y demás
  * electivas que no dependen de la RF, típicas de los primeros semestres).
  *
- * Pendiente: llenarlo con la lista oficial (Resolución 077 de 2023). No se
+ * Las extrínsecas salen de la misma página de la malla. Las electivas de las
+ * rutas no están publicadas ahí: faltan (Resolución 077 de 2023). No se
  * inventan materias aquí.
  */
 export type ElectiveKind = "electivo" | "flexible" | "extrinseca";
@@ -276,7 +277,26 @@ export interface PensumElective {
 
 export const NO_ROUTE_GROUP = { id: "sin-ruta", name: "Sin ruta (extrínsecas y generales)" };
 
-export const PENSUM_ELECTIVES: PensumElective[] = [];
+const ext = (name: string, credits: number, code?: string): PensumElective => ({
+  group: NO_ROUTE_GROUP.id,
+  kind: "extrinseca",
+  name,
+  credits,
+  ...(code ? { code } : {}),
+});
+
+export const PENSUM_ELECTIVES: PensumElective[] = [
+  // Extrínsecas que ofrece el proyecto curricular (electiva/extrinsecas/electivas.json).
+  ext("Introducción a la teoría de números", 1, "468"),
+  ext("Humanidades digitales", 1),
+  ext("Ecología y sociedad", 1),
+  ext("Fotografía", 2, "414"),
+  ext("Realización audiovisual", 2, "433"),
+  ext("Composición fotográfica", 2, "440"),
+  ext("Técnicas de estudio", 2, "466"),
+  ext("Introducción a la ciencia de datos en ingeniería de sistemas", 2, "16104"),
+  ext("Introducción a la dirección de proyectos", 2, "16105"),
+];
 
 /** Grupos del banco: las 5 rutas y "sin ruta". */
 export const ELECTIVE_GROUPS = [
