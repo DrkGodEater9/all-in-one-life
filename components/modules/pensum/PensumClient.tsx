@@ -35,19 +35,18 @@ import {
   PENSUM_SLOTS,
   TOTAL_CREDITS,
   electiveFits,
-  resolveSlot,
   type PensumElective,
   type PensumSlot,
 } from "./catalog";
 import { CourseDialog } from "./CourseDialog";
 import { PensumCalculators, gradeTone } from "./PensumCalculators";
 import { PensumElectives } from "./PensumElectives";
-import { PensumGrid, TYPE_COLOR } from "./PensumGrid";
+import { PensumGrid } from "./PensumGrid";
 import { PensumPlanner } from "./PensumPlanner";
+import { PensumSemesters } from "./PensumSemesters";
 import {
   EMPTY_PROGRESS,
   STORAGE_KEY,
-  cutsStatus,
   formatAvg,
   parseProgress,
   summarize,
@@ -63,12 +62,6 @@ function Figure({ label, value, sub, className }: { label: string; value: string
       {sub && <p className="text-[11px] text-text-3">{sub}</p>}
     </div>
   );
-}
-
-/** "En curso", o lo que llevas si ya hay notas de cortes. */
-function cursandoLabel(course: TakenCourse) {
-  const avg = cutsStatus(course.cuts).partialAverage;
-  return avg === null ? "En curso" : `En curso · ${avg.toFixed(1)}`;
 }
 
 function errorMessage(e: unknown) {
@@ -183,6 +176,11 @@ export function PensumClient() {
     close();
   };
 
+  const moveCourse = (key: string, period: number) => {
+    const course = progress.courses[key];
+    if (course) saveCourse(key, { ...course, period });
+  };
+
   const onDragStart = ({ active }: DragStartEvent) =>
     setDragging((active.data.current?.elective as PensumElective | undefined) ?? null);
 
@@ -294,56 +292,8 @@ export function PensumClient() {
           )}
         </TabsContent>
 
-        <TabsContent value="semestres" className="mt-4 space-y-3">
-          {summary.periods.length === 0 ? (
-            <p className="text-sm text-text-2">
-              Aún no has marcado materias vistas. Hazlo desde la pestaña Malla.
-            </p>
-          ) : (
-            summary.periods.map((p) => (
-              <Card key={p.period}>
-                <CardContent className="pt-4">
-                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-base font-medium text-text">Semestre {p.period}</h3>
-                    <p className="text-xs text-text-2">
-                      {p.credits} cr · {p.approvedCredits} aprobados
-                      {p.inProgress ? ` · ${p.inProgress} en curso` : ""} · promedio{" "}
-                      <span className={cn("font-mono text-sm", gradeTone(p.average))}>
-                        {formatAvg(p.average)}
-                      </span>
-                    </p>
-                  </div>
-                  <ul className="divide-y divide-border">
-                    {p.rows.map(({ slot, course }) => (
-                      <li key={slot.key}>
-                        <button
-                          type="button"
-                          onClick={() => setEditing(slot)}
-                          className="flex w-full items-center gap-3 py-2 text-left hover:bg-surface-2"
-                        >
-                          <span
-                            className="h-8 w-1 shrink-0 rounded-full"
-                            style={{ background: TYPE_COLOR[slot.type] }}
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm text-text">
-                              {course.name ?? resolveSlot(slot, progress.route).name}
-                            </span>
-                            <span className="text-xs text-text-3">{slot.credits} créditos</span>
-                          </span>
-                          <span className={cn("font-mono text-sm tabular-nums", gradeTone(course.grade))}>
-                            {course.status === "cursando" || course.grade === null
-                              ? cursandoLabel(course)
-                              : course.grade.toFixed(1)}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            ))
-          )}
+        <TabsContent value="semestres" className="mt-4">
+          <PensumSemesters progress={progress} onOpen={setEditing} onMove={moveCourse} />
         </TabsContent>
 
         <TabsContent value="plan" className="mt-4">
