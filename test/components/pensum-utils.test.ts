@@ -57,7 +57,7 @@ describe("pensum utils", () => {
     const slot = PENSUM_SLOTS.find((s) => s.key === "rf-ob-1")!;
     expect(resolveSlot(slot, "datos").name).toBe("Estadística multidimensional");
     expect(resolveSlot(slot, "general").name).toBe("Curso obligatorio I RF");
-    expect(TOTAL_CREDITS).toBe(151);
+    expect(TOTAL_CREDITS).toBe(150);
   });
 });
 

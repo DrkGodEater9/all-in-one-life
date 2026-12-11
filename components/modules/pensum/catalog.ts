@@ -6,8 +6,8 @@
  * con nota) se guarda en el navegador, enlazado por `key`. Si la malla cambia,
  * las `key` de lo ya guardado deben seguir existiendo.
  *
- * Nota: la fuente suma 151 créditos por materia aunque anuncia 150 (el nivel 5
- * dice 17 y sus seis materias de 3 suman 18). Se respetan los créditos por materia.
+ * Investigación de operaciones II es de 2 créditos (portal OAS), aunque
+ * materias.json dice 3; así el nivel 5 suma 17 y la carrera 150.
  */
 
 export const COURSE_TYPES = ["CB", "BI", "AI", "CO", "EX"] as const;
@@ -125,7 +125,7 @@ export const PENSUM_LEVELS: PensumLevel[] = [
       fx("26139", "Fundamentos de redes de comunicaciones", 3, "BI"),
       fx("26140", "Bases de datos", 3, "BI"),
       fx("26141", "Fundamentos de ciencia de sistemas", 3, "BI"),
-      fx("26142", "Investigación de operaciones II", 3, "BI"),
+      fx("26142", "Investigación de operaciones II", 2, "BI"),
     ],
   },
   {
