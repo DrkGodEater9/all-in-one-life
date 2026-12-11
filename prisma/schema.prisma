@@ -828,3 +828,22 @@ model TelegramBot {
 
   @@unique([userId])
 }
+
+// ── Modelo de IA del asistente (por usuario) ──────────────────────────────
+/// Proveedor, modelo y API key propios de cada usuario para el agente (bot de
+/// Telegram). La key se guarda cifrada (lib/secret-box.ts) y nunca vuelve al
+/// navegador; la IA se cobra a la cuenta del usuario en su proveedor.
+model AgentConfig {
+  /// Dueño de la fila (auth.users.id de Supabase). Lo rellena lib/db.ts solo.
+  userId    String   @default("")
+  id        Int      @id @default(autoincrement())
+  provider  String   // id de LLM_PROVIDERS (lib/agent/providers.ts)
+  model     String
+  apiKeyEnc String
+  /// Últimos 4 caracteres de la key, para reconocerla en Configuración.
+  keyHint   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId])
+}

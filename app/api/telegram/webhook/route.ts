@@ -1,6 +1,7 @@
 import { withRoute } from "@/lib/auth";
 import { ok, unauthorized } from "@/lib/http";
 import { runAgent } from "@/lib/agent";
+import { getLlmProviderForUser } from "@/lib/agent/llm";
 import {
   isAllowedChat,
   isValidWebhookSecret,
@@ -39,7 +40,8 @@ export const POST = withRoute(async ({ req }) => {
     const ownerId = process.env.TELEGRAM_USER_ID;
     if (!ownerId) throw new Error("TELEGRAM_USER_ID no está configurado");
     const text = message.text;
-    await sendMessage(chatId, await runAsUser(ownerId, () => runAgent(text)));
+    const provider = await getLlmProviderForUser(ownerId);
+    await sendMessage(chatId, await runAsUser(ownerId, () => runAgent(text, provider)));
   } catch (error) {
     console.error("[telegram] error procesando update:", error);
     await sendMessage(chatId, "Ocurrió un error procesando tu mensaje.").catch(() => undefined);

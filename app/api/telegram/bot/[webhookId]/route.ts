@@ -2,6 +2,8 @@ import { withRoute } from "@/lib/auth";
 import { ok, unauthorized } from "@/lib/http";
 import { prismaAdmin } from "@/lib/db";
 import { runAgent } from "@/lib/agent";
+import { getLlmProviderForUser } from "@/lib/agent/llm";
+import { LlmApiError } from "@/lib/agent/openai-compatible";
 import { decryptSecret, matchesHash } from "@/lib/secret-box";
 import { sendChatAction, sendMessage } from "@/lib/telegram/client";
 import { runAsUser } from "@/lib/user-context";
@@ -23,6 +25,18 @@ const START = /^\/start(?:@\w+)?(?:\s+(\S+))?\s*$/;
  * Tras autenticar siempre responde 200: con un error Telegram reintentaría el
  * mismo update una y otra vez.
  */
+/** Mensaje para el usuario según qué falló (sin detalles internos). */
+function errorReply(error: unknown): string {
+  if (error instanceof LlmApiError) {
+    if (error.status === 401 || error.status === 403) {
+      return "Tu proveedor de IA rechazó la API key. Revísala en Configuración > Modelo de IA.";
+    }
+    if (error.status === 429) return "Tu proveedor de IA dice que llegaste al límite o no tienes saldo. Intenta más tarde.";
+    if (error.status === 404) return "Tu proveedor de IA no encuentra ese modelo. Cámbialo en Configuración > Modelo de IA.";
+  }
+  return "Ocurrió un error procesando tu mensaje.";
+}
+
 export const POST = withRoute<{ webhookId: string }>(async ({ req, params }) => {
   const bot = await prismaAdmin.telegramBot.findUnique({ where: { webhookId: params.webhookId } });
   if (!bot || !matchesHash(req.headers.get("x-telegram-bot-api-secret-token"), bot.webhookSecretHash)) {
@@ -64,11 +78,12 @@ export const POST = withRoute<{ webhookId: string }>(async ({ req, params }) => 
     if (bot.chatId !== chatId) return ok({ ok: true });
 
     await sendChatAction(chatId, token).catch(() => undefined);
-    const answer = await runAsUser(bot.userId, () => runAgent(text));
+    const provider = await getLlmProviderForUser(bot.userId);
+    const answer = await runAsUser(bot.userId, () => runAgent(text, provider));
     await sendMessage(chatId, answer, token);
   } catch (error) {
     console.error("[telegram-bot] error procesando update:", error);
-    await reply("Ocurrió un error procesando tu mensaje.");
+    await reply(errorReply(error));
   }
 
   return ok({ ok: true });

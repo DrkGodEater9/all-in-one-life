@@ -98,7 +98,7 @@ flowchart LR
   end
 
   SUPA[("Supabase<br/>Postgres + Auth")]
-  LLM["Modelo de IA<br/>(pendiente)"]
+  LLM["Modelo de IA<br/>(API key de cada usuario)"]
 
   WEB -- "cookie de sesión" --> MW --> PAGES
   PAGES -- "fetch /api (lib/api.ts)" --> API
@@ -198,7 +198,7 @@ sequenceDiagram
   W->>T: "Listo, chat vinculado"
 ```
 
-> Estado: conexión del bot, vinculación, webhook por usuario, loop del agente y avisos están listos; falta conectar el proveedor del modelo en `lib/agent/llm.ts`. Detalle en [`docs/AGENT.md`](docs/AGENT.md). El bot global por variables de entorno (`/api/telegram/webhook`) sigue funcionando para quien ya lo usaba.
+> El modelo de IA también es de cada usuario: en Configuración → *Modelo de IA* elige proveedor (OpenAI, Gemini, Groq, OpenRouter, Mistral o DeepSeek), modelo y pega su API key, que se comprueba y se guarda cifrada. Detalle en [`docs/AGENT.md`](docs/AGENT.md). El bot global por variables de entorno (`/api/telegram/webhook`) sigue funcionando para quien ya lo usaba.
 
 ```mermaid
 sequenceDiagram
@@ -241,7 +241,7 @@ Vercel Cron llama a `/api/cron/reminders` según [`vercel.json`](vercel.json), c
 
 ## Fase 2
 
-Agente de IA conectado a un bot de Telegram, encima de los mismos datos. Estructura ya montada, falta el proveedor de LLM. Detalle en [`docs/AGENT.md`](docs/AGENT.md).
+Agente de IA conectado a un bot de Telegram propio de cada usuario, con su propio modelo de IA y API key, encima de los mismos datos. Detalle en [`docs/AGENT.md`](docs/AGENT.md).
 
 ## Multiusuario
 

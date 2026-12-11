@@ -13,7 +13,8 @@ export const SYSTEM_PROMPT = [
   "Antes de ejecutar una herramienta que modifica datos, confirma con el usuario.",
 ].join("\n");
 
-export const NOT_READY_REPLY = "El agente todavía no tiene un modelo de IA configurado.";
+export const NOT_READY_REPLY =
+  "El agente todavía no tiene un modelo de IA configurado. Agrega tu API key en Configuración > Modelo de IA.";
 
 /**
  * Procesa un mensaje del usuario y devuelve el texto de respuesta.
