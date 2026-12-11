@@ -28,6 +28,7 @@ import {
 import type { Goal } from "@/components/modules/nutrition/types";
 import { DEFAULT_WATER_GOAL_ML, usePreferences } from "./use-preferences";
 import { McpSection } from "./McpSection";
+import { TelegramSection } from "./TelegramSection";
 
 /** Registro RHF que deja pasar solo dígitos (filtra en onChange). */
 function digitsOnly<T extends Record<string, unknown>>(form: UseFormReturn<T>, name: Path<T>) {
@@ -379,6 +380,7 @@ export function SettingsClient() {
       <NutritionGoalsSection />
       <PreferencesSection />
       <AppearanceSection />
+      <TelegramSection />
       <McpSection />
     </div>
   );

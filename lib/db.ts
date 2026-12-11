@@ -64,6 +64,7 @@ const ROOT_MODELS = new Set([
   "Hackathon",
   "PensumPlan",
   "PensumCourse",
+  "TelegramBot",
   "ApiToken",
 ]);
 

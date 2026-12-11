@@ -1,0 +1,205 @@
+"use client";
+
+import * as React from "react";
+import { Bot, ExternalLink, Link2, Unlink } from "lucide-react";
+import { api, ApiClientError } from "@/lib/api";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  toast,
+} from "@/components/ui";
+
+interface BotStatus {
+  connected: boolean;
+  username?: string;
+  chatLinked?: boolean;
+  linkExpiresAt?: string | null;
+}
+
+interface LinkInfo {
+  code: string;
+  url: string;
+  expiresAt: string;
+}
+
+/** Mientras hay un código vigente se consulta el estado para notar la vinculación. */
+const POLL_MS = 3000;
+
+function errorMessage(e: unknown) {
+  return e instanceof ApiClientError ? e.message : "Inténtalo de nuevo";
+}
+
+/**
+ * Bot de Telegram propio: el usuario pega el token de su bot de @BotFather y
+ * vincula su chat con un enlace de un solo uso. El token nunca vuelve al navegador.
+ */
+export function TelegramSection() {
+  const [status, setStatus] = React.useState<BotStatus | null>(null);
+  const [token, setToken] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [link, setLink] = React.useState<LinkInfo | null>(null);
+
+  const load = React.useCallback(async () => {
+    const s = await api.get<BotStatus>("/telegram/bot");
+    setStatus(s);
+    if (s.chatLinked) setLink(null);
+    return s;
+  }, []);
+
+  React.useEffect(() => {
+    load().catch(() => setStatus({ connected: false }));
+  }, [load]);
+
+  // Espera a que el usuario abra el enlace en Telegram.
+  React.useEffect(() => {
+    if (!link || status?.chatLinked) return;
+    const expires = new Date(link.expiresAt).getTime();
+    const id = window.setInterval(() => {
+      if (Date.now() > expires) {
+        setLink(null);
+        return;
+      }
+      load()
+        .then((s) => s.chatLinked && toast({ title: "Chat vinculado", description: "Ya puedes escribirle a tu bot." }))
+        .catch(() => undefined);
+    }, POLL_MS);
+    return () => window.clearInterval(id);
+  }, [link, status?.chatLinked, load]);
+
+  async function run<T>(fn: () => Promise<T>, done?: (r: T) => void) {
+    setBusy(true);
+    try {
+      const r = await fn();
+      done?.(r);
+    } catch (e) {
+      toast({ variant: "destructive", title: "No se pudo completar", description: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const connect = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token.trim()) return;
+    run(
+      () => api.post<BotStatus>("/telegram/bot", { token: token.trim() }),
+      (s) => {
+        setStatus(s);
+        setToken("");
+        setLink(null);
+        toast({ title: "Bot conectado", description: `@${s.username}` });
+      }
+    );
+  };
+
+  const createLink = () => run(() => api.post<LinkInfo>("/telegram/bot/link"), setLink);
+  const unlinkChat = () => run(() => api.delete<BotStatus>("/telegram/bot/link"), setStatus);
+  const disconnect = () => {
+    if (!window.confirm("¿Desconectar tu bot? Dejará de responder y de mandarte recordatorios.")) return;
+    run(
+      () => api.delete("/telegram/bot"),
+      () => {
+        setStatus({ connected: false });
+        setLink(null);
+      }
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Bot className="h-4 w-4" /> Bot de Telegram
+        </CardTitle>
+        <CardDescription>
+          Conecta tu propio bot para hablarle a tu asistente y recibir los recordatorios del
+          calendario. Solo responde a tu chat y solo ve tus datos.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {status === null ? (
+          <p className="text-sm text-text-3">Cargando…</p>
+        ) : !status.connected ? (
+          <form onSubmit={connect} className="space-y-3">
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-text-2">
+              <li>
+                En Telegram abre <span className="font-mono">@BotFather</span>, envía{" "}
+                <span className="font-mono">/newbot</span> y sigue los pasos.
+              </li>
+              <li>Copia el token que te da (algo como 123456789:AA…).</li>
+              <li>Pégalo aquí y conecta. Se guarda cifrado y no se vuelve a mostrar.</li>
+            </ol>
+            <div className="space-y-1.5">
+              <Label htmlFor="tg-token">Token del bot</Label>
+              <Input
+                id="tg-token"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                placeholder="123456789:AA…"
+                className="font-mono"
+              />
+            </div>
+            <Button type="submit" disabled={busy || !token.trim()}>
+              Conectar bot
+            </Button>
+          </form>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-mono text-text">@{status.username}</span>
+              <Badge variant={status.chatLinked ? "success" : "warning"}>
+                {status.chatLinked ? "Chat vinculado" : "Sin chat vinculado"}
+              </Badge>
+            </div>
+
+            {!status.chatLinked &&
+              (link ? (
+                <div className="space-y-2 rounded-md border border-border bg-surface-2 p-3 text-sm">
+                  <p className="text-text-2">
+                    Abre el enlace en tu Telegram y toca <span className="font-mono">Iniciar</span>.
+                    Vence en 10 minutos.
+                  </p>
+                  <Button asChild size="sm">
+                    <a href={link.url} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink /> Abrir @{status.username}
+                    </a>
+                  </Button>
+                  <p className="text-xs text-text-3">
+                    O envíale al bot: <span className="font-mono">/start {link.code}</span>
+                  </p>
+                </div>
+              ) : (
+                <Button size="sm" onClick={createLink} disabled={busy}>
+                  <Link2 /> Vincular mi chat
+                </Button>
+              ))}
+
+            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+              {status.chatLinked && (
+                <Button size="sm" variant="outline" onClick={unlinkChat} disabled={busy}>
+                  <Unlink /> Desvincular chat
+                </Button>
+              )}
+              <Button size="sm" variant="danger" onClick={disconnect} disabled={busy}>
+                Desconectar bot
+              </Button>
+            </div>
+            <p className="text-xs text-text-3">
+              Para cambiar de bot, desconéctalo y conecta el nuevo token.
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

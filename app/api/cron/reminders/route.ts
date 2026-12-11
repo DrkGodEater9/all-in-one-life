@@ -3,6 +3,7 @@ import { ok } from "@/lib/http";
 import { prismaAdmin as prisma } from "@/lib/db";
 import { formatTime } from "@/lib/utils";
 import { isTelegramConfigured, sendMessage } from "@/lib/telegram/client";
+import { decryptSecret } from "@/lib/secret-box";
 import { addUtcDays, reminderTriggerAt, toDateKeyUTC } from "../../calendar/_lib";
 
 /** Cuántos recordatorios pendientes se revisan por ejecución. */
@@ -16,17 +17,21 @@ export interface ReminderNotification {
 }
 
 /**
- * Envía el aviso por Telegram al chat dueño (`TELEGRAM_CHAT_ID`). Si el bot no
- * está configurado no hace nada y el recordatorio solo se marca como enviado,
- * igual que en fase 1. Para otro canal, sustituir el cuerpo de esta función.
+ * Envía el aviso por Telegram. Primero al bot propio del usuario (tabla
+ * TelegramBot, con chat vinculado); si no tiene, al bot global de las
+ * variables de entorno, que solo atiende a `TELEGRAM_USER_ID`. Sin ninguno
+ * no hace nada y el recordatorio solo se marca como enviado.
  */
 async function dispatchNotification(
   notification: ReminderNotification,
   ownerId: string
 ): Promise<void> {
+  const bot = await prisma.telegramBot.findUnique({ where: { userId: ownerId } });
+  if (bot?.chatId) {
+    await sendMessage(bot.chatId, notification.message, decryptSecret(bot.botTokenEnc));
+    return;
+  }
   const chatId = process.env.TELEGRAM_CHAT_ID;
-  // El bot es de un solo usuario (TELEGRAM_USER_ID): los recordatorios de los
-  // demás usuarios solo se marcan como enviados, no se mandan a ese chat.
   if (!isTelegramConfigured() || !chatId || ownerId !== process.env.TELEGRAM_USER_ID) return;
   await sendMessage(chatId, notification.message);
 }

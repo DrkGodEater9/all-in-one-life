@@ -165,26 +165,53 @@ sequenceDiagram
 
 ### 3. Bot de Telegram + agente de IA
 
-1. Telegram envía cada mensaje a `POST /api/telegram/webhook`.
-2. El webhook no usa sesión: verifica el **secreto** del header (`TELEGRAM_WEBHOOK_SECRET`) y que el mensaje venga del **chat dueño** (`TELEGRAM_CHAT_ID`); cualquier otro chat se ignora en silencio.
-3. Fija al dueño con `runAsUser(TELEGRAM_USER_ID)` y llama a `runAgent(texto)`.
-4. El agente conversa con el modelo de IA: el modelo pide herramientas (`lib/agent/tools.ts`), el agente las ejecuta contra los datos del dueño y le devuelve el resultado, hasta 5 vueltas.
-5. La respuesta final se manda al chat con `sendMessage`.
+**Cada usuario conecta su propio bot.** En Configuración → *Bot de Telegram*:
 
-> Estado: el webhook, el loop del agente y los avisos están listos; falta conectar el proveedor del modelo en `lib/agent/llm.ts` y ampliar las herramientas. Detalle en [`docs/AGENT.md`](docs/AGENT.md).
+1. Crea un bot con `@BotFather` y pega su token. La app lo valida con `getMe`, lo guarda **cifrado** (AES-256-GCM, `lib/secret-box.ts`) y registra un webhook propio: `/api/telegram/bot/<id aleatorio>` con un `secret_token` del que solo guarda el hash.
+2. Toca *Vincular mi chat*: la app genera un código de un solo uso (10 min) y el enlace `t.me/<tu_bot>?start=<código>`. Al abrirlo, Telegram envía `/start <código>` y ese chat queda vinculado a tu cuenta.
+
+Después, en cada mensaje:
+
+1. Telegram envía el mensaje a `POST /api/telegram/bot/<id>`.
+2. El webhook no usa sesión: busca el bot por el id de la URL, compara el **secreto** del header con el hash y solo atiende **chats privados** y el **chat vinculado**; lo demás se ignora en silencio.
+3. Fija al dueño del bot con `runAsUser(userId)` y llama a `runAgent(texto)`.
+4. El agente conversa con el modelo de IA: el modelo pide herramientas (`lib/agent/tools.ts`), el agente las ejecuta contra los datos del dueño y le devuelve el resultado, hasta 5 vueltas.
+5. La respuesta se manda al chat con el token del bot del usuario.
+
+```mermaid
+sequenceDiagram
+  actor U as Tú
+  participant S as Configuración (web)
+  participant API as /api/telegram/bot
+  participant T as Telegram
+  participant W as Webhook de tu bot
+
+  U->>S: Pega el token de @BotFather
+  S->>API: POST { token }  (solo con sesión)
+  API->>T: getMe + setWebhook(url propia, secreto)
+  API-->>S: @tu_bot conectado (token cifrado en la base)
+  U->>S: Vincular mi chat
+  S->>API: POST /link → código de un solo uso
+  U->>T: Abre t.me/tu_bot?start=código
+  T->>W: /start código (+ secreto)
+  W->>W: Código válido y vigente → guarda el chat
+  W->>T: "Listo, chat vinculado"
+```
+
+> Estado: conexión del bot, vinculación, webhook por usuario, loop del agente y avisos están listos; falta conectar el proveedor del modelo en `lib/agent/llm.ts`. Detalle en [`docs/AGENT.md`](docs/AGENT.md). El bot global por variables de entorno (`/api/telegram/webhook`) sigue funcionando para quien ya lo usaba.
 
 ```mermaid
 sequenceDiagram
   actor U as Tú (Telegram)
   participant T as Telegram
-  participant W as /api/telegram/webhook
+  participant W as Webhook de tu bot
   participant A as runAgent
   participant M as Modelo de IA
   participant H as Herramientas → datos
 
   U->>T: "¿Qué tareas tengo hoy?"
   T->>W: POST update (+ secreto)
-  W->>W: Secreto y chat dueño OK
+  W->>W: Secreto y chat vinculado OK
   W->>A: runAsUser(dueño) → runAgent(texto)
   A->>M: mensaje + lista de herramientas
   M-->>A: pide herramienta "listar tareas"
@@ -199,7 +226,7 @@ sequenceDiagram
 
 ### 4. Tareas programadas (cron)
 
-Vercel Cron llama a `/api/cron/reminders` según [`vercel.json`](vercel.json), con `Authorization: Bearer $CRON_SECRET`. La ruta revisa los recordatorios de calendario que tocan y los envía por Telegram.
+Vercel Cron llama a `/api/cron/reminders` según [`vercel.json`](vercel.json), con `Authorization: Bearer $CRON_SECRET`. La ruta revisa los recordatorios de calendario que tocan y los envía por Telegram al bot y chat vinculados de cada usuario.
 
 ### Seguridad, en resumen
 
@@ -208,7 +235,7 @@ Vercel Cron llama a `/api/cron/reminders` según [`vercel.json`](vercel.json), c
 | `middleware.ts` | Páginas sin sesión → `/login`; CSP |
 | `withAuth` | Cada ruta exige cookie de sesión o token `pos_…` (con scopes) |
 | `lib/db.ts` | Toda consulta filtrada por el usuario; sin usuario en contexto, la consulta falla |
-| Webhook de Telegram | Secreto del header + chat dueño |
+| Bot de Telegram | Token cifrado (AES-256-GCM); webhook con URL aleatoria y secreto (solo hash); solo el chat vinculado con código de un solo uso; gestión solo con sesión |
 | Cron | `CRON_SECRET` |
 | Supabase RLS | Tablas cerradas a la API pública de Supabase (PostgREST); la app entra solo por Prisma |
 

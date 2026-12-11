@@ -2,8 +2,11 @@ import crypto from "node:crypto";
 
 /**
  * Cliente mínimo de la Bot API sobre `fetch` (sin dependencias).
- * Si no hay `TELEGRAM_BOT_TOKEN`, `isTelegramConfigured()` da false y el resto
- * de la app (p. ej. el cron de recordatorios) funciona igual sin Telegram.
+ *
+ * Cada función recibe opcionalmente el `token` del bot: los bots propios de
+ * cada usuario (tabla TelegramBot) pasan el suyo; sin él se usa el bot global
+ * de `TELEGRAM_BOT_TOKEN`. Si no hay ninguno, `isTelegramConfigured()` da
+ * false y el resto de la app funciona igual sin Telegram.
  */
 
 const API = "https://api.telegram.org";
@@ -14,8 +17,26 @@ export function isTelegramConfigured(): boolean {
   return Boolean(process.env.TELEGRAM_BOT_TOKEN);
 }
 
-async function call<T>(method: string, body: Record<string, unknown>): Promise<T> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
+/** Formato de un token de BotFather: "<id>:<secreto>". */
+export const BOT_TOKEN_PATTERN = /^\d{5,15}:[A-Za-z0-9_-]{30,64}$/;
+
+/** Error que devuelve la Bot API (p. ej. token inválido → 401). */
+export class TelegramApiError extends Error {
+  constructor(
+    public method: string,
+    public status: number,
+    description: string
+  ) {
+    super(`Telegram ${method} falló: ${description}`);
+    this.name = "TelegramApiError";
+  }
+}
+
+async function call<T>(
+  method: string,
+  body: Record<string, unknown>,
+  token = process.env.TELEGRAM_BOT_TOKEN
+): Promise<T> {
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN no está configurado");
 
   const res = await fetch(`${API}/bot${token}/${method}`, {
@@ -29,7 +50,7 @@ async function call<T>(method: string, body: Record<string, unknown>): Promise<T
     description?: string;
   } | null;
   if (!res.ok || !json?.ok) {
-    throw new Error(`Telegram ${method} falló: ${json?.description ?? res.status}`);
+    throw new TelegramApiError(method, res.status, json?.description ?? String(res.status));
   }
   return json.result as T;
 }
@@ -50,19 +71,35 @@ export function splitMessage(text: string, max = MAX_MESSAGE_LENGTH): string[] {
 }
 
 /** Envía texto plano (sin parse_mode: la salida del LLM puede traer caracteres que rompen Markdown). */
-export async function sendMessage(chatId: number | string, text: string): Promise<void> {
+export async function sendMessage(chatId: number | string, text: string, token?: string): Promise<void> {
   for (const chunk of splitMessage(text)) {
-    await call("sendMessage", { chat_id: chatId, text: chunk });
+    await call("sendMessage", { chat_id: chatId, text: chunk }, token);
   }
 }
 
-export async function sendChatAction(chatId: number | string, action = "typing"): Promise<void> {
-  await call("sendChatAction", { chat_id: chatId, action });
+export async function sendChatAction(chatId: number | string, token?: string): Promise<void> {
+  await call("sendChatAction", { chat_id: chatId, action: "typing" }, token);
 }
 
-/** Registra el webhook. `secretToken` llega luego en `X-Telegram-Bot-Api-Secret-Token`. */
-export async function setWebhook(url: string, secretToken: string): Promise<void> {
-  await call("setWebhook", { url, secret_token: secretToken, allowed_updates: ["message"] });
+/** Datos del bot dueño del token; sirve para validar un token de BotFather. */
+export async function getMe(token?: string): Promise<{ id: number; username: string; first_name: string }> {
+  return call("getMe", {}, token);
+}
+
+/**
+ * Registra el webhook. `secretToken` llega luego en `X-Telegram-Bot-Api-Secret-Token`.
+ * `drop_pending_updates` descarta lo que el bot recibió antes de conectarlo.
+ */
+export async function setWebhook(url: string, secretToken: string, token?: string): Promise<void> {
+  await call(
+    "setWebhook",
+    { url, secret_token: secretToken, allowed_updates: ["message"], drop_pending_updates: true },
+    token
+  );
+}
+
+export async function deleteWebhook(token?: string): Promise<void> {
+  await call("deleteWebhook", { drop_pending_updates: true }, token);
 }
 
 /** Comparación en tiempo constante del secreto que manda Telegram en cada update. */

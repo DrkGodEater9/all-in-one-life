@@ -799,3 +799,32 @@ model PensumCourse {
   @@unique([userId, key])
   @@index([userId])
 }
+
+// ── Bot de Telegram propio de cada usuario ────────────────────────────────
+/// Cada usuario conecta su propio bot (creado en @BotFather). El token se
+/// guarda cifrado (lib/secret-box.ts) y nunca vuelve al navegador. Telegram
+/// entrega los mensajes en /api/telegram/bot/<webhookId>; el bot solo atiende
+/// al chat vinculado con un código de un solo uso.
+model TelegramBot {
+  /// Dueño de la fila (auth.users.id de Supabase). Lo rellena lib/db.ts solo.
+  userId            String    @default("")
+  id                Int       @id @default(autoincrement())
+  /// Token del bot cifrado con AES-256-GCM.
+  botTokenEnc       String
+  /// Id numérico del bot en Telegram (de getMe): un bot no puede estar en dos cuentas.
+  botId             String    @unique
+  botUsername       String
+  /// Parte aleatoria de la URL del webhook.
+  webhookId         String    @unique
+  /// SHA-256 del secret_token que Telegram manda en cada update.
+  webhookSecretHash String
+  /// Chat vinculado (el único que el bot atiende).
+  chatId            String?
+  /// SHA-256 del código de vinculación vigente y su vencimiento.
+  linkCodeHash      String?
+  linkCodeExpiresAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([userId])
+}

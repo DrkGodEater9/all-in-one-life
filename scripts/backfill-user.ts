@@ -22,7 +22,7 @@ const TABLES = [
   "NutritionWeightLog", "NutritionWaterLog", "NutritionProduct", "GymRoutine",
   "GymMeasurement", "CalendarEvent", "TaskLabel", "Task", "ProjectCategory",
   "Project", "ProjectTag", "BlogPost", "Concept", "JobPortal", "JobApplication", "Hackathon",
-  "PensumPlan", "PensumCourse",
+  "PensumPlan", "PensumCourse", "TelegramBot",
 ];
 
 async function main() {

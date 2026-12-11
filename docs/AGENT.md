@@ -1,8 +1,8 @@
 # Fase 2 — Agente de Telegram
 
 ```
-Telegram ──POST──▶ /api/telegram/webhook ──▶ runAgent() ──▶ LlmProvider
-                     (secreto + chat dueño)      │  ▲
+Telegram ──POST──▶ /api/telegram/bot/<id> ──▶ runAgent() ──▶ LlmProvider
+              (bot propio: secreto + chat vinculado)  │  ▲
                                                  ▼  │ resultado
                                               TOOLS (lib/agent/tools.ts) ──▶ API routes en proceso ──▶ Prisma
 Vercel Cron ──▶ /api/cron/reminders ──▶ sendMessage()  (avisos salientes)
@@ -11,7 +11,10 @@ Vercel Cron ──▶ /api/cron/reminders ──▶ sendMessage()  (avisos salie
 | Pieza | Dónde | Estado |
 |---|---|---|
 | Cliente Bot API (`sendMessage`, `setWebhook`, validación de secreto/chat) | `lib/telegram/client.ts` | listo |
-| Webhook entrante | `app/api/telegram/webhook/route.ts` | listo |
+| Bot propio por usuario: conectar, vincular chat, desconectar | `app/api/telegram/bot/**`, Configuración → *Bot de Telegram* | listo |
+| Token del bot cifrado (AES-256-GCM) | `lib/secret-box.ts` | listo |
+| Webhook por bot (`/api/telegram/bot/[webhookId]`) | `app/api/telegram/bot/[webhookId]/route.ts` | listo |
+| Webhook del bot global (variables de entorno, legado) | `app/api/telegram/webhook/route.ts` | listo |
 | Avisos de calendario por Telegram | `dispatchNotification` en `app/api/cron/reminders/route.ts` | listo (no-op sin token) |
 | Loop del agente (modelo ↔ herramientas, tope de 5 vueltas) | `lib/agent/index.ts` | listo |
 | Herramientas | `lib/agent/tools.ts` ← `lib/api-catalog.ts` | CRUD de finanzas, tareas, calendario, conceptos, empleo y hackatones (una por operación de `docs/API.md`) |
@@ -19,14 +22,18 @@ Vercel Cron ──▶ /api/cron/reminders ──▶ sendMessage()  (avisos salie
 | Memoria de conversación | — | pendiente (requiere tabla nueva) |
 | Confirmación antes de herramientas que escriben (`mutates`) | `execute()` en `lib/agent/index.ts` | pendiente |
 
-## Puesta en marcha
+## Puesta en marcha (cada usuario, desde la app)
 
-1. Crear el bot con @BotFather → `TELEGRAM_BOT_TOKEN`.
-2. Tu chat id (p. ej. con @userinfobot) → `TELEGRAM_CHAT_ID`. Solo ese chat es atendido.
-   Además `TELEGRAM_USER_ID` = id (UID) de tu usuario en Supabase: el agente ve solo sus datos y a él se le mandan los recordatorios.
-3. `TELEGRAM_WEBHOOK_SECRET`: string aleatorio.
-4. Cargar las tres variables en `.env.local` y en Vercel.
-5. Con la app desplegada: `npm run telegram:webhook` (necesita `NEXT_PUBLIC_APP_URL` https).
+1. En Telegram, `@BotFather` → `/newbot` → copia el token.
+2. En la app: Configuración → *Bot de Telegram* → pega el token → **Conectar bot**. La app valida el token (`getMe`), registra el webhook (`setWebhook` con URL y secreto propios) y guarda el token cifrado.
+3. **Vincular mi chat** → abre el enlace `t.me/<tu_bot>?start=<código>` (vence en 10 min).
+4. Listo: el bot responde solo a ese chat y los recordatorios del calendario llegan ahí.
+
+Requisitos del servidor: la app debe estar en https (Vercel) y tener `SUPABASE_SERVICE_ROLE_KEY` o, mejor, `SECRET_BOX_KEY` (32 bytes en base64: `openssl rand -base64 32`) para cifrar los tokens. Si cambias esa clave, cada usuario debe volver a conectar su bot.
+
+### Bot global (legado)
+
+Sigue disponible con variables de entorno (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_CHAT_ID`, `TELEGRAM_USER_ID`) y `npm run telegram:webhook`. Si un usuario tiene bot propio, sus recordatorios van a ese y no al global.
 
 ## Seguridad
 
