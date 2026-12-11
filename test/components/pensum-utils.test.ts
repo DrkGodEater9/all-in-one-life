@@ -75,3 +75,23 @@ describe("cortes", () => {
     expect(s.complete).toBe(false);
   });
 });
+
+describe("banco de electivas", () => {
+  it("6 grupos con electivas, códigos sin repetir y solo grupos conocidos", async () => {
+    const { ELECTIVE_GROUPS, PENSUM_ELECTIVES, electiveFits } = await import(
+      "@/components/modules/pensum/catalog"
+    );
+    expect(ELECTIVE_GROUPS).toHaveLength(6);
+    for (const g of ELECTIVE_GROUPS) {
+      expect(PENSUM_ELECTIVES.some((e) => e.group === g.id)).toBe(true);
+    }
+    const codes = PENSUM_ELECTIVES.flatMap((e) => (e.code ? [e.code] : []));
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(PENSUM_ELECTIVES.filter((e) => e.kind === "electivo")).toHaveLength(34);
+
+    const ml = PENSUM_ELECTIVES.find((e) => e.name === "Machine learning")!;
+    expect(electiveFits(ml, "elec-1")).toBe(true);
+    expect(electiveFits(ml, "flex-2")).toBe(true);
+    expect(electiveFits(ml, "ext-1")).toBe(false);
+  });
+});

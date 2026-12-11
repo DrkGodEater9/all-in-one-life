@@ -186,7 +186,7 @@ export const PENSUM_ROUTES: PensumRoute[] = [
     id: "software",
     name: "Análisis, diseño y construcción de software",
     courses: [
-      { code: "20154", name: "Ingeniería de requerimientos" },
+      { code: "26154", name: "Ingeniería de requerimientos" },
       { code: "26155", name: "Diseño de software" },
       { code: "26156", name: "Construcción de software" },
       { code: "26157", name: "Calidad de software" },
@@ -261,9 +261,9 @@ export function resolveSlot(slot: PensumSlot, routeId: string): { name: string; 
  * (sus electivas y electivas flexibles) o "sin-ruta" (extrínsecas y demás
  * electivas que no dependen de la RF, típicas de los primeros semestres).
  *
- * Las extrínsecas salen de la misma página de la malla. Las electivas de las
- * rutas no están publicadas ahí: faltan (Resolución 077 de 2023). No se
- * inventan materias aquí.
+ * Las extrínsecas salen de la página de la malla y del listado de extrínsecas
+ * de la universidad (solo las de Sistemas); las de ruta, del plan de estudios
+ * en el portal OAS.
  */
 export type ElectiveKind = "electivo" | "flexible" | "extrinseca";
 
@@ -273,6 +273,8 @@ export interface PensumElective {
   name: string;
   code?: string;
   credits: number;
+  /** Nivel donde la ofrece el plan (portal OAS), como referencia. */
+  level?: number;
 }
 
 export const NO_ROUTE_GROUP = { id: "sin-ruta", name: "Sin ruta (extrínsecas y generales)" };
@@ -285,13 +287,23 @@ const ext = (name: string, credits: number, code?: string): PensumElective => ({
   ...(code ? { code } : {}),
 });
 
+/** Electiva de una ruta: 4 créditos, encaja en electivo o electivo flexible. */
+const el = (group: string, level: number, code: string, name: string): PensumElective => ({
+  group,
+  kind: "electivo",
+  name,
+  code,
+  credits: 4,
+  level,
+});
+
 export const PENSUM_ELECTIVES: PensumElective[] = [
   // Extrínsecas que ofrece el proyecto curricular de Sistemas: las de la página
   // del pensum (electiva/extrinsecas/electivas.json) más el listado de
   // extrínsecas de la universidad, filtrado a Ingeniería de Sistemas.
   ext("Introducción a la teoría de números", 1, "468"),
-  ext("Humanidades digitales", 1),
-  ext("Ecología y sociedad", 1),
+  ext("Humanidades digitales", 1, "26175"),
+  ext("Ecología y sociedad", 1, "26174"),
   ext("Fundamentos de procesamiento distribuido y de alto desempeño", 1, "16103"),
   ext("Matemática para el cálculo", 2, "316"),
   ext("Fotografía", 2, "414"),
@@ -303,12 +315,53 @@ export const PENSUM_ELECTIVES: PensumElective[] = [
   ext("Introducción a la dirección de proyectos", 2, "16105"),
   ext("Liderazgo y desarrollo profesional", 2, "16106"),
   ext("Reconocimiento de imágenes usando redes neuronales convolucionales", 2, "16107"),
+
+  // Electivas de ruta (4 créditos), según el plan de estudios del portal OAS.
+  // RF 1 software · RF 2 datos · RF 3 redes · RF 4 proyectos de TI · RF 5 ciencia de sistemas.
+  el("software", 6, "27008", "Verificación de software"),
+  el("software", 7, "26188", "Ingeniería de software dirigida por modelos"),
+  el("software", 8, "26189", "Ingeniería de software para la web BackEnd"),
+  el("software", 8, "26190", "Ingeniería de software para la web FrontEnd"),
+  el("software", 9, "26182", "Computación en la nube"),
+  el("software", 9, "26191", "Ingeniería de software para videojuegos"),
+
+  el("datos", 6, "26180", "Bases de datos NoSQL"),
+  el("datos", 7, "26179", "Bases de datos distribuidas"),
+  el("datos", 8, "26177", "Arquitectura y almacenamiento de datos en la nube"),
+  el("datos", 8, "26193", "Inteligencia de negocios y BigData"),
+  el("datos", 9, "26185", "Gestión de información en cadenas de bloques"),
+
+  el("redes", 6, "26187", "Gestión de redes"),
+  el("redes", 7, "26200", "Redes de datos inteligentes"),
+  el("redes", 8, "26176", "Arquitectura de servicios en la nube"),
+  el("redes", 8, "26186", "Gestión de la seguridad informática"),
+  el("redes", 8, "26197", "Mecanismos de seguridad informática"),
+  el("redes", 9, "27001", "Redes definidas por software (SDN)"),
+  el("redes", 9, "27002", "Redes móviles, inalámbricas y tecnologías WAN"),
+  el("redes", 9, "27007", "Técnicas de cifrado"),
+
+  el("proyectos-ti", 6, "26178", "Auditoría de tecnologías de la información"),
+  el("proyectos-ti", 7, "26183", "Costos y presupuestos para proyectos de TI"),
+  el("proyectos-ti", 8, "26181", "Cibernética organizacional"),
+  el("proyectos-ti", 8, "26195", "Legislación de tecnologías de la información"),
+  el("proyectos-ti", 9, "26184", "Emprendimiento e ideas de negocio en TI"),
+  el("proyectos-ti", 9, "26194", "Interventoría de tecnologías de la información"),
+
+  el("ciencia-sistemas", 6, "26196", "Machine learning"),
+  el("ciencia-sistemas", 7, "27005", "Sistemas multiagente"),
+  el("ciencia-sistemas", 8, "26198", "Optimización en ingeniería"),
+  el("ciencia-sistemas", 8, "27004", "Sistemas de control inteligente"),
+  el("ciencia-sistemas", 8, "27006", "Sistemas no lineales"),
+  el("ciencia-sistemas", 9, "26192", "Inteligencia artificial y sistemas complejos"),
+  el("ciencia-sistemas", 9, "26199", "Procesamiento de lenguaje natural"),
+  el("ciencia-sistemas", 9, "27003", "Redes neuronales y sistemas bioinspirados"),
+  el("ciencia-sistemas", 9, "27009", "Visión artificial y modelos generativos"),
 ];
 
-/** Grupos del banco: las 5 rutas y "sin ruta". */
+/** Grupos del banco: "sin ruta" (se ven primero) y las 5 rutas. */
 export const ELECTIVE_GROUPS = [
-  ...PENSUM_ROUTES.filter((r) => r.id !== "general").map((r) => ({ id: r.id, name: r.name })),
   NO_ROUTE_GROUP,
+  ...PENSUM_ROUTES.filter((r) => r.id !== "general").map((r) => ({ id: r.id, name: r.name })),
 ];
 
 /** Casillas vacías de la malla donde puede caer cada tipo de electiva. */

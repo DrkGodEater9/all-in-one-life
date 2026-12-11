@@ -55,6 +55,7 @@ function ElectiveChip({ elective, placed }: { elective: PensumElective; placed: 
         <p className="text-xs text-text-3">
           {KIND_LABEL[elective.kind]} · {elective.credits} cr
           {elective.code ? ` · ${elective.code}` : ""}
+          {elective.level ? ` · nivel ${elective.level}` : ""}
           {placed ? " · ya en tu malla" : ""}
         </p>
       </div>
@@ -74,12 +75,6 @@ export function PensumElectives({ progress }: { progress: PensumProgress }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        {!PENSUM_ELECTIVES.some((e) => e.kind !== "extrinseca") && (
-          <p className="rounded-md border border-dashed border-border px-3 py-4 text-sm text-text-2">
-            Falta la lista oficial de electivas de las rutas (Resolución 077 de 2023). Mientras
-            tanto puedes tocar una casilla vacía de electivo y escribir cuál viste.
-          </p>
-        )}
         {ELECTIVE_GROUPS.map((group) => {
           const items = PENSUM_ELECTIVES.filter((e) => e.group === group.id);
           if (items.length === 0) return null;
