@@ -8,7 +8,16 @@
       name="description"
       content="Dibuja en un lienzo y escucha cómo un escáner lo convierte en sonido."
     />
+    <meta name="theme-color" content="#ece8fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1d1b2f" media="(prefers-color-scheme: dark)" />
     <title>Música con dibujos</title>
+    <script>
+      // Aplica el tema elegido antes de pintar la página, para evitar un parpadeo.
+      try {
+        const t = localStorage.getItem('musica-dibujos:theme')
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

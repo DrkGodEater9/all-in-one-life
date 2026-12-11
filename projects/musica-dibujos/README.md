@@ -18,6 +18,7 @@ La idea viene del sintetizador ANS (1958), del UPIC de Xenakis y de programas co
 - [Cómo funciona por dentro](#cómo-funciona-por-dentro)
 - [Arquitectura](#arquitectura)
 - [Modelo de datos](#modelo-de-datos)
+- [Diseño](#diseño)
 - [Decisiones técnicas](#decisiones-técnicas)
 - [Instalar, correr y probar](#instalar-correr-y-probar)
 - [Crear su propio repositorio](#crear-su-propio-repositorio)
@@ -233,6 +234,48 @@ Representaciones intermedias para el audio:
 | `BandImage` | columnas x bandas                                      | Lo que lee el oscilador; se envía al worklet como ArrayBuffer.     |
 
 El archivo JSON exportado tiene `format: "musica-dibujos"`, la versión, el proyecto y la librería, con las imágenes en data URL PNG. Todo lo que llega de IndexedDB o de un archivo pasa por `persistence/validate.ts`: lo inválido se descarta o se corrige a valores por defecto.
+
+## Diseño
+
+La interfaz usa **claymorphism**: cada panel y cada botón parece una pieza de plastilina inflada. El efecto sale de tres ingredientes que se combinan en cada superficie:
+
+1. **Bordes muy redondeados** (16 a 28 px).
+2. **Doble sombra exterior**: una sombra suave desplazada hacia abajo a la derecha y una luz hacia arriba a la izquierda, que despegan la pieza del fondo.
+3. **Doble sombra interior** (`box-shadow: inset`): luz arriba y sombra abajo dentro de la pieza, que le dan volumen.
+
+Los botones se **levantan** un poco al pasar el mouse y se **aplastan** al presionarlos (sombra interior y `scale(0.97)`). Los campos de texto, los selectores, las pistas de los sliders y las casillas están **hundidos** en la superficie; las perillas de los sliders y las gotas de la paleta sobresalen.
+
+### Tokens
+
+Todo el estilo sale de variables CSS en `src/styles.css`; los componentes no repiten valores sueltos.
+
+| Grupo      | Tokens                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Color      | `--bg`, `--surface`, `--surface-raised`, `--surface-sunken`, `--text`, `--muted`, `--accent`, `--mint`, `--danger` y sus colores de texto `--on-*`, `--focus` |
+| Luz        | `--light`, `--shade`, `--inner-light`, `--inner-shade`                                                                                                        |
+| Sombras    | `--clay-shadow`, `--clay-shadow-sm`, `--clay-shadow-hover`, `--clay-pressed`, `--clay-inset`                                                                  |
+| Forma      | `--radius-xl` (28), `--radius-lg` (22), `--radius-md` (16), `--radius-pill`                                                                                   |
+| Espacio    | `--space-1` a `--space-5` (4, 8, 12, 16, 24 px)                                                                                                               |
+| Tipografía | `--font` (Nunito, redondeada, servida localmente con `@fontsource-variable/nunito`), `--text-sm`, `--text-md`                                                 |
+| Movimiento | `--speed`, `--ease-bounce` (un pequeño rebote, como algo blando)                                                                                              |
+
+Componentes reutilizables: `.clay` (superficie inflada), `.btn` con variantes `.btn-primary`, `.btn-go`, `.btn-danger` y `.btn-small`, `.field` y `.field-inline`, y estilos comunes para entradas, sliders, casillas y gotas de color. El estado activo de un botón se expresa con `aria-pressed`, así el estilo y la accesibilidad salen del mismo atributo.
+
+### Temas
+
+- **Claro pastel**: lavanda con brillos rosa y celeste en el fondo.
+- **Oscuro clay**: violeta profundo; las luces se vuelven tenues y las sombras más densas para que el volumen se siga leyendo.
+
+Por defecto sigue `prefers-color-scheme`. El selector Auto, Claro u Oscuro de la cabecera fija `data-theme` en `<html>` y se recuerda en `localStorage`; un script mínimo en `index.html` lo aplica antes de pintar para evitar un parpadeo.
+
+### Decisiones
+
+- **El lienzo no se vuelve pastel.** Conserva su fondo casi negro porque en este instrumento el negro es silencio y lo que se ve tiene que coincidir con lo que suena. La plastilina queda como un marco alrededor, y el cabezal blanco se distingue en ambos temas.
+- **Contraste AA verificado.** El claymorphism tiende a quedarse sin contraste (texto gris sobre fondo pastel). Cada par de texto y fondo se midió con la fórmula de WCAG: el texto principal supera 10:1, el texto secundario 5,9:1 y el texto sobre los botones de color 6,7:1 o más, en ambos temas.
+- **Foco visible.** Contorno de 3 px en naranja oscuro (tema claro) o amarillo (tema oscuro), separado del elemento para que no se confunda con las sombras.
+- **Movimiento reducido.** Con `prefers-reduced-motion: reduce` se quitan transiciones, rebotes y desplazamientos al pasar el mouse.
+- **Objetivos táctiles de 44 px** en botones y campos, y en móvil los paneles pasan a una columna con radios algo menores.
+- **Distribución.** La librería va debajo del lienzo y las herramientas en una columna lateral; en pantallas angostas todo se apila.
 
 ## Decisiones técnicas
 

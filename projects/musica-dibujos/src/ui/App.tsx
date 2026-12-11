@@ -13,6 +13,7 @@ import { loopSeconds, totalBeats } from '../mapping/timing'
 import { downloadBlob, safeFilename } from '../persistence/prefs'
 import { LibraryPanel } from './LibraryPanel'
 import { ProjectBar } from './ProjectBar'
+import { ThemeSwitch } from './ThemeSwitch'
 import { ToolPanel } from './ToolPanel'
 import { TOOLS } from './tools'
 import { TransportBar } from './TransportBar'
@@ -187,11 +188,14 @@ export function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Música con dibujos</h1>
-        <p className="tagline">
-          Pinta como en un programa de dibujo y escucha: una línea recorre el lienzo y convierte los
-          colores en sonido.
-        </p>
+        <div className="brand">
+          <h1>Música con dibujos</h1>
+          <p className="tagline">
+            Pinta como en un programa de dibujo y escucha: una línea recorre el lienzo y convierte
+            los colores en sonido.
+          </p>
+        </div>
+        <ThemeSwitch />
       </header>
 
       <ProjectBar
@@ -282,6 +286,35 @@ export function App() {
               {audio.error}
             </p>
           )}
+          <LibraryPanel
+            items={studio.library}
+            selection={selection}
+            activeStampId={tool === 'stamp' ? (stamp?.id ?? null) : null}
+            onSaveSelection={async (name, kind) => {
+              if (!selection) return false
+              const ok = await studio.saveRegion(selection, name, kind)
+              if (ok) setSelection(null)
+              return ok
+            }}
+            onDeleteSelection={() => {
+              if (!selection) return
+              paintRef.current?.eraseRect(selection)
+              setSelection(null)
+            }}
+            onUse={(item) => {
+              void selectStamp(item)
+            }}
+            onPreview={(item) => {
+              void previewItem(item)
+            }}
+            onRename={(item, name) => {
+              void studio.renameLibraryItem(item, name)
+            }}
+            onDelete={(item) => {
+              if (stamp?.id === item.id) setStamp(null)
+              void studio.deleteLibraryItem(item.id)
+            }}
+          />
         </main>
 
         <ToolPanel
@@ -297,36 +330,6 @@ export function App() {
           onShowGrid={setShowGrid}
         />
       </div>
-
-      <LibraryPanel
-        items={studio.library}
-        selection={selection}
-        activeStampId={tool === 'stamp' ? (stamp?.id ?? null) : null}
-        onSaveSelection={async (name, kind) => {
-          if (!selection) return false
-          const ok = await studio.saveRegion(selection, name, kind)
-          if (ok) setSelection(null)
-          return ok
-        }}
-        onDeleteSelection={() => {
-          if (!selection) return
-          paintRef.current?.eraseRect(selection)
-          setSelection(null)
-        }}
-        onUse={(item) => {
-          void selectStamp(item)
-        }}
-        onPreview={(item) => {
-          void previewItem(item)
-        }}
-        onRename={(item, name) => {
-          void studio.renameLibraryItem(item, name)
-        }}
-        onDelete={(item) => {
-          if (stamp?.id === item.id) setStamp(null)
-          void studio.deleteLibraryItem(item.id)
-        }}
-      />
 
       <p className="status" role="status" aria-live="polite">
         {studio.status}

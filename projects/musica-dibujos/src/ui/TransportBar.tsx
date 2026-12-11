@@ -23,7 +23,7 @@ export function TransportBar(p: Props) {
     <section className="transport" aria-label="Reproducción">
       <button
         type="button"
-        className="btn btn-primary play-btn"
+        className="btn btn-go play-btn"
         onClick={p.onToggle}
         aria-pressed={p.playing}
         title="Reproducir o pausar (Espacio)"
