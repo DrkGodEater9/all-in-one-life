@@ -29,9 +29,6 @@ const MASTER_GAIN = 0.8;
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: ReturnType<typeof createMaster> | null = null;
-  /** Analizador en la salida: mide el nivel para que el fondo reaccione a la música. */
-  private analyser: AnalyserNode | null = null;
-  private levelBuffer: Float32Array<ArrayBuffer> | null = null;
   private readonly channels = new Map<string, ReturnType<typeof createChannel>>();
   private snapshot: EngineSnapshot;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -54,9 +51,6 @@ export class AudioEngine {
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.master = createMaster(this.ctx);
-      this.analyser = new AnalyserNode(this.ctx, { fftSize: 512 });
-      this.levelBuffer = new Float32Array(this.analyser.fftSize);
-      this.master.output.connect(this.analyser);
     }
     await this.ctx.resume();
     const master = this.master as NonNullable<typeof this.master>;
@@ -97,25 +91,11 @@ export class AudioEngine {
     return mark.beat + ((now - mark.time) * this.snapshot.bpm) / 60;
   }
 
-  /**
-   * Nivel de la salida en [0, 1] (valor eficaz, RMS, escalado). Es barato: lee 512 muestras
-   * que el navegador ya tiene calculadas, sin crear objetos.
-   */
-  level(): number {
-    if (!this.analyser || !this.levelBuffer || !this.playing) return 0;
-    this.analyser.getFloatTimeDomainData(this.levelBuffer);
-    let sum = 0;
-    for (const v of this.levelBuffer) sum += v * v;
-    return Math.min(1, Math.sqrt(sum / this.levelBuffer.length) * 4);
-  }
-
   async dispose(): Promise<void> {
     this.stop();
     await this.ctx?.close();
     this.ctx = null;
     this.master = null;
-    this.analyser = null;
-    this.levelBuffer = null;
     this.channels.clear();
   }
 

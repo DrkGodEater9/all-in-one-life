@@ -10,7 +10,6 @@ import { exportLengthBars, projectContext, projectCycleBeats } from './music/seq
 import { nextResolvedState, type ResolvedState } from './music/resolveState';
 import { ProjectRepository, browserStore } from './storage/projects';
 import { downloadFile, slugify } from './ui/download';
-import { Aurora } from './ui/Aurora';
 import { HelpPanel } from './ui/HelpPanel';
 import { ProjectMenu } from './ui/ProjectMenu';
 import { Transport } from './ui/Transport';
@@ -56,7 +55,6 @@ export function App() {
   useEffect(() => () => void engineRef.current?.dispose(), []);
 
   const getBeat = useCallback(() => engineRef.current?.currentBeat() ?? null, []);
-  const getLevel = useCallback(() => engineRef.current?.level() ?? 0, []);
 
   const toggle = useCallback(async () => {
     const engine = (engineRef.current ??= new AudioEngine(snapshot));
@@ -128,23 +126,15 @@ export function App() {
 
   return (
     <div className="app">
-      <Aurora getLevel={getLevel} />
       <header className="app-header">
-        <h1>
-          Música con <span className="brand-accent">funciones</span>
-        </h1>
-        <p className="tagline">Cada función matemática es una voz o un ritmo.</p>
+        <div>
+          <h1>Música con funciones</h1>
+          <p className="tagline">Cada función matemática es una voz o un ritmo.</p>
+        </div>
+        <p className="current-project" aria-label="Composición actual">
+          {project.name}
+        </p>
       </header>
-
-      <ProjectMenu
-        project={project}
-        dispatch={dispatch}
-        repo={repo}
-        exportBars={exportBars}
-        onExportMidi={exportMidi}
-        onExportWav={exportWav}
-        notify={setMessage}
-      />
 
       <Transport
         project={project}
@@ -154,8 +144,6 @@ export function App() {
         getBeat={getBeat}
         cycleBeats={cycleBeats}
       />
-
-      <HelpPanel />
 
       <main className="voices" aria-label="Voces">
         {resolved.map((rv, index) => (
@@ -170,10 +158,32 @@ export function App() {
             getBeat={getBeat}
           />
         ))}
-        {resolved.length === 0 && <p className="muted">No hay voces. Agrega una para empezar.</p>}
+        {resolved.length === 0 && (
+          <div className="empty panel">
+            <p>
+              <strong>Todavía no hay voces.</strong> Cada voz es una fórmula: su valor elige la nota
+              o decide si suena un golpe.
+            </p>
+            <div className="menu-row">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  const t = VOICE_TEMPLATES[0];
+                  if (t) dispatch({ type: 'addVoice', voice: voiceFromTemplate(t) });
+                }}
+              >
+                Agregar una melodía de ejemplo
+              </button>
+              <button type="button" onClick={() => dispatch({ type: 'addVoice' })}>
+                Empezar en blanco
+              </button>
+            </div>
+          </div>
+        )}
       </main>
 
-      <div className="add-voice glass">
+      <div className="add-voice panel">
         <button
           type="button"
           disabled={project.voices.length >= LIMITS.voices}
@@ -202,6 +212,18 @@ export function App() {
           </select>
         </label>
       </div>
+
+      <ProjectMenu
+        project={project}
+        dispatch={dispatch}
+        repo={repo}
+        exportBars={exportBars}
+        onExportMidi={exportMidi}
+        onExportWav={exportWav}
+        notify={setMessage}
+      />
+
+      <HelpPanel />
 
       <div className="toast" role="status" aria-live="polite">
         {message}

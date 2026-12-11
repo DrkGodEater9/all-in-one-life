@@ -57,7 +57,7 @@ function VoiceCardImpl({ rv, index, color, total, music, dispatch, getBeat }: Pr
     if (voice.domain === 'periodic') {
       parts.push(
         rv.period !== null
-          ? `Periodo ${fmtNum(rv.period)} pulsos${rv.periodDetected ? ' (detectado)' : ''}`
+          ? `Periodo ${fmtNum(rv.period)} ${rv.period === 1 ? 'pulso' : 'pulsos'}${rv.periodDetected ? ' (detectado)' : ''}`
           : 'Sin periodo detectado en 64 pulsos',
       );
     } else {
@@ -70,7 +70,7 @@ function VoiceCardImpl({ rv, index, color, total, music, dispatch, getBeat }: Pr
 
   return (
     <article
-      className={`voice glass${voice.muted ? ' is-muted' : ''}`}
+      className={`voice panel${voice.muted ? ' is-muted' : ''}`}
       style={{ '--voice': color } as CSSProperties}
       aria-labelledby={`${formulaId}-title`}
     >

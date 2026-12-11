@@ -22,7 +22,7 @@ Es una app web 100 % en el navegador: no tiene backend, no necesita cuenta y gua
 - [Modelo de datos](#modelo-de-datos)
 - [Decisiones técnicas](#decisiones-técnicas)
 - [Estructura del código](#estructura-del-código)
-- [Diseño](#diseño)
+- [Diseño y fundamentos](#diseño-y-fundamentos)
 - [Calidad, seguridad y accesibilidad](#calidad-seguridad-y-accesibilidad)
 - [Hoja de ruta](#hoja-de-ruta)
 - [Investigación y referencias](#investigación-y-referencias)
@@ -433,17 +433,45 @@ musica-funciones/
 └── *.test.ts                  Junto a cada capa
 ```
 
-## Diseño
+## Diseño y fundamentos
 
-La interfaz usa un estilo **aurora**: fondo oscuro profundo con manchas grandes de color (violeta, cian, magenta, verde y azul) que se desplazan despacio, y encima paneles de vidrio con brillos de neón.
+El diseño parte de una regla: **el contenido manda**. Lo importante es componer y escuchar, así que no hay decoración sin función (ni brillos, ni sombras de color, ni degradados, ni fondos animados). Cada decisión visual responde a un principio de UI/UX o de visualización de datos:
 
-- **Tokens**: todos los colores, radios, desenfoque, sombras, brillos, espaciados y tipografías son variables CSS en `:root` (`src/styles.css`). Cambiar el tema es cambiar esos valores.
-- **Fondo** (`src/ui/Aurora.tsx`): las manchas son gradientes radiales (ya difusos, sin `filter: blur`) animados solo con `transform`, que el navegador compone en la GPU sin recalcular el layout.
-- **Reacción a la música**: el motor mide el nivel de salida con un `AnalyserNode` (512 muestras por fotograma). Un bucle escribe solo la variable `--energy`, suavizada con ataque rápido y caída lenta, y solo cuando cambia de forma apreciable; las manchas la usan en `opacity` y `scale`.
-- **Vidrio** (clase reutilizable `.glass`): fondo semitransparente oscuro, `backdrop-filter: blur() saturate()`, borde fino claro y sombra suave. Sin soporte de `backdrop-filter` el panel pasa a un fondo opaco. En móvil el desenfoque se reduce.
-- **Color por voz** (`src/ui/theme.ts`): cada voz toma un color de la paleta aurora para su borde, sus controles, su gráfica y su cursor.
-- **Gráficas tipo osciloscopio**: pantalla oscura con líneas de barrido, curva con halo de brillo y núcleo casi blanco, notas como barras de neón y un cursor luminoso con estela y un punto que recorre la curva.
-- **Accesibilidad**: una capa oscura bajo el vidrio y un velo sobre la aurora mantienen el contraste; las pruebas verifican que el texto y los colores de voz cumplen WCAG AA (4,5:1) sobre el peor caso del panel. El foco es visible con un anillo luminoso, `prefers-reduced-motion` deja el fondo quieto y sin reacción, y `prefers-contrast: more` vuelve los paneles casi opacos.
+| Decisión                                                                                                                                                                  | Principio                           | Por qué                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transporte y voces arriba; archivo, exportación y ayuda al final                                                                                                          | Jerarquía visual                    | Lo que se usa todo el tiempo (reproducir, escribir fórmulas) está primero; lo ocasional, después.                                                          |
+| Cada voz es un panel con borde propio; cabecera, fórmula y gráfica juntas                                                                                                 | Gestalt: región común y proximidad  | Los controles de una voz se leen como un grupo y no se confunden con los de la vecina.                                                                     |
+| Objetivos táctiles de 44 px o más; botón Reproducir de 48 px y a todo el ancho en móvil                                                                                   | Ley de Fitts, WCAG 2.5.5            | La acción más frecuente es la más grande y fácil de alcanzar, también con el pulgar.                                                                       |
+| Ajustes avanzados de cada voz y ayuda plegados (`details`)                                                                                                                | Ley de Hick, divulgación progresiva | Menos opciones a la vista al empezar; lo avanzado sigue a un clic.                                                                                         |
+| Un solo sistema de botones: primario (relleno de acento), secundario (superficie) y peligro (texto rojo)                                                                  | Consistencia                        | El mismo aspecto siempre significa lo mismo.                                                                                                               |
+| El acento azul solo marca la acción primaria y los estados activos (mute, solo); el rojo solo marca error o peligro                                                       | Color con significado               | El color comunica estado y no decora. Ninguna información depende solo del color: el error lleva texto y los interruptores, `aria-pressed`.                |
+| Reproducir cambia a Detener con estilo secundario; errores de la fórmula en línea, justo debajo del campo; estados hover, active, focus y disabled en todos los controles | Affordance y feedback inmediato     | Siempre se ve qué hace un control, en qué estado está y qué falló, sin buscarlo en otra parte.                                                             |
+| Rejilla de 8 px y escala tipográfica modular de razón 1.25                                                                                                                | Ritmo vertical y escala modular     | Espaciados y tamaños salen de una progresión, no de valores sueltos, y la página se lee ordenada.                                                          |
+| Paleta Okabe-Ito para las voces                                                                                                                                           | Paleta categórica accesible         | Se diseñó para distinguirse con daltonismo. Las pruebas simulan deuteranopía (Machado y otros, 2009) y exigen una separación mínima entre todos los pares. |
+| Gráficas: rejilla tenue, línea de tónica algo más marcada, trazo sólido de 2 px, sin efectos                                                                              | Baja tinta (Tufte)                  | La curva es el dato; la rejilla orienta sin competir con ella.                                                                                             |
+| Ritmos dibujados como función escalonada y golpes como columnas                                                                                                           | Integridad de los datos             | Un ritmo solo se evalúa en cada paso: dibujar valores intermedios inventaría información.                                                                  |
+| Cursor de 1 px neutro y un punto del color de la voz en el valor actual                                                                                                   | Feedback sin ruido                  | Muestra dónde está la reproducción y qué valor suena, sin animaciones de adorno.                                                                           |
+| Contraste: texto 4.5:1 o más; colores de voz 3:1 o más sobre la gráfica y la superficie                                                                                   | WCAG 1.4.3 y 1.4.11                 | Verificado en `src/ui/theme.test.ts` con las mismas fórmulas de WCAG.                                                                                      |
+| Foco visible con contorno de 2 px; `prefers-reduced-motion` anula transiciones; `prefers-contrast: more` refuerza bordes y texto secundario                               | Accesibilidad                       | Se puede usar con teclado y respeta las preferencias del sistema.                                                                                          |
+| Estado vacío con explicación y dos acciones (ejemplo o en blanco)                                                                                                         | Estados vacíos útiles               | Una pantalla vacía enseña qué hacer en lugar de quedarse en blanco.                                                                                        |
+| Tema oscuro único                                                                                                                                                         | Contexto de uso                     | Es lo habitual en software de audio y deja que los colores de las voces destaquen; la paleta está validada sobre estas superficies.                        |
+
+### Tokens
+
+Todos los valores están en `:root` de `src/styles.css`:
+
+| Grupo                   | Tokens                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Superficies             | `--bg`, `--surface`, `--surface-2`, `--surface-3`, `--border`, `--border-strong` (elevación por luminosidad, sin sombras) |
+| Texto                   | `--text`, `--text-muted`, `--text-on-accent`                                                                              |
+| Significado             | `--accent`, `--accent-hover`, `--accent-active`, `--danger`, `--danger-bg`, `--focus-ring`                                |
+| Gráficas                | `--graph-bg`, `--graph-grid`, `--graph-grid-strong`, `--graph-reference`, `--graph-cursor`                                |
+| Espaciado (8 px)        | `--space-1` (4) a `--space-6` (48)                                                                                        |
+| Tipografía (razón 1.25) | `--fs-sm`, `--fs-md`, `--fs-lg`, `--fs-xl`, `--lh-tight`, `--lh-body`, `--font-sans`, `--font-mono`                       |
+| Forma e interacción     | `--radius-sm`, `--radius-md`, `--target` (44 px), `--target-lg` (48 px), `--t-fast`                                       |
+| Voz                     | `--voice`: cada tarjeta lo fija con su color de `src/ui/theme.ts`                                                         |
+
+El canvas de las gráficas lee los tokens de color con `getComputedStyle`, así que cambiar un token cambia también las gráficas.
 
 ## Calidad, seguridad y accesibilidad
 

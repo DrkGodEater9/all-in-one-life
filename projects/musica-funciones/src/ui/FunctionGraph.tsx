@@ -13,7 +13,7 @@ import { withAlpha } from './theme';
 interface Props {
   rv: ResolvedVoice;
   music: MusicContext;
-  /** Color de la voz: trazo, notas, brillo y cursor. */
+  /** Color de la voz: trazo, notas y punto del valor actual. */
   color: string;
   /** Devuelve el pulso que suena ahora, o null si está detenido. Se consulta en cada fotograma. */
   getBeat: () => number | null;
@@ -26,7 +26,7 @@ function cssVar(el: Element, name: string, fallback: string): string {
   return getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 }
 
-/** Eje Y de la última capa estática dibujada; el cursor lo usa para ubicar el punto luminoso. */
+/** Eje Y de la última capa estática dibujada; el cursor lo usa para ubicar el punto del valor actual. */
 interface YAxis {
   yLo: number;
   yHi: number;
@@ -37,9 +37,9 @@ const yToPx = (y: number, axis: YAxis) =>
   HEIGHT - PAD - ((y - axis.yLo) / (axis.yHi - axis.yLo)) * (HEIGHT - 2 * PAD);
 
 /**
- * Gráfica estilo osciloscopio: eje X = tiempo en pulsos, eje Y = notas de la escala. Dibuja la
- * curva con brillo neón del color de la voz, las notas cuantizadas encima (piano roll) y un cursor
- * luminoso con un punto que recorre la curva mientras suena. La capa estática solo se redibuja
+ * Gráfica de la función: eje X = tiempo en pulsos, eje Y = notas de la escala. Dibuja la
+ * curva en el color de la voz, las notas cuantizadas encima (piano roll) y un cursor fino con un
+ * punto que marca el valor actual mientras suena. La capa estática solo se redibuja
  * cuando cambia la voz o la página; el cursor va en su propia capa.
  */
 export function FunctionGraph({ rv, music, color, getBeat }: Props) {
@@ -87,10 +87,8 @@ export function FunctionGraph({ rv, music, color, getBeat }: Props) {
     if (!g) return;
     let frame = 0;
     let lastPage = -1;
-    const core = cssVar(canvas, '--cursor-core', '#ffffff');
-    const trail = g.createLinearGradient(0, 0, 36, 0);
-    trail.addColorStop(0, withAlpha(color, 0));
-    trail.addColorStop(1, withAlpha(color, 0.28));
+    const cursor = cssVar(canvas, '--graph-cursor', '#e9ebf2');
+    const ring = cssVar(canvas, '--graph-bg', '#0f1117');
     const loop = () => {
       const beat = getBeat();
       g.clearRect(0, 0, width, HEIGHT);
@@ -101,34 +99,20 @@ export function FunctionGraph({ rv, music, color, getBeat }: Props) {
           setPage(p);
         }
         const x = LEFT + ((beat - p * windowBeats) / windowBeats) * (width - LEFT);
-        // Estela suave detrás del cursor, línea con brillo y punto sobre la curva.
-        g.save();
-        g.translate(x - 36, 0);
-        g.fillStyle = trail;
-        g.fillRect(0, 0, 36, HEIGHT);
-        g.restore();
-        g.shadowColor = color;
-        g.shadowBlur = 12;
-        g.fillStyle = core;
-        g.fillRect(x - 1, 0, 2, HEIGHT);
+        // Cursor: línea fina neutra (posición) y un punto del color de la voz (valor actual).
+        g.fillStyle = cursor;
+        g.fillRect(Math.round(x) - 0.5, 0, 1, HEIGHT);
         const y = evaluateStep(rv, beat * rv.voice.stepsPerBeat);
         if (Number.isFinite(y)) {
+          const py = Math.min(HEIGHT - 4, Math.max(4, yToPx(y, axisRef.current)));
+          g.beginPath();
+          g.arc(x, py, 4, 0, Math.PI * 2);
           g.fillStyle = color;
-          g.beginPath();
-          g.arc(
-            x,
-            Math.min(HEIGHT - 4, Math.max(4, yToPx(y, axisRef.current))),
-            4.5,
-            0,
-            Math.PI * 2,
-          );
           g.fill();
-          g.fillStyle = core;
-          g.beginPath();
-          g.arc(x, Math.min(HEIGHT - 4, Math.max(4, yToPx(y, axisRef.current))), 2, 0, Math.PI * 2);
-          g.fill();
+          g.lineWidth = 1.5;
+          g.strokeStyle = ring;
+          g.stroke();
         }
-        g.shadowBlur = 0;
       } else if (lastPage !== 0) {
         lastPage = 0;
         setPage(0);
@@ -176,7 +160,8 @@ function drawStatic(
   const colors = {
     grid: cssVar(canvas, '--graph-grid', 'rgba(140, 160, 255, 0.08)'),
     gridStrong: cssVar(canvas, '--graph-grid-strong', 'rgba(140, 160, 255, 0.2)'),
-    text: cssVar(canvas, '--text-muted', '#a9b0d0'),
+    text: cssVar(canvas, '--text-muted', '#a3a9b8'),
+    reference: cssVar(canvas, '--graph-reference', 'rgba(163, 169, 184, 0.55)'),
   };
   g.clearRect(0, 0, width, HEIGHT);
   g.font = '10px system-ui, sans-serif';
@@ -233,7 +218,7 @@ function drawStatic(
     degrees.forEach(({ degree, y }, k) => {
       const py = yOf(y);
       const isRoot = degreeToMidi(degree, root, music.scaleSteps) % 12 === root % 12;
-      g.strokeStyle = isRoot ? withAlpha(color, 0.3) : colors.grid;
+      g.strokeStyle = isRoot ? colors.gridStrong : colors.grid;
       g.beginPath();
       g.moveTo(LEFT, py);
       g.lineTo(width, py);
@@ -244,7 +229,7 @@ function drawStatic(
       }
     });
   } else if (voice.rhythmRule === 'threshold') {
-    g.strokeStyle = withAlpha(color, 0.55);
+    g.strokeStyle = colors.reference;
     g.setLineDash([4, 4]);
     g.beginPath();
     g.moveTo(LEFT, yOf(voice.threshold));
@@ -267,7 +252,7 @@ function drawStatic(
     }
   }
   if (voice.domain === 'segment') {
-    g.strokeStyle = withAlpha(color, 0.55);
+    g.strokeStyle = colors.reference;
     g.setLineDash([2, 3]);
     for (
       let s = Math.ceil(from / voice.segmentEnd) * voice.segmentEnd;
@@ -292,11 +277,13 @@ function drawStatic(
     if (!ev) continue;
     const x = xOf(n / spb);
     if (ev.kind === 'hit') {
-      g.shadowColor = color;
-      g.shadowBlur = 10;
-      g.fillStyle = withAlpha(color, 0.35 + 0.65 * ev.velocity);
-      g.fillRect(x + 1, HEIGHT - 14, Math.max(2, stepW - 2), 12);
-      g.shadowBlur = 0;
+      // Golpe: columna tenue en todo el alto (como un secuenciador por pasos) y marca arriba;
+      // la opacidad codifica la intensidad.
+      const w = Math.max(2, stepW - 2);
+      g.fillStyle = withAlpha(color, 0.1 + 0.15 * ev.velocity);
+      g.fillRect(x + 1, 0, w, HEIGHT);
+      g.fillStyle = withAlpha(color, 0.5 + 0.5 * ev.velocity);
+      g.fillRect(x + 1, 0, w, 4);
       continue;
     }
     // La nota se dibuja en la línea de su grado, no en el valor exacto de la curva.
@@ -308,15 +295,34 @@ function drawStatic(
           ((degree - voice.degreeMin) / Math.max(1, voice.degreeMax - voice.degreeMin)) *
             (yHi - yLo);
     const w = Math.max(3, ev.steps * stepW - 2);
-    g.fillStyle = withAlpha(color, 0.28);
+    g.fillStyle = withAlpha(color, 0.4);
     g.fillRect(x + 1, yOf(level) - 3, w, 6);
-    g.strokeStyle = withAlpha(color, 0.8);
-    g.lineWidth = 1;
-    g.strokeRect(x + 1.5, yOf(level) - 2.5, w - 1, 5);
   }
 
-  // Curva continua: dos pasadas, un halo ancho con brillo y un núcleo fino casi blanco (neón).
+  // Curva: trazo sólido de 2 px, sin efectos (es el dato principal).
   g.beginPath();
+  if (voice.role === 'rhythm') {
+    // En un ritmo la función solo se lee en cada paso: se dibuja escalonada para no mostrar
+    // valores intermedios que nunca se evalúan.
+    let open = false;
+    for (let k = 0; k < stepCount; k++) {
+      const y = evaluateStep(rv, firstStep + k);
+      if (!Number.isFinite(y)) {
+        open = false;
+        continue;
+      }
+      const x0 = xOf((firstStep + k) / spb);
+      const py = Math.min(HEIGHT - 1, Math.max(1, yOf(y)));
+      if (open) g.lineTo(x0, py);
+      else g.moveTo(x0, py);
+      g.lineTo(x0 + stepW, py);
+      open = true;
+    }
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.stroke();
+    return axis;
+  }
   let drawing = false;
   samples.forEach((y, k) => {
     if (!Number.isFinite(y)) {
@@ -330,14 +336,8 @@ function drawStatic(
     drawing = true;
   });
   g.lineJoin = 'round';
-  g.shadowColor = color;
-  g.shadowBlur = 14;
   g.strokeStyle = color;
-  g.lineWidth = 2.5;
-  g.stroke();
-  g.shadowBlur = 0;
-  g.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-  g.lineWidth = 1;
+  g.lineWidth = 2;
   g.stroke();
   return axis;
 }

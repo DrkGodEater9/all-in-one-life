@@ -1,86 +1,74 @@
 /* ==========================================================================
-   Tokens de diseño (estilo aurora)
-   Todo color, radio, sombra, brillo, espaciado y tipografía sale de aquí.
+   Tokens de diseño
+   Cada valor visual sale de aquí. Los colores de superficie y texto están
+   verificados en src/ui/theme.test.ts (contraste WCAG AA).
    ========================================================================== */
 :root {
   color-scheme: dark;
 
-  /* Fondo profundo y tonos de la aurora */
-  --bg-deep: #05040d;
-  --bg-deep-2: #0b0920;
-  --aurora-violet: #7c4dff;
-  --aurora-cyan: #00d4ff;
-  --aurora-magenta: #ff3fa4;
-  --aurora-green: #2bff88;
-  --aurora-blue: #3d6bff;
-
-  /* Vidrio: capa oscura semitransparente que garantiza contraste AA del texto */
-  --glass-bg: rgba(14, 12, 30, 0.62);
-  --glass-bg-strong: rgba(10, 9, 24, 0.82);
-  --glass-bg-solid: #120f26; /* fallback sin backdrop-filter */
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-border-strong: rgba(255, 255, 255, 0.22);
-  --glass-highlight: rgba(255, 255, 255, 0.06);
-  --glass-blur: 18px;
-  --glass-saturate: 140%;
+  /* Superficies: tres niveles de elevación por luminosidad, sin sombras de color */
+  --bg: #0b0d12;
+  --surface: #161922;
+  --surface-2: #1e222d;
+  --surface-3: #272c39;
+  --border: #2e3442;
+  --border-strong: #4a5266;
 
   /* Texto */
-  --text: #eef0ff;
-  --text-muted: #a9b0d0;
-  --text-on-accent: #0a0816;
+  --text: #e9ebf2;
+  --text-muted: #a3a9b8;
+  --text-on-accent: #0b0d12;
 
-  /* Acentos */
-  --accent: #b69cff;
-  --accent-2: #3ee0f5;
-  --accent-gradient: linear-gradient(120deg, #b69cff 0%, #3ee0f5 55%, #5cf29a 100%);
-  --danger: #ff8f8f;
-  --focus: #3ee0f5;
+  /* Color con significado: acento = acción primaria y estado activo; rojo = error o peligro */
+  --accent: #7aa2f7;
+  --accent-hover: #93b4fa;
+  --accent-active: #5f8ae8;
+  --danger: #ff7b72;
+  --danger-bg: rgba(255, 123, 114, 0.12);
+  --focus-ring: #a9c1ff;
 
-  /* Brillos (glow) */
-  --glow-sm: 0 0 8px rgba(182, 156, 255, 0.45);
-  --glow-md: 0 0 18px rgba(182, 156, 255, 0.45), 0 0 36px rgba(62, 224, 245, 0.18);
-  --glow-focus: 0 0 0 2px var(--focus), 0 0 16px rgba(62, 224, 245, 0.55);
+  /* Gráficas (baja tinta: la rejilla no compite con la curva) */
+  --graph-bg: #0f1117;
+  --graph-grid: rgba(163, 169, 184, 0.1);
+  --graph-grid-strong: rgba(163, 169, 184, 0.24);
+  --graph-reference: rgba(163, 169, 184, 0.55);
+  --graph-cursor: #e9ebf2;
 
-  /* Sombras */
-  --shadow-panel: 0 10px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--glass-highlight);
-  --shadow-pop: 0 20px 60px rgba(0, 0, 0, 0.6);
-
-  /* Gráficas tipo osciloscopio */
-  --graph-bg: rgba(3, 3, 12, 0.78);
-  --graph-grid: rgba(140, 160, 255, 0.08);
-  --graph-grid-strong: rgba(140, 160, 255, 0.2);
-  --cursor-core: #ffffff;
-
-  /* Radios y espaciado */
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-pill: 999px;
-  --space-1: 4px;
+  /* Rejilla de 8 px */
+  --space-1: 4px; /* medio paso, solo para ajustes finos */
   --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
 
-  /* Tipografía */
+  /* Escala tipográfica modular, razón 1.25 (tercera mayor) */
+  --fs-sm: 0.8rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.563rem;
+  --lh-tight: 1.2;
+  --lh-body: 1.5;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-  --fs-sm: 0.82rem;
-  --fs-md: 0.95rem;
-  --fs-lg: 1.1rem;
-  --fs-xl: clamp(1.6rem, 4vw, 2.4rem);
 
-  /* Movimiento */
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --t-fast: 150ms;
+  /* Forma */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --target: 44px; /* tamaño mínimo de objetivo táctil (ley de Fitts, WCAG 2.5.5) */
+  --target-lg: 48px;
 
-  /* Voz por defecto (cada tarjeta la sobrescribe con su color) */
+  /* Movimiento: solo transiciones cortas de feedback */
+  --t-fast: 120ms;
+
+  /* Color de la voz (cada tarjeta lo sobrescribe) */
   --voice: var(--accent);
 
   font-family: var(--font-sans);
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: var(--lh-body);
   color: var(--text);
-  background: var(--bg-deep);
+  background: var(--bg);
 }
 
 * {
@@ -89,8 +77,13 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background: radial-gradient(ellipse at top, var(--bg-deep-2), var(--bg-deep) 60%) fixed;
+  background: var(--bg);
+}
+
+h1,
+h2,
+h3 {
+  line-height: var(--lh-tight);
 }
 
 .sr-only {
@@ -103,163 +96,35 @@ body {
 }
 
 /* ==========================================================================
-   Fondo aurora
-   Manchas de gradiente radial (ya difusas) que se mueven con transform.
-   --energy (0..1) la escribe el bucle de audio: solo afecta opacity y scale.
-   ========================================================================== */
-.aurora {
-  --energy: 0;
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.aurora-blob {
-  position: absolute;
-  width: 60vmax;
-  height: 60vmax;
-  opacity: calc(0.6 + var(--energy) * 0.4);
-  transform: scale(calc(1 + var(--energy) * 0.12));
-  transition:
-    opacity 120ms linear,
-    transform 120ms linear;
-}
-
-.aurora-blob-inner {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: radial-gradient(circle at center, var(--blob) 0%, transparent 68%);
-  animation: drift var(--dur) ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-.aurora-violet {
-  --blob: var(--aurora-violet);
-  --dur: 38s;
-  top: -25vmax;
-  left: -15vmax;
-}
-
-.aurora-cyan {
-  --blob: var(--aurora-cyan);
-  --dur: 46s;
-  top: -10vmax;
-  right: -25vmax;
-}
-
-.aurora-magenta {
-  --blob: var(--aurora-magenta);
-  --dur: 52s;
-  bottom: -30vmax;
-  left: 10vmax;
-}
-
-.aurora-green {
-  --blob: var(--aurora-green);
-  --dur: 60s;
-  top: 30vh;
-  left: 35vw;
-  width: 45vmax;
-  height: 45vmax;
-}
-
-.aurora-blue {
-  --blob: var(--aurora-blue);
-  --dur: 44s;
-  bottom: -20vmax;
-  right: -10vmax;
-}
-
-.aurora-green .aurora-blob-inner {
-  animation-name: drift-alt;
-  opacity: 0.6;
-}
-
-.aurora-magenta .aurora-blob-inner {
-  animation-name: drift-alt;
-}
-
-/* Velo final: oscurece un poco todo para que los paneles mantengan contraste */
-.aurora-veil {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at center, transparent 30%, rgba(5, 4, 13, 0.55) 100%),
-    linear-gradient(rgba(5, 4, 13, 0.25), rgba(5, 4, 13, 0.25));
-}
-
-@keyframes drift {
-  0% {
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-  50% {
-    transform: translate3d(12vw, 8vh, 0) rotate(25deg) scale(1.15);
-  }
-  100% {
-    transform: translate3d(-6vw, 16vh, 0) rotate(-15deg) scale(0.9);
-  }
-}
-
-@keyframes drift-alt {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1.1);
-  }
-  50% {
-    transform: translate3d(-14vw, -6vh, 0) scale(0.85);
-  }
-  100% {
-    transform: translate3d(8vw, -14vh, 0) scale(1.2);
-  }
-}
-
-/* ==========================================================================
-   Vidrio (componente reutilizable)
-   ========================================================================== */
-.glass {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-panel);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-}
-
-/* Sin backdrop-filter: panel opaco para no perder legibilidad */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass {
-    background: var(--glass-bg-solid);
-  }
-}
-
-/* ==========================================================================
    Estructura
    ========================================================================== */
 .app {
-  position: relative;
   max-width: 1120px;
   margin: 0 auto;
-  padding: var(--space-5) var(--space-4) 80px;
+  padding: var(--space-4) var(--space-3) var(--space-6);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
 }
 
 .app-header h1 {
   margin: 0;
   font-size: var(--fs-xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 700;
 }
 
-.brand-accent {
-  background: var(--accent-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 14px rgba(62, 224, 245, 0.35));
+.current-project {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
 }
 
 .tagline,
@@ -269,19 +134,25 @@ body {
 .cycle {
   color: var(--text-muted);
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
 }
 
-.project-menu,
-.transport,
-.voice,
-.help,
-.add-voice {
-  padding: var(--space-4);
+/* Región común (Gestalt): cada grupo de controles vive en su propio panel */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
 }
 
 /* ==========================================================================
-   Controles
+   Controles: un solo sistema de botones (secundario por defecto, primario, peligro)
    ========================================================================== */
 button,
 input,
@@ -291,132 +162,106 @@ select {
 }
 
 button {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--glass-border);
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 6px 14px;
-  min-height: 38px;
   cursor: pointer;
   transition:
-    border-color var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease),
-    background var(--t-fast) var(--ease);
+    background-color var(--t-fast),
+    border-color var(--t-fast);
 }
 
 button:hover:not(:disabled) {
-  border-color: var(--glass-border-strong);
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: var(--glow-sm);
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+
+button:active:not(:disabled) {
+  background: var(--surface);
 }
 
 button:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-button.on {
-  background: var(--voice);
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
   color: var(--text-on-accent);
-  border-color: var(--voice);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--voice) 60%, transparent);
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--accent-active);
+}
+
+/* Estado activo de un interruptor (mute, solo) */
+button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
 }
 
 button.danger {
+  background: transparent;
   color: var(--danger);
 }
 
 button.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
   border-color: var(--danger);
-  box-shadow: 0 0 10px rgba(255, 143, 143, 0.4);
 }
 
 :focus-visible {
-  outline: none;
-  box-shadow: var(--glow-focus);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 input,
 select {
-  background: rgba(3, 3, 12, 0.55);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-sm);
-  padding: 6px 10px;
-  min-height: 38px;
+  min-height: var(--target);
   min-width: 0;
-  transition:
-    border-color var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
+  padding: 0 var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: border-color var(--t-fast);
 }
 
 input:hover,
 select:hover {
-  border-color: var(--glass-border-strong);
-}
-
-select option {
-  background: var(--glass-bg-solid);
-  color: var(--text);
+  border-color: var(--border-strong);
 }
 
 input[type='range'] {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  border: none;
+  min-height: var(--target);
   padding: 0;
-  min-height: 24px;
-  width: 100%;
-}
-
-input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--voice), rgba(255, 255, 255, 0.12));
-}
-
-input[type='range']::-moz-range-track {
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.12);
-}
-
-input[type='range']::-moz-range-progress {
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--voice);
-}
-
-input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
-  margin-top: -6px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 10px var(--voice);
-}
-
-input[type='range']::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
   border: none;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 10px var(--voice);
+  background: transparent;
+  accent-color: var(--accent);
+  width: 100%;
 }
 
 input[type='checkbox'] {
   min-height: auto;
-  accent-color: var(--voice);
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-1);
   font-size: var(--fs-sm);
   color: var(--text-muted);
   min-width: 0;
@@ -425,6 +270,7 @@ input[type='checkbox'] {
 .field > input,
 .field > select {
   color: var(--text);
+  font-size: var(--fs-md);
 }
 
 .range-field label {
@@ -435,7 +281,6 @@ input[type='checkbox'] {
 
 .range-field output {
   color: var(--text);
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -443,32 +288,8 @@ input[type='checkbox'] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--fs-md);
   align-self: end;
-  min-height: 38px;
-}
-
-/* ==========================================================================
-   Menú de proyecto
-   ========================================================================== */
-.project-menu {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.project-name {
-  font-size: var(--fs-lg);
-  font-weight: 700;
-  background: transparent;
-  border-color: transparent;
-  padding-left: 0;
-}
-
-.project-name:hover,
-.project-name:focus-visible {
-  border-color: var(--glass-border);
-  padding-left: 10px;
+  min-height: var(--target);
 }
 
 .menu-row {
@@ -479,7 +300,7 @@ input[type='checkbox'] {
 }
 
 /* ==========================================================================
-   Transporte
+   Transporte: lo primero de la jerarquía
    ========================================================================== */
 .transport {
   display: flex;
@@ -491,48 +312,37 @@ input[type='checkbox'] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-3);
 }
 
 .play {
-  min-width: 140px;
-  min-height: 48px;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: var(--accent-gradient);
-  color: var(--text-on-accent);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  box-shadow: var(--glow-md);
+  min-width: 152px;
+  min-height: var(--target-lg);
+  font-size: var(--fs-md);
 }
 
-.play:hover:not(:disabled) {
-  background: var(--accent-gradient);
-  box-shadow:
-    0 0 24px rgba(182, 156, 255, 0.65),
-    0 0 48px rgba(62, 224, 245, 0.3);
-}
-
+/* Mientras suena el botón cambia a secundario: la acción disponible es detener */
 .play.is-playing {
-  background: linear-gradient(120deg, #ff7ac6, #ffb27a);
-  box-shadow:
-    0 0 20px rgba(255, 122, 198, 0.6),
-    0 0 44px rgba(255, 122, 198, 0.25);
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.play.is-playing:hover:not(:disabled) {
+  background: var(--surface-2);
 }
 
 .position {
   font-family: var(--font-mono);
-  font-size: 1.6rem;
+  font-size: var(--fs-xl);
   min-width: 5ch;
-  color: var(--accent-2);
-  text-shadow: 0 0 12px rgba(62, 224, 245, 0.6);
   font-variant-numeric: tabular-nums;
 }
 
 .transport-grid,
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: var(--space-3);
 }
 
@@ -542,36 +352,19 @@ input[type='checkbox'] {
 .voices {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
+/* La franja izquierda identifica la voz y la enlaza con el color de su gráfica */
 .voice {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  border-color: color-mix(in srgb, var(--voice) 35%, var(--glass-border));
-  box-shadow:
-    var(--shadow-panel),
-    0 0 30px -12px var(--voice);
-  transition: opacity var(--t-fast) var(--ease);
-}
-
-/* Franja de color de la voz en el borde izquierdo */
-.voice::before {
-  content: '';
-  position: absolute;
-  left: -1px;
-  top: 18px;
-  bottom: 18px;
-  width: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--voice);
-  box-shadow: 0 0 12px var(--voice);
+  border-left: 4px solid var(--voice);
 }
 
 .voice.is-muted {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 
 .voice-head {
@@ -582,9 +375,8 @@ input[type='checkbox'] {
 }
 
 .voice-name {
-  font-weight: 700;
-  flex: 1 1 140px;
-  color: var(--voice);
+  flex: 1 1 160px;
+  font-weight: 600;
 }
 
 .voice-actions {
@@ -594,7 +386,8 @@ input[type='checkbox'] {
 }
 
 .voice-actions button {
-  padding: 4px 10px;
+  min-width: var(--target);
+  padding: 0 var(--space-2);
 }
 
 .formula {
@@ -602,6 +395,7 @@ input[type='checkbox'] {
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+  margin-top: var(--space-2);
 }
 
 .formula label {
@@ -612,46 +406,27 @@ input[type='checkbox'] {
 .formula input {
   flex: 1 1 260px;
   font-family: var(--font-mono);
-  font-size: 1.05rem;
-  color: var(--text);
-  background: rgba(3, 3, 12, 0.7);
-  border-color: color-mix(in srgb, var(--voice) 30%, var(--glass-border));
-}
-
-.formula input:focus-visible {
-  border-color: var(--voice);
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--voice) 60%, transparent),
-    0 0 18px color-mix(in srgb, var(--voice) 45%, transparent);
+  font-size: var(--fs-lg);
 }
 
 .formula input.invalid {
   border-color: var(--danger);
-  box-shadow: 0 0 12px rgba(255, 143, 143, 0.35);
 }
 
+/* Feedback en línea, justo debajo del campo que lo produce */
 .error {
-  color: var(--danger);
   margin: 0;
-  font-size: var(--fs-md);
+  color: var(--danger);
+  font-size: var(--fs-sm);
 }
 
-/* Pantalla de osciloscopio */
 .graph {
   position: relative;
   width: 100%;
   height: 160px;
-  background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
-    radial-gradient(
-      ellipse at center,
-      color-mix(in srgb, var(--voice) 10%, transparent),
-      transparent 70%
-    ),
-    var(--graph-bg);
-  border: 1px solid color-mix(in srgb, var(--voice) 25%, var(--glass-border));
-  border-radius: var(--radius-md);
-  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.6);
+  background: var(--graph-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
@@ -666,39 +441,39 @@ input[type='checkbox'] {
 }
 
 .params {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md);
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  background: rgba(3, 3, 12, 0.3);
 }
 
 .params legend {
   color: var(--text-muted);
   font-size: var(--fs-sm);
-  padding: 0 var(--space-1);
 }
 
 .param {
   display: grid;
-  grid-template-columns: 1fr 90px 90px;
+  grid-template-columns: 1fr 96px 96px;
   gap: var(--space-2);
   align-items: end;
 }
 
 .mixer {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--space-3);
 }
 
+/* Divulgación progresiva (ley de Hick): lo avanzado queda plegado */
 details > summary {
+  display: list-item; /* conserva el triángulo: indica que se puede desplegar */
+  padding: 10px 0; /* 44 px de alto con una línea de texto */
+  width: fit-content;
   cursor: pointer;
   color: var(--text-muted);
-  border-radius: var(--radius-sm);
-  padding: 2px 4px;
-  width: fit-content;
 }
 
 details > summary:hover {
@@ -706,16 +481,47 @@ details > summary:hover {
 }
 
 .settings-grid {
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 /* ==========================================================================
-   Ayuda
+   Agregar voz, estado vacío, archivo y ayuda
    ========================================================================== */
+.add-voice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.add-voice .field {
+  flex: 1 1 260px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.empty p {
+  margin: 0;
+}
+
+.project-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.project-name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
 .help-body h3 {
-  font-size: 1rem;
+  font-size: var(--fs-md);
   margin: var(--space-3) 0 var(--space-1);
-  color: var(--accent);
 }
 
 .help-body dl div {
@@ -729,50 +535,36 @@ details > summary:hover {
 
 .fn-list {
   columns: 2 320px;
-  padding-left: 18px;
+  padding-left: var(--space-3);
   margin: 0;
 }
 
 code {
   font-family: var(--font-mono);
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 1px 5px;
-  border-radius: 5px;
-  color: #d9ccff;
-}
-
-/* ==========================================================================
-   Agregar voz, diálogo y avisos
-   ========================================================================== */
-.add-voice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: end;
-}
-
-.add-voice .field {
-  flex: 1 1 260px;
+  font-size: 0.9em;
+  background: var(--surface-2);
+  padding: 1px var(--space-1);
+  border-radius: 4px;
 }
 
 .dialog {
   color: var(--text);
-  width: min(640px, calc(100vw - 24px));
+  width: min(640px, calc(100vw - 32px));
   max-height: 85vh;
-  padding: var(--space-5);
-  background: var(--glass-bg-strong);
-  box-shadow: var(--shadow-pop);
+  padding: var(--space-4);
 }
 
 .dialog::backdrop {
-  background: rgba(3, 2, 10, 0.6);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.6);
 }
 
 .dialog h2 {
-  margin-top: 0;
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-lg);
+}
+
+.dialog h3 {
+  font-size: var(--fs-md);
 }
 
 .list {
@@ -798,17 +590,14 @@ code {
 
 .toast {
   position: fixed;
-  bottom: var(--space-4);
+  bottom: var(--space-3);
   left: 50%;
   transform: translateX(-50%);
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border-strong);
-  border-radius: var(--radius-pill);
-  padding: var(--space-2) var(--space-4);
   max-width: calc(100vw - 32px);
-  box-shadow: var(--shadow-pop), var(--glow-sm);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
 }
 
 .toast:empty {
@@ -816,20 +605,15 @@ code {
 }
 
 /* ==========================================================================
-   Responsive y preferencias
+   Responsive y preferencias del usuario
    ========================================================================== */
 @media (max-width: 600px) {
   .app {
-    padding: var(--space-3) 10px 80px;
+    padding: var(--space-3) var(--space-2) var(--space-6);
   }
 
-  .project-menu,
-  .transport,
-  .voice,
-  .help,
-  .add-voice {
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
+  .panel {
+    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
   }
 
   .param {
@@ -840,21 +624,13 @@ code {
     grid-column: 1 / -1;
   }
 
-  /* El desenfoque es caro en móviles modestos: se reduce */
-  :root {
-    --glass-blur: 10px;
+  /* El botón principal ocupa el ancho: objetivo grande y fácil de alcanzar con el pulgar */
+  .play {
+    flex: 1 1 100%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aurora-blob-inner {
-    animation: none;
-  }
-
-  .aurora-blob {
-    transition: none;
-  }
-
   * {
     transition-duration: 0ms !important;
   }
@@ -862,8 +638,8 @@ code {
 
 @media (prefers-contrast: more) {
   :root {
-    --glass-bg: rgba(8, 7, 18, 0.92);
-    --glass-border: rgba(255, 255, 255, 0.4);
-    --text-muted: #d0d5ee;
+    --border: #6b7387;
+    --text-muted: #d0d4df;
+    --graph-grid: rgba(163, 169, 184, 0.22);
   }
 }
