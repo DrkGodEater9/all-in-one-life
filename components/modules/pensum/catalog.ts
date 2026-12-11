@@ -286,16 +286,23 @@ const ext = (name: string, credits: number, code?: string): PensumElective => ({
 });
 
 export const PENSUM_ELECTIVES: PensumElective[] = [
-  // Extrínsecas que ofrece el proyecto curricular (electiva/extrinsecas/electivas.json).
+  // Extrínsecas que ofrece el proyecto curricular de Sistemas: las de la página
+  // del pensum (electiva/extrinsecas/electivas.json) más el listado de
+  // extrínsecas de la universidad, filtrado a Ingeniería de Sistemas.
   ext("Introducción a la teoría de números", 1, "468"),
   ext("Humanidades digitales", 1),
   ext("Ecología y sociedad", 1),
+  ext("Fundamentos de procesamiento distribuido y de alto desempeño", 1, "16103"),
+  ext("Matemática para el cálculo", 2, "316"),
   ext("Fotografía", 2, "414"),
   ext("Realización audiovisual", 2, "433"),
   ext("Composición fotográfica", 2, "440"),
+  ext("Expresión musical secuencializada", 2, "457"),
   ext("Técnicas de estudio", 2, "466"),
   ext("Introducción a la ciencia de datos en ingeniería de sistemas", 2, "16104"),
   ext("Introducción a la dirección de proyectos", 2, "16105"),
+  ext("Liderazgo y desarrollo profesional", 2, "16106"),
+  ext("Reconocimiento de imágenes usando redes neuronales convolucionales", 2, "16107"),
 ];
 
 /** Grupos del banco: las 5 rutas y "sin ruta". */
