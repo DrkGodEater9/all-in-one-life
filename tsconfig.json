@@ -37,6 +37,7 @@
   "exclude": [
     "node_modules",
     "mcp-server",
+    "projects",
     "scripts/mcp-e2e.ts"
   ]
 }

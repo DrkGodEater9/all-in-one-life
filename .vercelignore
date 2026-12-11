@@ -1,0 +1,2 @@
+# Proyectos independientes (cada uno con su propio package.json): no son parte de la app desplegada.
+projects/
