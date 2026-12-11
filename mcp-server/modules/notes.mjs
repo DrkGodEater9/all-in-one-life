@@ -63,6 +63,8 @@ export function register(tool) {
     (args) => call("GET", `/concepts${qs(args)}`)
   );
 
+  tool("get_concept", "Conceptos: un concepto por id.", { id: ID }, ({ id }) => call("GET", `/concepts/${id}`));
+
   tool(
     "add_concept",
     "Conceptos: agrega un concepto al glosario.",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { JobApplication } from "@prisma/client";
+import type { JobApplication, Prisma } from "@prisma/client";
 import { dbDateKey } from "@/lib/utils";
 import {
   applicationStatusSchema,
@@ -19,6 +19,26 @@ export const applicationBodySchema = z.object({
   salary: optionalText(80).nullable().optional(),
   notes: optionalText(5000).nullable().optional(),
 });
+
+export const applicationFiltersSchema = z.object({
+  status: applicationStatusSchema.optional(),
+  /** Busca en empresa y cargo. */
+  q: z.string().trim().min(1).optional(),
+});
+
+export function applicationWhere(
+  filters: z.infer<typeof applicationFiltersSchema>
+): Prisma.JobApplicationWhereInput {
+  const where: Prisma.JobApplicationWhereInput = {};
+  if (filters.status) where.status = filters.status;
+  if (filters.q) {
+    where.OR = [
+      { company: { contains: filters.q, mode: "insensitive" } },
+      { position: { contains: filters.q, mode: "insensitive" } },
+    ];
+  }
+  return where;
+}
 
 /** `appliedAt` viaja como "YYYY-MM-DD" (columna @db.Date, leída en UTC). */
 export function toApplicationDTO(row: JobApplication) {

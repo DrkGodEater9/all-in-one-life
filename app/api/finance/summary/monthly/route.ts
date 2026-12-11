@@ -1,21 +1,15 @@
-import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import {
   currentMonthKey,
   money,
-  monthKeySchema,
   monthRange,
+  monthlySummaryQuerySchema,
   num,
   queryObject,
   toDateKeyUTC,
 } from "../../_lib";
-
-const querySchema = z.object({
-  month: monthKeySchema.optional(),
-  sourceId: z.coerce.number().int().positive().optional(),
-});
 
 /**
  * GET /api/finance/summary/monthly ?month=YYYY-MM&sourceId= (ambos opcionales)
@@ -25,7 +19,7 @@ const querySchema = z.object({
  * resumen a una sola billetera (Diario/Ahorros); sin él, es el combinado.
  */
 export const GET = withAuth(async ({ searchParams }) => {
-  const { month = currentMonthKey(), sourceId } = querySchema.parse(
+  const { month = currentMonthKey(), sourceId } = monthlySummaryQuerySchema.parse(
     queryObject(searchParams)
   );
   const { start, end } = monthRange(month);

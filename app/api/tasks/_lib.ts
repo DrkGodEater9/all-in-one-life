@@ -143,6 +143,10 @@ export const createLabelSchema = z.object({
   color: z.string().trim().min(1).max(32).nullish(),
 });
 
+export const patchLabelSchema = createLabelSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nada que actualizar" });
+
 // ─────────────────────────────────────────
 // Consultas
 // ─────────────────────────────────────────

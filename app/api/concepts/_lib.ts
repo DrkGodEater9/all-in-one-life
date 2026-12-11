@@ -11,6 +11,16 @@ export const definitionSchema = z
   .max(10000);
 export const topicSchema = z.string().trim().max(80);
 
+export const createConceptSchema = z.object({
+  term: termSchema,
+  definition: definitionSchema,
+  topic: topicSchema.nullable().optional(),
+});
+
+export const patchConceptSchema = createConceptSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nada que actualizar" });
+
 export const conceptFiltersSchema = z.object({
   q: z.string().trim().min(1).optional(),
   topic: z.string().trim().min(1).optional(),

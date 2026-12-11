@@ -78,6 +78,16 @@ export const eventFieldsSchema = z.object({
   notes: z.string().trim().max(1000).optional().nullable(),
 });
 
+export const createEventSchema = eventFieldsSchema.extend({
+  recurrence: recurrenceSchema.optional().nullable(),
+  reminders: z.array(reminderInputSchema).max(10).optional(),
+});
+
+/** PATCH: solo los campos enviados; nunca toca la recurrencia. */
+export const patchEventSchema = eventFieldsSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nada que actualizar" });
+
 export const eventsQuerySchema = z.object({
   from: dateKeySchema.optional(),
   to: dateKeySchema.optional(),
@@ -230,6 +240,19 @@ export function eventData(fields: z.infer<typeof eventFieldsSchema>) {
     meetingLink: nullableText(fields.meetingLink),
     notes: nullableText(fields.notes),
   };
+}
+
+/** Datos de escritura de un PATCH: solo las claves presentes. */
+export function eventPatchData(fields: z.infer<typeof patchEventSchema>) {
+  const data: Prisma.CalendarEventUpdateInput = {};
+  if (fields.title !== undefined) data.title = fields.title;
+  if (fields.date !== undefined) data.date = parseDateKey(fields.date);
+  if (fields.time !== undefined) data.time = parseTime(fields.time);
+  if (fields.category !== undefined) data.category = fields.category;
+  if (fields.location !== undefined) data.location = nullableText(fields.location);
+  if (fields.meetingLink !== undefined) data.meetingLink = nullableText(fields.meetingLink);
+  if (fields.notes !== undefined) data.notes = nullableText(fields.notes);
+  return data;
 }
 
 /** Recordatorio → fila lista para `createMany`, con el `daysBefore` resuelto. */

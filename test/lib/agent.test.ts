@@ -3,20 +3,26 @@ import { describe, expect, it, vi } from "vitest";
 import { runAgent } from "@/lib/agent";
 import type { LlmProvider } from "@/lib/agent/types";
 import { splitMessage } from "@/lib/telegram/client";
-
-vi.mock("@/lib/db", () => ({ prisma: { task: { findMany: vi.fn().mockResolvedValue([]) } } }));
+import { runAsUser } from "@/lib/user-context";
+import { prismaMock } from "../mocks/prisma";
 
 describe("runAgent", () => {
   it("ejecuta la herramienta pedida y devuelve la respuesta final", async () => {
+    prismaMock.task.findMany.mockResolvedValue([]);
     const complete = vi
       .fn()
-      .mockResolvedValueOnce({ toolCalls: [{ id: "1", name: "list_pending_tasks", args: {} }] })
+      .mockResolvedValueOnce({
+        toolCalls: [{ id: "1", name: "list_tasks", args: { status: "pending" } }],
+      })
       .mockResolvedValueOnce({ text: "No tienes tareas" });
-    const reply = await runAgent("¿qué tengo pendiente?", { complete } as LlmProvider);
+    const reply = await runAsUser("dueno", () =>
+      runAgent("¿qué tengo pendiente?", { complete } as LlmProvider)
+    );
 
     expect(reply).toBe("No tienes tareas");
     const toolMsg = complete.mock.calls[1][0].messages.at(-1);
     expect(toolMsg).toMatchObject({ role: "tool", toolCallId: "1", content: "[]" });
+    expect(prismaMock.task.findMany.mock.calls[0][0].where).toEqual({ status: "pending" });
   });
 
   it("corta tras el tope de vueltas", async () => {

@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { forbidden, toErrorResponse, unauthorized } from "@/lib/http";
-import { runAsUser } from "@/lib/user-context";
+import { currentUserId, runAsUser } from "@/lib/user-context";
 import { prismaAdmin } from "@/lib/db";
 import { scopeAllows } from "@/lib/token-scopes";
 
@@ -72,7 +72,14 @@ export function withAuth<P extends Record<string, string | string[]> = Record<st
 ) {
   return async (req: NextRequest, segment?: { params: P }): Promise<Response> => {
     try {
-      const user = (!options.sessionOnly && (await userFromBearer(req))) || (await requireUser());
+      // Llamada interna (el agente de Telegram invoca las rutas en proceso):
+      // ya hay dueño en contexto porque el servidor lo fijó con `runAsUser`.
+      // Una petición HTTP nunca llega con contexto, así que esto no abre nada.
+      const internal = !options.sessionOnly ? currentUserId() : undefined;
+      const user =
+        (internal ? ({ id: internal } as User) : null) ||
+        (!options.sessionOnly && (await userFromBearer(req))) ||
+        (await requireUser());
       const searchParams = new URL(req.url).searchParams;
       // Todo lo que el handler haga con `prisma` queda limitado a este usuario.
       return await runAsUser(user.id, () =>

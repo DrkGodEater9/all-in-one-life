@@ -1,43 +1,20 @@
-import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { created, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import {
-  amountSchema,
   assertSourceExists,
-  dateKeySchema,
+  createDebtSchema,
+  debtFiltersSchema,
   money,
   parseDateKey,
   queryObject,
   toDateKey,
 } from "../_lib";
 
-const filtersSchema = z.object({
-  direction: z.enum(["i_owe", "they_owe_me"]).optional(),
-  isSettled: z
-    .enum(["true", "false"])
-    .transform((v) => v === "true")
-    .optional(),
-});
-
-const createSchema = z.object({
-  direction: z.enum(["i_owe", "they_owe_me"]),
-  person: z
-    .string()
-    .trim()
-    .min(1, "Indica la persona")
-    .max(120)
-    .regex(/^[\p{L}\s'’-]+$/u, "La persona solo puede llevar letras"),
-  reason: z.string().trim().min(1, "Indica el motivo").max(240),
-  amount: amountSchema,
-  sourceId: z.number().int().positive(),
-  date: dateKeySchema.optional(),
-});
-
 /** GET /api/finance/debts ?direction=&isSettled= */
 export const GET = withAuth(async ({ searchParams }) => {
-  const filters = filtersSchema.parse(queryObject(searchParams));
+  const filters = debtFiltersSchema.parse(queryObject(searchParams));
 
   const where: Prisma.FinanceDebtWhereInput = {};
   if (filters.direction) where.direction = filters.direction;
@@ -58,7 +35,7 @@ export const GET = withAuth(async ({ searchParams }) => {
  * el pago o mediante una transacción aparte.
  */
 export const POST = withAuth(async ({ req }) => {
-  const data = createSchema.parse(await req.json());
+  const data = createDebtSchema.parse(await req.json());
   await assertSourceExists(data.sourceId);
 
   const debt = await prisma.financeDebt.create({

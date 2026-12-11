@@ -38,6 +38,8 @@ export function register(tool) {
       source: SOURCE.optional(),
       from: DATE.optional(),
       to: DATE.optional(),
+      q: z.string().optional().describe("Busca en las notas"),
+      limit: z.number().int().positive().max(1000).optional().describe("Máximo de filas, las más recientes"),
     },
     async ({ source, ...rest }) =>
       call("GET", `/finance/transactions${qs({ ...rest, sourceId: source ? await sourceId(source) : undefined })}`)
@@ -56,6 +58,26 @@ export function register(tool) {
     },
     async ({ source, date, ...rest }) =>
       call("POST", "/finance/transactions", { ...rest, sourceId: await sourceId(source), date: date ?? today() })
+  );
+
+  tool("get_transaction", "Finanzas: una transacción por id.", { id: ID }, ({ id }) =>
+    call("GET", `/finance/transactions/${id}`)
+  );
+
+  tool(
+    "update_transaction",
+    "Finanzas: corrige una transacción; solo se cambian los campos enviados. Si cambia tipo, monto o fuente, el saldo se reajusta solo.",
+    {
+      id: ID,
+      type: z.enum(["expense", "income"]).optional(),
+      amount: AMOUNT.optional(),
+      category: CATEGORY.optional(),
+      source: SOURCE.optional(),
+      date: DATE.optional(),
+      notes: z.string().nullable().optional(),
+    },
+    async ({ id, source, ...rest }) =>
+      call("PATCH", `/finance/transactions/${id}`, clean({ ...rest, sourceId: source ? await sourceId(source) : undefined }))
   );
 
   tool(
@@ -113,6 +135,33 @@ export function register(tool) {
       call("POST", "/finance/debts", { ...rest, sourceId: await sourceId(source), date: date ?? today() })
   );
 
+  tool("get_debt", "Finanzas: una deuda por id, con su historial de pagos.", { id: ID }, ({ id }) =>
+    call("GET", `/finance/debts/${id}`)
+  );
+
+  tool(
+    "update_debt",
+    "Finanzas: corrige una deuda; solo se cambian los campos enviados. El monto no puede quedar por debajo de lo abonado.",
+    {
+      id: ID,
+      direction: z.enum(["i_owe", "they_owe_me"]).optional(),
+      person: z.string().optional(),
+      reason: z.string().optional(),
+      amount: AMOUNT.optional(),
+      source: SOURCE.optional(),
+      date: DATE.optional(),
+    },
+    async ({ id, source, ...rest }) =>
+      call("PATCH", `/finance/debts/${id}`, clean({ ...rest, sourceId: source ? await sourceId(source) : undefined }))
+  );
+
+  tool(
+    "delete_debt",
+    "Finanzas: elimina una deuda y su historial de pagos. Irreversible: confírmalo antes.",
+    { id: ID },
+    ({ id }) => call("DELETE", `/finance/debts/${id}`)
+  );
+
   tool(
     "pay_debt",
     "Finanzas: registra un pago a una deuda (no puede exceder lo pendiente).",
@@ -142,11 +191,16 @@ export function register(tool) {
 
   tool("add_asset", "Finanzas: agrega un activo.", assetShape, (args) => call("POST", "/finance/assets", args));
 
+  tool("get_asset", "Finanzas: un activo por id.", { id: ID }, ({ id }) => call("GET", `/finance/assets/${id}`));
+
   tool(
     "update_asset",
-    "Finanzas: reemplaza los datos de un activo (envía todos los campos).",
-    { id: ID, ...assetShape },
-    ({ id, ...body }) => call("PUT", `/finance/assets/${id}`, body)
+    "Finanzas: modifica un activo; solo se cambian los campos enviados.",
+    {
+      id: ID,
+      ...Object.fromEntries(Object.entries(assetShape).map(([k, v]) => [k, v.optional()])),
+    },
+    ({ id, ...patch }) => call("PATCH", `/finance/assets/${id}`, clean(patch))
   );
 
   tool("delete_asset", "Finanzas: elimina un activo. Irreversible: confírmalo antes.", { id: ID }, ({ id }) =>
@@ -177,11 +231,11 @@ export function register(tool) {
     "Finanzas: edita una línea de crédito; solo se cambian los campos enviados.",
     {
       id: ID,
-      name: z.string(),
+      name: z.string().optional(),
       creditLimit: z.number().positive().nullable().optional(),
       totalDebt: z.number().min(0).nullable().optional(),
     },
-    ({ id, ...body }) => call("PUT", `/finance/credit-lines/${id}`, clean(body))
+    ({ id, ...body }) => call("PATCH", `/finance/credit-lines/${id}`, clean(body))
   );
 
   tool(

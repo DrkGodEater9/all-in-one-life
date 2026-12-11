@@ -8,11 +8,42 @@ import {
   eventData,
   eventFieldsSchema,
   eventInclude,
+  eventPatchData,
   parseId,
+  patchEventSchema,
   queryObject,
 } from "../../_lib";
 
 const updateSchema = eventFieldsSchema;
+
+/** GET /api/calendar/events/[id] — con recordatorios y regla de recurrencia. */
+export const GET = withAuth<{ id: string }>(async ({ params }) => {
+  const event = await prisma.calendarEvent.findUnique({
+    where: { id: parseId(params.id) },
+    include: eventInclude,
+  });
+  if (!event) throw notFound("Evento no encontrado");
+  return ok(event);
+});
+
+/**
+ * PATCH /api/calendar/events/[id] — como PUT (una sola ocurrencia), pero solo
+ * cambia los campos enviados.
+ */
+export const PATCH = withAuth<{ id: string }>(async ({ req, params }) => {
+  const id = parseId(params.id);
+  const body = patchEventSchema.parse(await req.json());
+
+  const existing = await prisma.calendarEvent.findUnique({ where: { id }, select: { id: true } });
+  if (!existing) throw notFound("Evento no encontrado");
+
+  const event = await prisma.calendarEvent.update({
+    where: { id },
+    data: eventPatchData(body),
+    include: eventInclude,
+  });
+  return ok(event);
+});
 
 /**
  * PUT /api/calendar/events/[id]

@@ -1,31 +1,20 @@
-import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { created, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import {
-  amountSchema,
   assertSourceExists,
   balanceDelta,
-  categorySchema,
-  dateKeySchema,
+  createTransactionSchema,
   money,
   parseDateKey,
   queryObject,
+  textOrNull,
   toDateKey,
   transactionFiltersSchema,
   transactionWhere,
 } from "../_lib";
 
-const createSchema = z.object({
-  type: z.enum(["expense", "income"]),
-  amount: amountSchema,
-  category: categorySchema,
-  sourceId: z.number().int().positive(),
-  date: dateKeySchema.optional(),
-  notes: z.string().trim().max(500).optional().nullable(),
-});
-
-/** GET /api/finance/transactions ?type=&category=&sourceId=&from=&to= */
+/** GET /api/finance/transactions ?type=&category=&sourceId=&from=&to=&q=&limit= */
 export const GET = withAuth(async ({ searchParams }) => {
   const filters = transactionFiltersSchema.parse(queryObject(searchParams));
 
@@ -33,6 +22,7 @@ export const GET = withAuth(async ({ searchParams }) => {
     where: transactionWhere(filters),
     include: { source: true },
     orderBy: [{ date: "desc" }, { id: "desc" }],
+    ...(filters.limit && { take: filters.limit }),
   });
 
   return ok(transactions);
@@ -44,7 +34,7 @@ export const GET = withAuth(async ({ searchParams }) => {
  * `income` suma, `expense` resta.
  */
 export const POST = withAuth(async ({ req }) => {
-  const data = createSchema.parse(await req.json());
+  const data = createTransactionSchema.parse(await req.json());
   await assertSourceExists(data.sourceId);
 
   const amount = money(data.amount);
@@ -58,7 +48,7 @@ export const POST = withAuth(async ({ req }) => {
         category: data.category,
         sourceId: data.sourceId,
         date: parseDateKey(data.date ?? toDateKey()),
-        notes: data.notes?.trim() ? data.notes.trim() : null,
+        notes: textOrNull(data.notes),
       },
       include: { source: true },
     }),

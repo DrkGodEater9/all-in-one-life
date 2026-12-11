@@ -18,6 +18,11 @@ import {
   toTaskDTO,
 } from "../_lib";
 
+/** GET /api/tasks/[id] */
+export const GET = withAuth<{ id: string }>(async ({ params }) => {
+  return ok(toTaskDTO(await findTaskOrThrow(parseId(params.id))));
+});
+
 /**
  * PUT /api/tasks/[id] — reemplazo completo: lo que no venga en el body se
  * limpia (descripción, fecha, hora, etiquetas y recurrencia incluidas).

@@ -1,25 +1,17 @@
-import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { created, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import { parseDateKey } from "@/lib/utils";
 import {
+  createEventSchema,
   eventData,
-  eventFieldsSchema,
   eventInclude,
   eventWhere,
   eventsQuerySchema,
   generateOccurrences,
   queryObject,
-  recurrenceSchema,
   reminderData,
-  reminderInputSchema,
 } from "../_lib";
-
-const createSchema = eventFieldsSchema.extend({
-  recurrence: recurrenceSchema.optional().nullable(),
-  reminders: z.array(reminderInputSchema).max(10).optional(),
-});
 
 /** GET /api/calendar/events ?from=&to=&category= */
 export const GET = withAuth(async ({ searchParams }) => {
@@ -45,7 +37,7 @@ export const GET = withAuth(async ({ searchParams }) => {
  * Devuelve la primera ocurrencia y cuántas filas se crearon.
  */
 export const POST = withAuth(async ({ req }) => {
-  const body = createSchema.parse(await req.json());
+  const body = createEventSchema.parse(await req.json());
   const base = eventData(body);
   const reminders = body.reminders ?? [];
 

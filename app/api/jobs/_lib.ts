@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { APPLICATION_STATUSES, PORTAL_STATUSES } from "@/components/modules/jobs/constants";
 
-export { parseId, emptyToNull, urlSchema } from "../projects/_lib";
+export { parseId, emptyToNull, queryObject, urlSchema } from "../projects/_lib";
 
 export const portalStatusSchema = z.enum(PORTAL_STATUSES);
 export const applicationStatusSchema = z.enum(APPLICATION_STATUSES);

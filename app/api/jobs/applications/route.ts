@@ -2,12 +2,14 @@ import { withAuth } from "@/lib/auth";
 import { created, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import { parseDateKey, toDateKey } from "@/lib/utils";
-import { emptyToNull } from "../_lib";
-import { applicationBodySchema, toApplicationDTO } from "./_schema";
+import { emptyToNull, queryObject } from "../_lib";
+import { applicationBodySchema, applicationFiltersSchema, applicationWhere, toApplicationDTO } from "./_schema";
 
-/** GET /api/jobs/applications — las más recientes primero. */
-export const GET = withAuth(async () => {
+/** GET /api/jobs/applications ?status=&q= — las más recientes primero. */
+export const GET = withAuth(async ({ searchParams }) => {
+  const filters = applicationFiltersSchema.parse(queryObject(searchParams));
   const rows = await prisma.jobApplication.findMany({
+    where: applicationWhere(filters),
     orderBy: [{ appliedAt: "desc" }, { id: "desc" }],
   });
   return ok(rows.map(toApplicationDTO));

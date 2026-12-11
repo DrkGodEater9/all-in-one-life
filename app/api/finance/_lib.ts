@@ -82,13 +82,90 @@ export const amountSchema = z
 
 export const categorySchema = z.enum(FINANCE_CATEGORIES);
 
+const nonEmpty = <T extends z.ZodRawShape>(shape: z.ZodObject<T>) =>
+  shape.partial().refine((v) => Object.keys(v).length > 0, { message: "Nada que actualizar" });
+
 export const transactionFiltersSchema = z.object({
   type: z.enum(["expense", "income"]).optional(),
   category: z.string().min(1).optional(),
   sourceId: z.coerce.number().int().positive().optional(),
   from: dateKeySchema.optional(),
   to: dateKeySchema.optional(),
+  /** Busca en las notas. */
+  q: z.string().trim().min(1).optional(),
+  /** Máximo de filas (las más recientes); sin él, todas. Lo ignora el export. */
+  limit: z.coerce.number().int().min(1).max(1000).optional(),
 });
+
+export const monthlySummaryQuerySchema = z.object({
+  month: monthKeySchema.optional(),
+  sourceId: z.coerce.number().int().positive().optional(),
+});
+
+export const createTransactionSchema = z.object({
+  type: z.enum(["expense", "income"]),
+  amount: amountSchema,
+  category: categorySchema,
+  sourceId: z.number().int().positive(),
+  date: dateKeySchema.optional(),
+  notes: z.string().trim().max(500).optional().nullable(),
+});
+
+export const patchTransactionSchema = nonEmpty(createTransactionSchema);
+
+export const debtFiltersSchema = z.object({
+  direction: z.enum(["i_owe", "they_owe_me"]).optional(),
+  isSettled: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+});
+
+export const createDebtSchema = z.object({
+  direction: z.enum(["i_owe", "they_owe_me"]),
+  person: z
+    .string()
+    .trim()
+    .min(1, "Indica la persona")
+    .max(120)
+    .regex(/^[\p{L}\s'’-]+$/u, "La persona solo puede llevar letras"),
+  reason: z.string().trim().min(1, "Indica el motivo").max(240),
+  amount: amountSchema,
+  sourceId: z.number().int().positive(),
+  date: dateKeySchema.optional(),
+});
+
+export const patchDebtSchema = nonEmpty(createDebtSchema);
+
+export const debtPaymentSchema = z.object({
+  amount: amountSchema,
+  date: dateKeySchema.optional(),
+});
+
+export const assetSchema = z.object({
+  title: z.string().trim().min(1, "Indica un título").max(160),
+  quantity: z
+    .number({ invalid_type_error: "La cantidad debe ser un número" })
+    .finite()
+    .positive("La cantidad debe ser mayor que cero")
+    .max(99_999_999, "La cantidad es demasiado grande"),
+  unit: z.string().trim().max(32).optional().nullable(),
+  priceEach: z
+    .number({ invalid_type_error: "El precio debe ser un número" })
+    .finite()
+    .nonnegative("El precio no puede ser negativo")
+    .max(9_999_999_999, "El precio es demasiado grande")
+    .optional()
+    .nullable(),
+  notes: z.string().trim().max(500).optional().nullable(),
+});
+
+export const patchAssetSchema = nonEmpty(assetSchema);
+
+/** "" o espacios → null; si no, el texto recortado. */
+export function textOrNull(value: string | null | undefined): string | null {
+  return value?.trim() ? value.trim() : null;
+}
 
 export type TransactionFilters = z.infer<typeof transactionFiltersSchema>;
 
@@ -152,6 +229,7 @@ export function transactionWhere(
   if (filters.type) where.type = filters.type;
   if (filters.category) where.category = filters.category;
   if (filters.sourceId) where.sourceId = filters.sourceId;
+  if (filters.q) where.notes = { contains: filters.q, mode: "insensitive" };
   if (filters.from || filters.to) {
     where.date = {
       ...(filters.from ? { gte: parseDateKey(filters.from) } : {}),
@@ -194,6 +272,8 @@ export const creditLineSchema = z.object({
   creditLimit: z.number().finite().positive().max(9_999_999_999).nullable().optional(),
   totalDebt: z.number().finite().min(0).max(9_999_999_999).nullable().optional(),
 });
+
+export const patchCreditLineSchema = nonEmpty(creditLineSchema);
 
 export const creditMovementSchema = z.object({
   type: creditMovementTypeSchema,

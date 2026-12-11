@@ -1,12 +1,16 @@
 import { withAuth } from "@/lib/auth";
 import { created, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { emptyToNull } from "../_lib";
-import { portalBodySchema } from "./_schema";
+import { emptyToNull, queryObject } from "../_lib";
+import { portalBodySchema, portalFiltersSchema } from "./_schema";
 
-/** GET /api/jobs/portals */
-export const GET = withAuth(async () => {
-  const portals = await prisma.jobPortal.findMany({ orderBy: [{ name: "asc" }] });
+/** GET /api/jobs/portals ?status= */
+export const GET = withAuth(async ({ searchParams }) => {
+  const { status } = portalFiltersSchema.parse(queryObject(searchParams));
+  const portals = await prisma.jobPortal.findMany({
+    where: status ? { status } : undefined,
+    orderBy: [{ name: "asc" }],
+  });
   return ok(portals.map(({ userId: _userId, ...rest }) => rest));
 });
 

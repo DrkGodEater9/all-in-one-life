@@ -1,26 +1,24 @@
-import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { notFound, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { definitionSchema, emptyToNull, parseId, termSchema, topicSchema } from "../_lib";
-
-const patchSchema = z
-  .object({
-    term: termSchema.optional(),
-    definition: definitionSchema.optional(),
-    topic: topicSchema.nullable().optional(),
-  })
-  .refine((v) => Object.keys(v).length > 0, { message: "Nada que actualizar" });
+import { emptyToNull, parseId, patchConceptSchema } from "../_lib";
 
 async function assertExists(id: number) {
   const found = await prisma.concept.findUnique({ where: { id }, select: { id: true } });
   if (!found) throw notFound("Concepto no encontrado");
 }
 
+/** GET /api/concepts/[id] */
+export const GET = withAuth<{ id: string }>(async ({ params }) => {
+  const concept = await prisma.concept.findUnique({ where: { id: parseId(params.id) } });
+  if (!concept) throw notFound("Concepto no encontrado");
+  return ok(concept);
+});
+
 /** PATCH /api/concepts/[id] */
 export const PATCH = withAuth<{ id: string }>(async ({ params, req }) => {
   const id = parseId(params.id);
-  const data = patchSchema.parse(await req.json());
+  const data = patchConceptSchema.parse(await req.json());
   await assertExists(id);
 
   const concept = await prisma.concept.update({

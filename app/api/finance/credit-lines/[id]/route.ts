@@ -1,7 +1,13 @@
 import { withAuth } from "@/lib/auth";
 import { ok, notFound } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { assertCreditLineExists, creditLineBalance, creditLineSchema, parseId } from "../../_lib";
+import {
+  assertCreditLineExists,
+  creditLineBalance,
+  creditLineSchema,
+  parseId,
+  patchCreditLineSchema,
+} from "../../_lib";
 
 /** GET /api/finance/credit-lines/[id] — detalle con movimientos e historial. */
 export const GET = withAuth<{ id: string }>(async ({ params }) => {
@@ -44,6 +50,23 @@ export const PUT = withAuth<{ id: string }>(async ({ req, params }) => {
   // el PUT no lo hacía, así que un futuro "editar línea de crédito" que
   // confiara en la respuesta del PUT (en vez de recargar desde el GET)
   // habría recibido `undefined` en esos tres campos.
+  const { movements, ...rest } = line;
+  return ok({ ...rest, ...creditLineBalance(movements, line.creditLimit, line.totalDebt) });
+});
+
+/** PATCH /api/finance/credit-lines/[id] — como PUT, pero `name` también es opcional. */
+export const PATCH = withAuth<{ id: string }>(async ({ req, params }) => {
+  const id = parseId(params.id);
+  const data = patchCreditLineSchema.parse(await req.json());
+  const exists = await prisma.financeCreditLine.findUnique({ where: { id }, select: { id: true } });
+  if (!exists) throw notFound("La línea de crédito indicada no existe");
+
+  const line = await prisma.financeCreditLine.update({
+    where: { id },
+    data: { name: data.name, creditLimit: data.creditLimit, totalDebt: data.totalDebt },
+    include: { movements: { select: { type: true, amount: true } } },
+  });
+
   const { movements, ...rest } = line;
   return ok({ ...rest, ...creditLineBalance(movements, line.creditLimit, line.totalDebt) });
 });

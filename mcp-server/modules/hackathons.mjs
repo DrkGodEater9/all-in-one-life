@@ -80,6 +80,10 @@ export function register(tool) {
     }
   );
 
+  tool("get_hackathon", "Hackatones: un hackatón por id, con todas sus fechas y pendientes.", { id: ID }, ({ id }) =>
+    call("GET", `/hackathons/${id}`)
+  );
+
   tool(
     "add_hackathon",
     "Hackatones: agrega un hackatón a seguir. Si no sabe una fecha, omítela.",

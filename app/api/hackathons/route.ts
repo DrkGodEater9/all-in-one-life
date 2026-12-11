@@ -3,14 +3,15 @@ import { withAuth } from "@/lib/auth";
 import { created, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import { syncHackathonEvents } from "./_calendar";
-import { bodyToData, hackathonBodySchema, toHackathonDTO } from "./_lib";
+import { bodyToData, hackathonBodySchema, hackathonFiltersSchema, toHackathonDTO } from "./_lib";
+import { queryObject } from "../projects/_lib";
 
 /**
  * GET /api/hackathons[?status=inscrito] — orden por fecha de inicio (los sin
  * fecha al final); la UI y el MCP reordenan según lo que necesiten.
  */
-export const GET = withAuth(async ({ req }) => {
-  const status = new URL(req.url).searchParams.get("status");
+export const GET = withAuth(async ({ searchParams }) => {
+  const { status } = hackathonFiltersSchema.parse(queryObject(searchParams));
   const rows = await prisma.hackathon.findMany({
     where: status ? { status } : undefined,
     orderBy: [{ startsAt: { sort: "asc", nulls: "last" } }, { id: "asc" }],

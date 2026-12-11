@@ -63,6 +63,10 @@ export const hackathonBodySchema = z.object({
   notes: text(5000),
 });
 
+export const hackathonFiltersSchema = z.object({
+  status: z.enum(HACKATHON_STATUSES).optional(),
+});
+
 export type HackathonBody = z.infer<typeof hackathonBodySchema>;
 
 /** "" y null → null; undefined se queda fuera (no tocar). */

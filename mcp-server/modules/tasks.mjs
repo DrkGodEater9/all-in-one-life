@@ -81,6 +81,8 @@ export function register(tool) {
     ({ id, status }) => call("PATCH", `/tasks/${id}/status`, { status })
   );
 
+  tool("get_task", "Tareas: una tarea por id.", { id: ID }, ({ id }) => call("GET", `/tasks/${id}`));
+
   tool(
     "delete_task",
     "Tareas: elimina una tarea por id. Irreversible: confírmalo antes.",
@@ -97,6 +99,13 @@ export function register(tool) {
     "Tareas: crea una etiqueta.",
     { name: z.string(), color: z.string().optional().describe("Color, p. ej. #8b5cf6") },
     (args) => call("POST", "/tasks/labels", args)
+  );
+
+  tool(
+    "update_task_label",
+    "Tareas: renombra una etiqueta o cambia su color.",
+    { id: ID, name: z.string().optional(), color: z.string().nullable().optional() },
+    ({ id, ...patch }) => call("PATCH", `/tasks/labels/${id}`, clean(patch))
   );
 
   tool(

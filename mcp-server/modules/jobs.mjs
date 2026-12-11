@@ -1,4 +1,4 @@
-import { z, call, clean, DATE, ID } from "../lib.mjs";
+import { z, call, qs, clean, DATE, ID } from "../lib.mjs";
 
 const APPLICATION_STATUS = z.enum([
   "postulado",
@@ -15,11 +15,15 @@ export function register(tool) {
   tool(
     "list_applications",
     "Empleo: lista las postulaciones de trabajo (más recientes primero). Estados: postulado, en_revision, entrevista, prueba (columna En curso); oferta (Pasaste); rechazado, sin_respuesta (No pasaste).",
-    { status: APPLICATION_STATUS.optional().describe("Filtra por estado") },
-    async ({ status }) => {
-      const all = await call("GET", "/jobs/applications");
-      return status ? all.filter((a) => a.status === status) : all;
-    }
+    {
+      status: APPLICATION_STATUS.optional().describe("Filtra por estado"),
+      q: z.string().optional().describe("Busca en empresa y cargo"),
+    },
+    (args) => call("GET", `/jobs/applications${qs(args)}`)
+  );
+
+  tool("get_application", "Empleo: una postulación por id.", { id: ID }, ({ id }) =>
+    call("GET", `/jobs/applications/${id}`)
   );
 
   tool(
@@ -62,9 +66,14 @@ export function register(tool) {
     ({ id }) => call("DELETE", `/jobs/applications/${id}`)
   );
 
-  tool("list_portals", "Empleo: lista los portales de trabajo donde el usuario tiene cuenta.", {}, () =>
-    call("GET", "/jobs/portals")
+  tool(
+    "list_portals",
+    "Empleo: lista los portales de trabajo donde el usuario tiene cuenta.",
+    { status: PORTAL_STATUS.optional() },
+    (args) => call("GET", `/jobs/portals${qs(args)}`)
   );
+
+  tool("get_portal", "Empleo: un portal por id.", { id: ID }, ({ id }) => call("GET", `/jobs/portals/${id}`));
 
   tool(
     "add_portal",

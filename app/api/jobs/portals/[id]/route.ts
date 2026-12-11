@@ -14,6 +14,13 @@ async function assertExists(id: number) {
   }
 }
 
+/** GET /api/jobs/portals/[id] */
+export const GET = withAuth<{ id: string }>(async ({ params }) => {
+  const portal = await prisma.jobPortal.findUnique({ where: { id: parseId(params.id) } });
+  if (!portal) throw notFound("Portal no encontrado");
+  return ok(portal);
+});
+
 /** PATCH /api/jobs/portals/[id] */
 export const PATCH = withAuth<{ id: string }>(async ({ params, req }) => {
   const id = parseId(params.id);

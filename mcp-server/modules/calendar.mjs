@@ -1,4 +1,4 @@
-import { z, call, qs, DATE, TIME, ID } from "../lib.mjs";
+import { z, call, qs, clean, DATE, TIME, ID } from "../lib.mjs";
 
 const CATEGORY = z.enum(["medical", "work", "personal", "study"]);
 const REMINDER = z.object({
@@ -53,6 +53,10 @@ export function register(tool) {
     (args) => call("POST", "/calendar/events", args)
   );
 
+  tool("get_event", "Calendario: un evento por id, con recordatorios y recurrencia.", { id: ID }, ({ id }) =>
+    call("GET", `/calendar/events/${id}`)
+  );
+
   tool(
     "update_event",
     "Calendario: modifica un evento; solo se cambian los campos enviados (el resto se conserva).",
@@ -66,24 +70,7 @@ export function register(tool) {
       meetingLink: z.string().nullable().optional(),
       notes: z.string().nullable().optional(),
     },
-    async ({ id, ...patch }) => {
-      // La API reemplaza el evento entero (PUT): se lee el actual y se mezcla.
-      const events = await call("GET", "/calendar/events");
-      const current = events.find((e) => e.id === id);
-      if (!current) throw new Error("404 Evento no encontrado");
-      const hhmm = (v) => String(v).slice(11, 16);
-      const merged = {
-        title: current.title,
-        date: String(current.date).slice(0, 10),
-        time: hhmm(current.time),
-        category: current.category,
-        location: current.location,
-        meetingLink: current.meetingLink,
-        notes: current.notes,
-      };
-      for (const [k, v] of Object.entries(patch)) if (v !== undefined) merged[k] = v;
-      return call("PUT", `/calendar/events/${id}`, merged);
-    }
+    ({ id, ...patch }) => call("PATCH", `/calendar/events/${id}`, clean(patch))
   );
 
   tool(

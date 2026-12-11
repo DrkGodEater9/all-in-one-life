@@ -30,6 +30,11 @@ describe("serialize", () => {
     });
   });
 
+  it("quita userId a cualquier profundidad", () => {
+    const input = { id: 1, userId: "u1", source: { id: 2, userId: "u1" }, items: [{ userId: "u1", n: 1 }] };
+    expect(serialize(input)).toEqual({ id: 1, source: { id: 2 }, items: [{ n: 1 }] });
+  });
+
   it("deja intactos null, undefined y primitivas", () => {
     expect(serialize(null)).toBeNull();
     expect(serialize(undefined)).toBeUndefined();

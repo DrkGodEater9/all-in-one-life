@@ -15,6 +15,13 @@ async function assertExists(id: number) {
   }
 }
 
+/** GET /api/jobs/applications/[id] */
+export const GET = withAuth<{ id: string }>(async ({ params }) => {
+  const row = await prisma.jobApplication.findUnique({ where: { id: parseId(params.id) } });
+  if (!row) throw notFound("Postulación no encontrada");
+  return ok(toApplicationDTO(row));
+});
+
 /** PATCH /api/jobs/applications/[id] */
 export const PATCH = withAuth<{ id: string }>(async ({ params, req }) => {
   const id = parseId(params.id);

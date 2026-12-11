@@ -1,43 +1,54 @@
-import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { notFound, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { parseId } from "../../_lib";
+import { assetSchema, parseId, patchAssetSchema, textOrNull } from "../../_lib";
 
-const updateSchema = z.object({
-  title: z.string().trim().min(1, "Indica un título").max(160),
-  quantity: z
-    .number({ invalid_type_error: "La cantidad debe ser un número" })
-    .finite()
-    .positive("La cantidad debe ser mayor que cero")
-    .max(99_999_999, "La cantidad es demasiado grande"),
-  unit: z.string().trim().max(32).optional().nullable(),
-  priceEach: z
-    .number({ invalid_type_error: "El precio debe ser un número" })
-    .finite()
-    .nonnegative("El precio no puede ser negativo")
-    .max(9_999_999_999, "El precio es demasiado grande")
-    .optional()
-    .nullable(),
-  notes: z.string().trim().max(500).optional().nullable(),
+async function assertExists(id: number) {
+  const existing = await prisma.financeAsset.findUnique({ where: { id }, select: { id: true } });
+  if (!existing) throw notFound("Activo no encontrado");
+}
+
+/** GET /api/finance/assets/[id] */
+export const GET = withAuth<{ id: string }>(async ({ params }) => {
+  const asset = await prisma.financeAsset.findUnique({ where: { id: parseId(params.id) } });
+  if (!asset) throw notFound("Activo no encontrado");
+  return ok(asset);
 });
 
-/** PUT /api/finance/assets/[id] */
+/** PUT /api/finance/assets/[id] — reemplazo completo. */
 export const PUT = withAuth<{ id: string }>(async ({ req, params }) => {
   const id = parseId(params.id);
-  const data = updateSchema.parse(await req.json());
-
-  const existing = await prisma.financeAsset.findUnique({ where: { id } });
-  if (!existing) throw notFound("Activo no encontrado");
+  const data = assetSchema.parse(await req.json());
+  await assertExists(id);
 
   const asset = await prisma.financeAsset.update({
     where: { id },
     data: {
       title: data.title,
       quantity: data.quantity,
-      unit: data.unit?.trim() ? data.unit.trim() : null,
+      unit: textOrNull(data.unit),
       priceEach: data.priceEach ?? null,
-      notes: data.notes?.trim() ? data.notes.trim() : null,
+      notes: textOrNull(data.notes),
+    },
+  });
+
+  return ok(asset);
+});
+
+/** PATCH /api/finance/assets/[id] — solo los campos enviados. */
+export const PATCH = withAuth<{ id: string }>(async ({ req, params }) => {
+  const id = parseId(params.id);
+  const data = patchAssetSchema.parse(await req.json());
+  await assertExists(id);
+
+  const asset = await prisma.financeAsset.update({
+    where: { id },
+    data: {
+      ...(data.title !== undefined && { title: data.title }),
+      ...(data.quantity !== undefined && { quantity: data.quantity }),
+      ...(data.unit !== undefined && { unit: textOrNull(data.unit) }),
+      ...(data.priceEach !== undefined && { priceEach: data.priceEach }),
+      ...(data.notes !== undefined && { notes: textOrNull(data.notes) }),
     },
   });
 
@@ -47,10 +58,7 @@ export const PUT = withAuth<{ id: string }>(async ({ req, params }) => {
 /** DELETE /api/finance/assets/[id] */
 export const DELETE = withAuth<{ id: string }>(async ({ params }) => {
   const id = parseId(params.id);
-
-  const existing = await prisma.financeAsset.findUnique({ where: { id } });
-  if (!existing) throw notFound("Activo no encontrado");
-
+  await assertExists(id);
   await prisma.financeAsset.delete({ where: { id } });
   return ok({ success: true });
 });

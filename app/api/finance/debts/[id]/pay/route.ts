@@ -1,21 +1,14 @@
-import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { badRequest, created, notFound } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import {
-  amountSchema,
-  dateKeySchema,
+  debtPaymentSchema,
   money,
   num,
   parseDateKey,
   parseId,
   toDateKey,
 } from "../../../_lib";
-
-const bodySchema = z.object({
-  amount: amountSchema,
-  date: dateKeySchema.optional(),
-});
 
 /**
  * POST /api/finance/debts/[id]/pay
@@ -24,7 +17,7 @@ const bodySchema = z.object({
  */
 export const POST = withAuth<{ id: string }>(async ({ req, params }) => {
   const id = parseId(params.id);
-  const body = bodySchema.parse(await req.json());
+  const body = debtPaymentSchema.parse(await req.json());
   const amount = money(body.amount);
 
   const result = await prisma.$transaction(async (tx) => {

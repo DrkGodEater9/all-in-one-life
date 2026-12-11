@@ -22,6 +22,10 @@ export const badRequest = (msg = "Solicitud inválida", details?: unknown) =>
 /**
  * Convierte Decimal / Date de Prisma a tipos serializables:
  * Decimal -> number, Date -> ISO string. Recursivo.
+ *
+ * Quita `userId` a cualquier profundidad: el dueño de cada fila es un detalle
+ * interno (lo pone `lib/db.ts`) y no debe salir en ninguna respuesta, tampoco
+ * en relaciones incluidas como `source` o `recurrence`.
  */
 export function serialize<T>(value: T): T {
   if (value === null || value === undefined) return value;
@@ -41,6 +45,7 @@ export function serialize<T>(value: T): T {
 
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === "userId") continue;
       out[k] = serialize(v);
     }
     return out as T;
