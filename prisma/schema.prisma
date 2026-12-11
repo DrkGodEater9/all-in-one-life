@@ -774,7 +774,7 @@ model PensumPlan {
   route     String   @default("general") // id de PENSUM_ROUTES
   updatedAt DateTime @updatedAt
 
-  @@index([userId])
+  @@unique([userId])
 }
 
 /// Una materia de la malla que ya viste, estás viendo o quieres ver.

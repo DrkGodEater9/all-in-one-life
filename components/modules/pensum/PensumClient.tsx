@@ -1,17 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core";
+import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import {
   Card,
   CardContent,
@@ -39,11 +29,12 @@ import {
   type PensumSlot,
 } from "./catalog";
 import { CourseDialog } from "./CourseDialog";
-import { PensumCalculators, gradeTone } from "./PensumCalculators";
+import { PensumCalculators } from "./PensumCalculators";
 import { PensumElectives } from "./PensumElectives";
 import { PensumGrid } from "./PensumGrid";
 import { PensumPlanner } from "./PensumPlanner";
 import { PensumSemesters } from "./PensumSemesters";
+import { gradeTone, usePensumSensors } from "./ui";
 import {
   EMPTY_PROGRESS,
   STORAGE_KEY,
@@ -113,6 +104,15 @@ function useProgress() {
     })();
   }, []);
 
+  // Escrituras de una misma materia, en orden: si no, un cambio viejo podría
+  // llegar después de uno nuevo y quedar guardado.
+  const queues = React.useRef(new Map<string, Promise<unknown>>());
+  const enqueue = React.useCallback((key: string, send: () => Promise<unknown>) => {
+    const next = (queues.current.get(key) ?? Promise.resolve()).catch(() => undefined).then(send);
+    queues.current.set(key, next);
+    return next;
+  }, []);
+
   const fail = React.useCallback(
     (e: unknown) => {
       toast({ variant: "destructive", title: "No se pudo guardar", description: errorMessage(e) });
@@ -124,9 +124,9 @@ function useProgress() {
   const saveCourse = React.useCallback(
     (key: string, course: TakenCourse) => {
       setProgress((p) => ({ ...p, courses: { ...p.courses, [key]: course } }));
-      api.put(`/pensum/courses/${encodeURIComponent(key)}`, course).catch(fail);
+      enqueue(key, () => api.put(`/pensum/courses/${encodeURIComponent(key)}`, course)).catch(fail);
     },
-    [fail]
+    [enqueue, fail]
   );
 
   const removeCourse = React.useCallback(
@@ -135,17 +135,17 @@ function useProgress() {
         const { [key]: _removed, ...rest } = p.courses;
         return { ...p, courses: rest };
       });
-      api.delete(`/pensum/courses/${encodeURIComponent(key)}`).catch(fail);
+      enqueue(key, () => api.delete(`/pensum/courses/${encodeURIComponent(key)}`)).catch(fail);
     },
-    [fail]
+    [enqueue, fail]
   );
 
   const setRoute = React.useCallback(
     (route: string) => {
       setProgress((p) => ({ ...p, route }));
-      api.put("/pensum", { route }).catch(fail);
+      enqueue("__route", () => api.put("/pensum", { route })).catch(fail);
     },
-    [fail]
+    [enqueue, fail]
   );
 
   return { progress, loaded, saveCourse, removeCourse, setRoute };
@@ -156,11 +156,7 @@ export function PensumClient() {
   const [editing, setEditing] = React.useState<PensumSlot | null>(null);
   const [presetName, setPresetName] = React.useState<string | null>(null);
   const [dragging, setDragging] = React.useState<PensumElective | null>(null);
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
-    useSensor(KeyboardSensor)
-  );
+  const sensors = usePensumSensors();
   const summary = React.useMemo(() => summarize(progress), [progress]);
 
   const close = () => {

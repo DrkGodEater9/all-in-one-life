@@ -1,21 +1,11 @@
 "use client";
 
 import * as React from "react";
-import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
+import { DndContext, DragOverlay, useDraggable, useDroppable, type DragEndEvent } from "@dnd-kit/core";
 import { cn } from "@/lib/utils";
-import { MAX_PERIOD, PASSING_GRADE, resolveSlot, type PensumSlot } from "./catalog";
+import { MAX_PERIOD, resolveSlot, type PensumSlot } from "./catalog";
 import { TYPE_COLOR } from "./PensumGrid";
+import { gradeTone, usePensumSensors } from "./ui";
 import {
   cutsStatus,
   formatAvg,
@@ -24,9 +14,6 @@ import {
   type TakenCourse,
   type TakenRow,
 } from "./utils";
-
-const gradeTone = (n: number | null) =>
-  n === null ? "text-text-3" : n >= PASSING_GRADE ? "text-success" : "text-danger";
 
 function gradeLabel(course: TakenCourse) {
   if (course.status === "vista" && course.grade !== null) return course.grade.toFixed(1);
@@ -150,11 +137,7 @@ export function PensumSemesters({
 }) {
   const summary = React.useMemo(() => summarize(progress), [progress]);
   const [dragging, setDragging] = React.useState<TakenRow | null>(null);
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
-    useSensor(KeyboardSensor)
-  );
+  const sensors = usePensumSensors();
 
   if (summary.periods.length === 0) {
     return (

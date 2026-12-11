@@ -4,12 +4,14 @@ import {
   MAX_GRADE,
   MAX_PERIOD,
   MIN_GRADE,
+  PENSUM_SLOTS,
   ROUTE_IDS,
   SLOT_KEYS,
 } from "@/components/modules/pensum/catalog";
 import { COURSE_STATUSES, type Cut, type TakenCourse } from "@/components/modules/pensum/utils";
 import { prisma, type Tx } from "@/lib/db";
 import { badRequest } from "@/lib/http";
+import { requireUserId } from "@/lib/user-context";
 
 const grade = z.number().min(MIN_GRADE).max(MAX_GRADE);
 
@@ -41,36 +43,45 @@ export const courseBodySchema = z
 
 export type CourseBody = z.infer<typeof courseBodySchema>;
 
+/** Next ya entrega el parámetro decodificado; las claves son [a-z0-9-]. */
 export function parseKey(raw: string) {
-  const r = slotKeySchema.safeParse(decodeURIComponent(raw));
+  const r = slotKeySchema.safeParse(raw);
   if (!r.success) throw badRequest("Esa materia no está en la malla");
   return r.data;
 }
 
-export function bodyToData(body: CourseBody) {
+const FREE_KEYS = new Set(PENSUM_SLOTS.filter((s) => s.kind === "free").map((s) => s.key));
+
+/**
+ * Normaliza lo que se guarda: nota solo en 'vista', cortes solo en
+ * 'cursando' y nombre solo en las casillas de electiva/extrínseca.
+ */
+export function bodyToData(key: string, body: CourseBody) {
   return {
     status: body.status,
     period: body.period,
     grade: body.status === "vista" ? (body.grade as number) : null,
-    name: body.name?.trim() || null,
-    cuts: body.cuts ?? [],
+    name: FREE_KEYS.has(key) ? body.name?.trim() || null : null,
+    cuts: body.status === "cursando" ? body.cuts ?? [] : [],
   };
 }
 
-/** Crea o actualiza la materia `key` del usuario. */
+/** Crea o actualiza la materia `key` del usuario en una sola operación atómica. */
 export async function upsertCourse(db: Tx | typeof prisma, key: string, body: CourseBody) {
-  const data = bodyToData(body);
-  const existing = await db.pensumCourse.findFirst({ where: { key }, select: { id: true } });
-  return existing
-    ? db.pensumCourse.update({ where: { id: existing.id }, data })
-    : db.pensumCourse.create({ data: { ...data, key } });
+  const data = bodyToData(key, body);
+  return db.pensumCourse.upsert({
+    where: { userId_key: { userId: requireUserId(), key } },
+    create: { ...data, key },
+    update: data,
+  });
 }
 
 export async function setRoute(db: Tx | typeof prisma, route: string) {
-  const existing = await db.pensumPlan.findFirst({ orderBy: { id: "asc" }, select: { id: true } });
-  return existing
-    ? db.pensumPlan.update({ where: { id: existing.id }, data: { route } })
-    : db.pensumPlan.create({ data: { route } });
+  return db.pensumPlan.upsert({
+    where: { userId: requireUserId() },
+    create: { route },
+    update: { route },
+  });
 }
 
 export function toCourseDTO(row: PensumCourse): TakenCourse & { key: string } {

@@ -6,7 +6,7 @@ import { courseBodySchema, routeSchema, setRoute, slotKeySchema, toCourseDTO, up
 
 async function loadState() {
   const [plan, rows] = await Promise.all([
-    prisma.pensumPlan.findFirst({ orderBy: { id: "asc" } }),
+    prisma.pensumPlan.findFirst(),
     prisma.pensumCourse.findMany({ orderBy: [{ period: "asc" }, { id: "asc" }] }),
   ]);
   return {

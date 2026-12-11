@@ -16,9 +16,6 @@ import {
   type PensumProgress,
 } from "./utils";
 
-const gradeTone = (n: number | null) =>
-  n === null ? "text-text-3" : n >= PASSING_GRADE ? "text-success" : "text-danger";
-
 function Result({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-md border border-border bg-surface-2 p-3">
@@ -337,4 +334,3 @@ export function PensumCalculators({ progress }: { progress: PensumProgress }) {
   );
 }
 
-export { gradeTone };
