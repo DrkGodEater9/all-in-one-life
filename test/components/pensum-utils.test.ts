@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { TOTAL_CREDITS, resolveSlot, PENSUM_SLOTS } from "@/components/modules/pensum/catalog";
+import {
+  parseGrade,
+  parseProgress,
+  requiredAverage,
+  summarize,
+  weightedAverage,
+} from "@/components/modules/pensum/utils";
+
+describe("pensum utils", () => {
+  it("promedio ponderado por créditos", () => {
+    expect(weightedAverage([{ credits: 3, grade: 4 }, { credits: 1, grade: 2 }])).toBe(3.5);
+    expect(weightedAverage([])).toBeNull();
+  });
+
+  it("acepta coma decimal y rechaza notas fuera de escala", () => {
+    expect(parseGrade("3,8")).toBe(3.8);
+    expect(parseGrade("5.1")).toBeNull();
+    expect(parseGrade("")).toBeNull();
+  });
+
+  it("resume por semestre: promedio, aprobados, perdidos y en curso", () => {
+    const s = summarize({
+      route: "general",
+      courses: {
+        "25941": { period: 1, grade: 4 }, // Cálculo diferencial, 3 cr
+        "26130": { period: 1, grade: 2 }, // Discretas, 2 cr
+        "7": { period: 2, grade: null }, // Cálculo integral, 3 cr
+      },
+    });
+    expect(s.average).toBeCloseTo((4 * 3 + 2 * 2) / 5);
+    expect(s.approvedCredits).toBe(3);
+    expect(s.failedCredits).toBe(2);
+    expect(s.inProgressCredits).toBe(3);
+    expect(s.periods.map((p) => [p.period, p.average])).toEqual([
+      [1, (4 * 3 + 2 * 2) / 5],
+      [2, null],
+    ]);
+  });
+
+  it("nota necesaria para un acumulado objetivo", () => {
+    expect(requiredAverage({ average: 3.5, credits: 30 }, 15, 4)).toBeCloseTo(5);
+    expect(requiredAverage({ average: null, credits: 0 }, 17, 3.8)).toBeCloseTo(3.8);
+  });
+
+  it("descarta claves que no están en la malla y rutas desconocidas", () => {
+    const p = parseProgress(
+      JSON.stringify({ route: "x", courses: { nope: { period: 1, grade: 4 }, "2": { period: 1, grade: 9 } } })
+    );
+    expect(p.route).toBe("general");
+    expect(p.courses).toEqual({ "2": { period: 1, grade: null } });
+  });
+
+  it("la ruta elegida nombra las obligatorias de RF", () => {
+    const slot = PENSUM_SLOTS.find((s) => s.key === "rf-ob-1")!;
+    expect(resolveSlot(slot, "datos").name).toBe("Estadística multidimensional");
+    expect(resolveSlot(slot, "general").name).toBe("Curso obligatorio I RF");
+    expect(TOTAL_CREDITS).toBe(151);
+  });
+});

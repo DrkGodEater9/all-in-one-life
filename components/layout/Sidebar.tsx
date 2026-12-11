@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Home,
   Lightbulb,
+  Library,
   NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
@@ -44,6 +45,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/courses", label: "Cursos", icon: GraduationCap },
   { href: "/jobs", label: "Empleo", icon: Briefcase },
   { href: "/hackathons", label: "Hackatones", icon: Trophy },
+  { href: "/pensum", label: "Pensum", icon: Library },
 ];
 
 export const SETTINGS_ITEM: NavItem = {
