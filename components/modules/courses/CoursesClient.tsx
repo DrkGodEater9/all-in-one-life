@@ -20,12 +20,12 @@ import { CourseDetailClient } from "./CourseDetailClient";
 import { CourseFormDialog } from "./CourseFormDialog";
 import { errorDescription, type CourseFormValues, type CourseSummary } from "./types";
 
-export function CoursesClient() {
+export function CoursesClient({ initialOpenId = null }: { initialOpenId?: number | null }) {
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [openId, setOpenId] = useState<number | null>(initialOpenId);
   const openCourse = courses.find((c) => c.id === openId) ?? null;
 
   /** Refresca la grilla (avance, credenciales) tras cambios dentro del modal. */

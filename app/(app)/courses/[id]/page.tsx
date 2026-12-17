@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { CourseDetailClient } from "@/components/modules/courses/CourseDetailClient";
+import { notFound, redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Curso" };
-
+/** El detalle vive en un modal de /courses; esta ruta solo redirige por si hay enlaces viejos. */
 export default function CourseDetailPage({ params }: { params: { id: string } }) {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-
-  return <CourseDetailClient courseId={id} />;
+  redirect(`/courses?open=${id}`);
 }
