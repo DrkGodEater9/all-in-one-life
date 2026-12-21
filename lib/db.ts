@@ -62,6 +62,7 @@ const ROOT_MODELS = new Set([
   "JobPortal",
   "JobApplication",
   "Hackathon",
+  "Medication",
   "PensumPlan",
   "PensumCourse",
   "TelegramBot",
@@ -90,6 +91,7 @@ const CHILD_SCOPE: Record<string, (userId: string) => Where> = {
   ProjectLink: (userId) => ({ project: { userId } }),
   BlogLink: (userId) => ({ post: { userId } }),
   CourseNode: (userId) => ({ course: { userId } }),
+  MedicationLog: (userId) => ({ medication: { userId } }),
 };
 
 /** Modelos compartidos a propósito (sin dueño). */

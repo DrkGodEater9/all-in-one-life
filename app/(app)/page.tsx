@@ -5,6 +5,7 @@ import { CaloriesWidget } from "@/components/modules/dashboard/calories-widget";
 import { UpcomingEventsWidget } from "@/components/modules/dashboard/upcoming-events-widget";
 import { UrgentTasksWidget } from "@/components/modules/dashboard/urgent-tasks-widget";
 import { StreaksSection } from "@/components/modules/dashboard/streaks-section";
+import { MedicationsWidget } from "@/components/modules/dashboard/medications-widget";
 import { ProjectsWidget } from "@/components/modules/dashboard/projects-widget";
 import { ServiceWorkerRegister } from "@/components/modules/dashboard/service-worker-register";
 
@@ -29,6 +30,7 @@ export default function HomePage() {
         <CaloriesWidget />
         <UpcomingEventsWidget />
         <UrgentTasksWidget />
+        <MedicationsWidget />
         <ProjectsWidget />
       </div>
       <StreaksSection />

@@ -21,6 +21,7 @@ export const TOKEN_MODULES = [
   "blog",
   "concepts",
   "streaks",
+  "medications",
 ] as const;
 export type TokenModule = (typeof TOKEN_MODULES)[number];
 
@@ -38,6 +39,7 @@ export const TOKEN_MODULE_LABEL: Record<TokenModule, string> = {
   blog: "Blog",
   concepts: "Conceptos",
   streaks: "Rachas",
+  medications: "Medicamentos",
 };
 
 export const SCOPE_PATTERN = new RegExp(`^(${TOKEN_MODULES.join("|")}):(read|write)$`);

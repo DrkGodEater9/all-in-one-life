@@ -49,6 +49,10 @@ const ROUTES: Record<string, () => Promise<unknown>> = {
   "/jobs/portals/{id}": () => import("@/app/api/jobs/portals/[id]/route"),
   "/hackathons": () => import("@/app/api/hackathons/route"),
   "/hackathons/{id}": () => import("@/app/api/hackathons/[id]/route"),
+  "/medications": () => import("@/app/api/medications/route"),
+  "/medications/{id}": () => import("@/app/api/medications/[id]/route"),
+  "/medications/today": () => import("@/app/api/medications/today/route"),
+  "/medications/{id}/logs": () => import("@/app/api/medications/[id]/logs/route"),
 };
 
 /** Ejecuta una operación del catálogo como si llegara por HTTP y devuelve su JSON. */

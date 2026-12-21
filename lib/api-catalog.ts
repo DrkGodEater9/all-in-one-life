@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { applicationBodySchema, applicationFiltersSchema } from "@/app/api/jobs/applications/_schema";
+import { dateKeySchema as medDateSchema, logBodySchema, medicationBodySchema, timeSchema as medTimeSchema } from "@/app/api/medications/_lib";
 import { portalBodySchema, portalFiltersSchema } from "@/app/api/jobs/portals/_schema";
 import { hackathonBodySchema, hackathonFiltersSchema } from "@/app/api/hackathons/_lib";
 import {
@@ -47,7 +48,7 @@ import {
  * El scope que pide cada operación es `<module>:read` para GET y
  * `<module>:write` para el resto (ver `lib/token-scopes.ts`).
  */
-export const CATALOG_MODULES = ["finance", "tasks", "calendar", "concepts", "jobs", "hackathons"] as const;
+export const CATALOG_MODULES = ["finance", "tasks", "calendar", "concepts", "jobs", "hackathons", "medications"] as const;
 export type CatalogModule = (typeof CATALOG_MODULES)[number];
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -71,6 +72,7 @@ export const MODULE_TITLE: Record<CatalogModule, string> = {
   concepts: "Conceptos",
   jobs: "Empleo",
   hackathons: "Hackatones",
+  medications: "Medicamentos",
 };
 
 /** Esquema de cada parámetro de ruta: `{date}` es un día, el resto ids numéricos. */
@@ -178,4 +180,13 @@ export const API_CATALOG: ApiEndpoint[] = [
     create: hackathonBodySchema,
     patch: partial(hackathonBodySchema),
   }),
+
+  // ── Medicamentos ───────────────────────
+  ...crud("medications", "/medications", { one: "medication", many: "medications" }, { one: "un medicamento con su pauta por fases (`phases`: días, cada cuántos días, horas)", many: "medicamentos, los activos primero" }, {
+    create: medicationBodySchema,
+    patch: partial(medicationBodySchema),
+  }),
+  { name: "get_medications_today", module: "medications", method: "GET", path: "/medications/today", summary: "Tomas que tocan en un día (por defecto hoy) con su estado `pending|taken|skipped`, y próximas tomas.", query: z.object({ date: medDateSchema.optional() }) },
+  { name: "log_medication_dose", module: "medications", method: "POST", path: "/medications/{id}/logs", summary: "Marca una toma programada como tomada u omitida.", body: logBodySchema },
+  { name: "unlog_medication_dose", module: "medications", method: "DELETE", path: "/medications/{id}/logs", summary: "Deshace la marca de una toma.", query: z.object({ date: medDateSchema, time: medTimeSchema }) },
 ];

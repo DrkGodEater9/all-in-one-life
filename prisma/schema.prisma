@@ -847,3 +847,50 @@ model AgentConfig {
 
   @@unique([userId])
 }
+
+// ── Medicamentos ──────────────────────────────────────────────────────────
+/// Un medicamento (pastilla, jarabe, inyección…) con su pauta por fases.
+/// `phases` es una lista ordenada: cada fase dura N días (o indefinida si es la
+/// última) y dice cada cuántos días toca y a qué horas. Ver
+/// components/modules/medications/schedule.ts.
+model Medication {
+  id        Int      @id @default(autoincrement())
+  /// Dueño de la fila (auth.users.id de Supabase). Lo rellena lib/db.ts solo.
+  userId    String   @default("")
+  name      String
+  dose      String?  // "500 mg", "1 pastilla", "5 ml"…
+  form      String   @default("pastilla")
+  color     String   @default("blue")
+  /// 'YYYY-MM-DD': día 1 de la pauta
+  startDate String
+  /// Si es true, al terminar la última fase vuelve a empezar la primera
+  repeat    Boolean  @default(false)
+  active    Boolean  @default(true)
+  /// "con comida", "en ayunas", para qué es…
+  instructions String?
+  notes     String?
+  phases    Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs MedicationLog[]
+
+  @@index([userId])
+}
+
+/// Registro de una toma concreta (medicamento + día + hora).
+model MedicationLog {
+  id           Int      @id @default(autoincrement())
+  medicationId Int
+  /// 'YYYY-MM-DD'
+  date         String
+  /// 'HH:MM', la hora programada de la toma
+  time         String
+  status       String   @default("taken") // 'taken' | 'skipped'
+  loggedAt     DateTime @default(now())
+
+  medication Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+
+  @@unique([medicationId, date, time])
+  @@index([date])
+}
