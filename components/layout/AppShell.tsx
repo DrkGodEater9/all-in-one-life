@@ -4,6 +4,7 @@ import * as React from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { Header } from "@/components/layout/Header";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 export interface AppShellProps {
@@ -14,6 +15,8 @@ const STORAGE_KEY = "sidebar-collapsed";
 
 export function AppShell({ children }: AppShellProps) {
   const [collapsed, setCollapsed] = React.useState(false);
+  // El tablero del Home aprovecha todo el ancho; el resto de módulos se queda legible.
+  const wide = usePathname() === "/";
 
   React.useEffect(() => {
     try {
@@ -41,7 +44,7 @@ export function AppShell({ children }: AppShellProps) {
         )}
       >
         <Header />
-        <div className="mx-auto max-w-6xl overflow-x-clip px-4 py-6 md:px-8">{children}</div>
+        <div className={cn("mx-auto overflow-x-clip px-4 py-6 md:px-8", wide ? "max-w-[1800px]" : "max-w-6xl")}>{children}</div>
       </main>
       <BottomNav />
     </div>

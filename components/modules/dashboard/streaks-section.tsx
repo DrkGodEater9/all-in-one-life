@@ -5,6 +5,7 @@ import { Check, Flame, Plus, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { cn, toDateKey } from "@/lib/utils";
 import { Button, Card, EmptyState, Skeleton, toast } from "@/components/ui";
+import { WidgetShell } from "./widget-shell";
 import { StreakDialog } from "./streak-dialog";
 import type { Streak } from "./streak-types";
 
@@ -69,12 +70,8 @@ export function StreaksSection() {
   }
 
   return (
-    <section className="mt-6 space-y-3" aria-labelledby="streaks-title">
-      <div className="flex items-center justify-between">
-        <h2 id="streaks-title" className="flex items-center gap-2 text-sm font-medium text-text">
-          <Flame className="h-4 w-4 text-text-2" strokeWidth={1.75} aria-hidden />
-          Rachas
-        </h2>
+    <WidgetShell title="Rachas" icon={Flame}>
+      <div className="mb-3 flex justify-end">
         <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(true)}>
           <Plus className="mr-1 h-4 w-4" />
           Nueva racha
@@ -84,7 +81,7 @@ export function StreaksSection() {
       {error ? (
         <p className="text-xs text-danger">{error}</p>
       ) : streaks === null ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3">
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
         </div>
@@ -95,7 +92,7 @@ export function StreaksSection() {
           description="Crea una para llevar la cuenta de un hábito: gym, leer, lo que quieras."
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3">
           {streaks.map((s) => (
             <Card key={s.id} className="group relative overflow-hidden p-4">
               <span
@@ -167,6 +164,6 @@ export function StreaksSection() {
         onOpenChange={setCreating}
         onCreated={(s) => setStreaks((list) => [...(list ?? []), s])}
       />
-    </section>
+    </WidgetShell>
   );
 }

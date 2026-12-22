@@ -1,0 +1,404 @@
+"use client";
+
+import * as React from "react";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { RotateCcw } from "lucide-react";
+import { api } from "@/lib/api";
+import { Button, toast } from "@/components/ui";
+import { cn } from "@/lib/utils";
+import { BalanceWidget } from "./balance-widget";
+import { CaloriesWidget } from "./calories-widget";
+import { UpcomingEventsWidget } from "./upcoming-events-widget";
+import { UrgentTasksWidget } from "./urgent-tasks-widget";
+import { ProjectsWidget } from "./projects-widget";
+import { MedicationsWidget } from "./medications-widget";
+import { StreaksSection } from "./streaks-section";
+import {
+  BlogWidget,
+  ConceptsWidget,
+  CoursesWidget,
+  GymWidget,
+  HackathonsWidget,
+  JobsWidget,
+  PensumWidget,
+} from "./more-widgets";
+import { DragHandleContext } from "./widget-shell";
+
+/** Una card por módulo. El id es lo que se guarda en el orden del usuario. */
+const WIDGETS: Record<string, { label: string; Component: React.ComponentType }> = {
+  finance: { label: "Finanzas", Component: BalanceWidget },
+  nutrition: { label: "Nutrición", Component: CaloriesWidget },
+  gym: { label: "Gym", Component: GymWidget },
+  medications: { label: "Medicamentos", Component: MedicationsWidget },
+  calendar: { label: "Calendario", Component: UpcomingEventsWidget },
+  tasks: { label: "Tareas", Component: UrgentTasksWidget },
+  streaks: { label: "Rachas", Component: StreaksSection },
+  projects: { label: "Proyectos", Component: ProjectsWidget },
+  blog: { label: "Blog", Component: BlogWidget },
+  concepts: { label: "Conceptos", Component: ConceptsWidget },
+  courses: { label: "Cursos", Component: CoursesWidget },
+  jobs: { label: "Empleo", Component: JobsWidget },
+  hackathons: { label: "Hackatones", Component: HackathonsWidget },
+  pensum: { label: "Pensum", Component: PensumWidget },
+};
+const ALL_IDS = Object.keys(WIDGETS);
+const COLUMN_COUNT = 3;
+
+/** Reparto inicial (aprox. parejo en alto). */
+const DEFAULT_COLUMNS: string[][] = [
+  ["finance", "calendar", "medications", "courses", "blog"],
+  ["nutrition", "tasks", "gym", "jobs", "concepts"],
+  ["streaks", "projects", "hackathons", "pensum"],
+];
+const DEFAULT_ORDER = DEFAULT_COLUMNS.flatMap((c) => c);
+
+const KEY_DESKTOP = "dashboard-columns-v1";
+const KEY_MOBILE = "dashboard-order-v1";
+
+// ── Persistencia (solo en este navegador) ────────────────────────────────
+
+function read<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Modo privado o cuota llena: el orden vive solo en memoria.
+  }
+}
+
+/** Quita ids desconocidos/repetidos y agrega los que falten (cards nuevas). */
+function sanitizeColumns(input: unknown): string[][] {
+  const seen = new Set<string>();
+  const cols: string[][] = Array.from({ length: COLUMN_COUNT }, () => []);
+  if (Array.isArray(input)) {
+    input.slice(0, COLUMN_COUNT).forEach((col, i) => {
+      if (!Array.isArray(col)) return;
+      for (const id of col) {
+        if (typeof id === "string" && id in WIDGETS && !seen.has(id)) {
+          seen.add(id);
+          cols[i].push(id);
+        }
+      }
+    });
+  }
+  for (const id of ALL_IDS) {
+    if (seen.has(id)) continue;
+    const shortest = cols.reduce((m, c, i) => (c.length < cols[m].length ? i : m), 0);
+    cols[shortest].push(id);
+  }
+  return cols;
+}
+
+function sanitizeOrder(input: unknown): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  if (Array.isArray(input)) {
+    for (const id of input) {
+      if (typeof id === "string" && id in WIDGETS && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+  }
+  for (const id of DEFAULT_ORDER) if (!seen.has(id)) out.push(id);
+  return out;
+}
+
+// ── Una card arrastrable ─────────────────────────────────────────────────
+
+function SortableCard({ id }: { id: string }) {
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
+    useSortable({ id });
+  const { Component } = WIDGETS[id];
+  const handle = React.useMemo(
+    () => ({ setActivatorNodeRef, attributes: attributes as React.HTMLAttributes<HTMLElement>, listeners }),
+    [setActivatorNodeRef, attributes, listeners]
+  );
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("min-w-0", isDragging && "opacity-40")}
+    >
+      <DragHandleContext.Provider value={handle}>
+        <Component />
+      </DragHandleContext.Provider>
+    </div>
+  );
+}
+
+function Column({ id, items }: { id: string; items: string[] }) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  return (
+    <SortableContext items={items} strategy={verticalListSortingStrategy}>
+      <div
+        ref={setNodeRef}
+        className={cn(
+          "flex min-h-40 min-w-0 flex-col gap-4 rounded-xl transition-colors",
+          isOver && items.length === 0 && "bg-accent-soft"
+        )}
+      >
+        {items.map((itemId) => (
+          <SortableCard key={itemId} id={itemId} />
+        ))}
+      </div>
+    </SortableContext>
+  );
+}
+
+/** Lo que flota bajo el dedo/cursor: ligero, para no volver a cargar datos. */
+function DragPreview({ id }: { id: string }) {
+  return (
+    <div className="rounded-xl border border-accent bg-surface px-4 py-3 text-sm font-medium text-text shadow-lg">
+      {WIDGETS[id].label}
+    </div>
+  );
+}
+
+// ── Tablero ──────────────────────────────────────────────────────────────
+
+/** Pantallas anchas: 3 columnas. Por debajo, una sola. */
+function useIsWide() {
+  const [wide, setWide] = React.useState<boolean | null>(null);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1100px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
+export function DashboardBoard() {
+  const wide = useIsWide();
+  const [columns, setColumns] = React.useState<string[][]>(DEFAULT_COLUMNS);
+  const [order, setOrder] = React.useState<string[]>(DEFAULT_ORDER);
+  const [activeId, setActiveId] = React.useState<string | null>(null);
+
+  // `dirty` solo se activa por acciones del usuario (soltar una card, restablecer),
+  // nunca por cargar datos ni por los movimientos intermedios de un arrastre.
+  const dirty = React.useRef(false);
+  const [hydrated, setHydrated] = React.useState(false);
+  const [saveTick, setSaveTick] = React.useState(0);
+  const markDirty = React.useCallback(() => {
+    dirty.current = true;
+    setSaveTick((t) => t + 1);
+  }, []);
+
+  // 1) pinta al instante lo que haya en este navegador; 2) la nube manda.
+  React.useEffect(() => {
+    const localCols = read(KEY_DESKTOP);
+    const localOrder = read(KEY_MOBILE);
+    setColumns(sanitizeColumns(localCols));
+    setOrder(sanitizeOrder(localOrder));
+
+    let cancelled = false;
+    api
+      .get<{ columns: unknown; order: unknown } | null>("/dashboard/layout")
+      .then((remote) => {
+        if (cancelled) return;
+        if (remote) {
+          const c = sanitizeColumns(remote.columns);
+          const o = sanitizeOrder(remote.order);
+          setColumns(c);
+          setOrder(o);
+          write(KEY_DESKTOP, c);
+          write(KEY_MOBILE, o);
+        } else if (localCols || localOrder) {
+          // Había un orden guardado solo en este navegador: súbelo a la nube.
+          markDirty();
+        }
+      })
+      .catch(() => {
+        // Sin red o sin sesión: se queda con lo local.
+      })
+      .finally(() => {
+        if (!cancelled) setHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [markDirty]);
+
+  // Guarda (con una pausa de 600 ms, para no mandar una petición por cada soltada).
+  React.useEffect(() => {
+    if (!hydrated || !dirty.current) return;
+    write(KEY_DESKTOP, columns);
+    write(KEY_MOBILE, order);
+    const t = window.setTimeout(() => {
+      dirty.current = false;
+      api.put("/dashboard/layout", { columns, order }).catch(() => {
+        toast({
+          variant: "destructive",
+          title: "No se pudo guardar el orden",
+          description: "Quedó guardado en este dispositivo; se reintentará en el próximo cambio.",
+        });
+        dirty.current = true;
+      });
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [columns, order, hydrated, saveTick]);
+
+  // Arrastrar solo desde el agarre (⋮⋮): así el resto de la card sigue
+  // siendo clickable y, en celular, el scroll no se confunde con un arrastre.
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const findColumn = (id: string, cols: string[][]) =>
+    id.startsWith("col-") ? Number(id.slice(4)) : cols.findIndex((c) => c.includes(id));
+
+  function onDragStart(e: DragStartEvent) {
+    setActiveId(String(e.active.id));
+  }
+
+  /** Mientras arrastras sobre otra columna, la card ya se mueve a ella. */
+  function onDragOver(e: DragOverEvent) {
+    const { active, over } = e;
+    if (!over) return;
+    const activeKey = String(active.id);
+    const overKey = String(over.id);
+    setColumns((prev) => {
+      const from = findColumn(activeKey, prev);
+      const to = findColumn(overKey, prev);
+      if (from < 0 || to < 0 || from === to) return prev;
+      const target = prev[to];
+      let index = target.length;
+      if (!overKey.startsWith("col-")) {
+        const overIndex = target.indexOf(overKey);
+        const below =
+          active.rect.current.translated &&
+          active.rect.current.translated.top > over.rect.top + over.rect.height / 2;
+        index = overIndex + (below ? 1 : 0);
+      }
+      return prev.map((col, i) => {
+        if (i === from) return col.filter((x) => x !== activeKey);
+        if (i === to) return [...col.slice(0, index), activeKey, ...col.slice(index)];
+        return col;
+      });
+    });
+  }
+
+  function onDragEndDesktop(e: DragEndEvent) {
+    setActiveId(null);
+    const { active, over } = e;
+    markDirty();
+    setColumns((prev) => {
+      let next = prev;
+      if (over) {
+        const activeKey = String(active.id);
+        const overKey = String(over.id);
+        const col = findColumn(activeKey, prev);
+        if (col >= 0 && findColumn(overKey, prev) === col && !overKey.startsWith("col-")) {
+          const oldIndex = prev[col].indexOf(activeKey);
+          const newIndex = prev[col].indexOf(overKey);
+          if (oldIndex !== newIndex) {
+            next = prev.map((c, i) => (i === col ? arrayMove(c, oldIndex, newIndex) : c));
+          }
+        }
+      }
+      return next;
+    });
+  }
+
+  function onDragEndMobile(e: DragEndEvent) {
+    setActiveId(null);
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    markDirty();
+    setOrder((prev) => arrayMove(prev, prev.indexOf(String(active.id)), prev.indexOf(String(over.id))));
+  }
+
+  function reset() {
+    markDirty();
+    setColumns(DEFAULT_COLUMNS);
+    setOrder(DEFAULT_ORDER);
+  }
+
+  const overlay = (
+    <DragOverlay dropAnimation={null}>{activeId ? <DragPreview id={activeId} /> : null}</DragOverlay>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <Button variant="ghost" size="sm" onClick={reset}>
+          <RotateCcw className="h-3.5 w-3.5" />
+          Restablecer orden
+        </Button>
+      </div>
+
+      {wide === null ? (
+        <div className="grid gap-4 lg:grid-cols-3" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-40 rounded-xl border border-border bg-surface" />
+          ))}
+        </div>
+      ) : wide ? (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEndDesktop}
+          onDragCancel={() => setActiveId(null)}
+        >
+          <div className="grid grid-cols-3 items-stretch gap-4">
+            {columns.map((items, i) => (
+              <Column key={i} id={`col-${i}`} items={items} />
+            ))}
+          </div>
+          {overlay}
+        </DndContext>
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEndMobile}
+          onDragCancel={() => setActiveId(null)}
+        >
+          <SortableContext items={order} strategy={verticalListSortingStrategy}>
+            <div className="flex flex-col gap-4">
+              {order.map((id) => (
+                <SortableCard key={id} id={id} />
+              ))}
+            </div>
+          </SortableContext>
+          {overlay}
+        </DndContext>
+      )}
+    </div>
+  );
+}

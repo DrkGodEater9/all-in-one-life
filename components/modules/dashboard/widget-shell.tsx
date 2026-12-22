@@ -2,12 +2,24 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, type LucideIcon } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, Skeleton } from "@/components/ui";
+import { ArrowUpRight, GripVertical, type LucideIcon } from "lucide-react";
+import { Skeleton } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
+/**
+ * Lo que el tablero le pasa a cada card para que se pueda arrastrar desde su
+ * cabecera. Fuera del tablero no hay contexto y la card simplemente no muestra
+ * el agarre.
+ */
+export interface DragHandleValue {
+  setActivatorNodeRef: (el: HTMLElement | null) => void;
+  attributes: React.HTMLAttributes<HTMLElement>;
+  listeners: Record<string, unknown> | undefined;
+}
+export const DragHandleContext = React.createContext<DragHandleValue | null>(null);
+
 export interface WidgetShellProps {
-  href: string;
+  href?: string;
   title: string;
   icon: LucideIcon;
   children: React.ReactNode;
@@ -15,35 +27,62 @@ export interface WidgetShellProps {
 }
 
 /**
- * Envoltorio común de los 6 widgets del dashboard home: toda la card es
- * clickable y navega al módulo correspondiente ("cada widget es clickable y
- * navega a su módulo", spec Módulo 0).
+ * Card de un módulo en el tablero. El título lleva al módulo; el agarre de la
+ * derecha (⋮⋮) es lo que se arrastra para reordenar.
  */
 export function WidgetShell({ href, title, icon: Icon, children, className }: WidgetShellProps) {
+  const handle = React.useContext(DragHandleContext);
+
+  const heading = (
+    <>
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
+        <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+      </span>
+      <span className="truncate text-sm font-medium text-text">{title}</span>
+      {href ? (
+        <ArrowUpRight
+          className="h-3.5 w-3.5 shrink-0 text-text-3 transition-colors group-hover/title:text-accent"
+          aria-hidden
+        />
+      ) : null}
+    </>
+  );
+
   return (
-    <Link
-      href={href}
-      className="group block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    <section
+      aria-label={title}
+      className={cn(
+        "overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-colors hover:border-accent/40",
+        className
+      )}
     >
-      <Card
-        className={cn(
-          "h-full transition-colors duration-150 group-hover:border-accent/40 group-hover:bg-surface-2/50",
-          className
+      <header className="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5">
+        {href ? (
+          <Link
+            href={href}
+            className="group/title flex min-w-0 flex-1 items-center gap-2.5 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {heading}
+          </Link>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">{heading}</div>
         )}
-      >
-        <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3">
-          <CardTitle className="flex items-center gap-2 text-text">
-            <Icon className="h-4 w-4 text-text-2" strokeWidth={1.75} aria-hidden />
-            {title}
-          </CardTitle>
-          <ArrowRight
-            className="h-4 w-4 shrink-0 text-text-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
-            aria-hidden
-          />
-        </CardHeader>
-        <CardContent className="pt-0">{children}</CardContent>
-      </Card>
-    </Link>
+        {handle ? (
+          <button
+            type="button"
+            ref={handle.setActivatorNodeRef}
+            aria-label={`Mover ${title}`}
+            title="Arrastra para mover"
+            className="-mr-1.5 flex h-8 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            {...handle.attributes}
+            {...(handle.listeners as React.HTMLAttributes<HTMLButtonElement>)}
+          >
+            <GripVertical className="h-4 w-4" aria-hidden />
+          </button>
+        ) : null}
+      </header>
+      <div className="px-4 pb-4">{children}</div>
+    </section>
   );
 }
 
@@ -63,7 +102,5 @@ export function WidgetSkeleton() {
  * afectado y el resto del dashboard sigue funcionando con normalidad.
  */
 export function WidgetError({ message }: { message?: string }) {
-  return (
-    <p className="py-2 text-xs text-danger">{message ?? "No se pudo cargar este widget."}</p>
-  );
+  return <p className="py-2 text-xs text-danger">{message ?? "No se pudo cargar este widget."}</p>;
 }

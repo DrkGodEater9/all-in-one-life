@@ -894,3 +894,17 @@ model MedicationLog {
   @@unique([medicationId, date, time])
   @@index([date])
 }
+
+// ── Tablero del Home ──────────────────────────────────────────────────────
+/// Cómo acomodó el usuario las cards del dashboard, para que lo vea igual en
+/// todos sus dispositivos. Una fila por usuario.
+model DashboardLayout {
+  id        Int      @id @default(autoincrement())
+  /// Dueño de la fila (auth.users.id de Supabase). Lo rellena lib/db.ts solo.
+  userId    String   @unique @default("")
+  /// Pantalla ancha: lista de 3 columnas, cada una con ids de cards en orden
+  columns   Json     @default("[]")
+  /// Celular: lista plana de ids de cards en orden
+  order     Json     @default("[]")
+  updatedAt DateTime @updatedAt
+}
