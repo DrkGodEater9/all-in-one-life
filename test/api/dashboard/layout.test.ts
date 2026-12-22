@@ -17,7 +17,7 @@ describe("/api/dashboard/layout", () => {
   it("GET devuelve el acomodo sin userId", async () => {
     prismaMock.dashboardLayout.findFirst.mockResolvedValue({ id: 1, userId: "u", columns: [["a"]], order: ["a"] });
     const { body } = await get(GET, "/api/dashboard/layout");
-    expect(body).toEqual({ columns: [["a"]], order: ["a"] });
+    expect(body).toEqual({ columns: [["a"]], order: ["a"], hidden: [], hiddenWidgets: [] });
   });
 
   it("PUT crea la primera vez y actualiza después", async () => {
@@ -32,10 +32,23 @@ describe("/api/dashboard/layout", () => {
     expect(prismaMock.dashboardLayout.update.mock.calls[0][0].where).toEqual({ id: 5 });
   });
 
+  it("PUT guarda módulos y widgets ocultos sin tocar el acomodo", async () => {
+    prismaMock.dashboardLayout.findFirst.mockResolvedValue({ id: 5 });
+    prismaMock.dashboardLayout.update.mockResolvedValue({
+      columns: [], order: [], hidden: ["gym", "gym"], hiddenWidgets: ["blog"],
+    });
+    const { status, body } = await put({ hidden: ["gym", "gym"], hiddenWidgets: ["blog"] });
+    expect(status).toBe(200);
+    expect(prismaMock.dashboardLayout.update.mock.calls[0][0].data).toEqual({ hidden: ["gym"], hiddenWidgets: ["blog"] });
+    expect(body.hidden).toEqual(["gym"]);
+  });
+
   it.each([
+    ["módulo desconocido", { hidden: ["inventado"] }],
+    ["cuerpo vacío", {}],
     ["más de 3 columnas", { columns: [[], [], [], []], order: [] }],
     ["ids no texto", { columns: [[1]], order: [] }],
-    ["faltan campos", { columns: [] }],
+    ["tipo inválido", { columns: "x" }],
   ])("400: %s", async (_n, body) => {
     expect((await put(body)).status).toBe(400);
   });

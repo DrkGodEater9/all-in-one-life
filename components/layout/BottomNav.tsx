@@ -6,26 +6,26 @@ import { usePathname } from "next/navigation";
 import { Ellipsis, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  NAV_ITEMS,
   SETTINGS_ITEM,
   isNavItemActive,
+  useVisibleNavItems,
   type NavItem,
 } from "@/components/layout/Sidebar";
 
 /** Los que caben cómodos en 375px; el resto vive en el menú "Más". */
 const PRIMARY_HREFS = ["/", "/tasks", "/calendar", "/finance"];
 
-const PRIMARY_ITEMS = PRIMARY_HREFS.map(
-  (href) => NAV_ITEMS.find((item) => item.href === href)
-).filter((item): item is NavItem => Boolean(item));
-
-const OVERFLOW_ITEMS: NavItem[] = [
-  ...NAV_ITEMS.filter((item) => !PRIMARY_HREFS.includes(item.href)),
-  SETTINGS_ITEM,
-];
 
 export function BottomNav() {
   const pathname = usePathname();
+  const navItems = useVisibleNavItems();
+  const PRIMARY_ITEMS = PRIMARY_HREFS.map((href) => navItems.find((item) => item.href === href)).filter(
+    (item): item is NavItem => Boolean(item)
+  );
+  const OVERFLOW_ITEMS: NavItem[] = [
+    ...navItems.filter((item) => !PRIMARY_HREFS.includes(item.href)),
+    SETTINGS_ITEM,
+  ];
   const [moreOpen, setMoreOpen] = useState(false);
 
   // Cerrar el menú al navegar.

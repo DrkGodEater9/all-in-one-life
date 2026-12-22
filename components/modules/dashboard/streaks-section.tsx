@@ -4,7 +4,7 @@ import * as React from "react";
 import { Check, Flame, Plus, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { cn, toDateKey } from "@/lib/utils";
-import { Button, Card, EmptyState, Skeleton, toast } from "@/components/ui";
+import { Button, EmptyState, Skeleton, toast } from "@/components/ui";
 import { WidgetShell } from "./widget-shell";
 import { StreakDialog } from "./streak-dialog";
 import type { Streak } from "./streak-types";
@@ -71,93 +71,71 @@ export function StreaksSection() {
 
   return (
     <WidgetShell title="Rachas" icon={Flame}>
-      <div className="mb-3 flex justify-end">
-        <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(true)}>
-          <Plus className="mr-1 h-4 w-4" />
-          Nueva racha
-        </Button>
-      </div>
-
       {error ? (
         <p className="text-xs text-danger">{error}</p>
       ) : streaks === null ? (
-        <div className="grid gap-3">
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="h-32 w-full" />
+        <div className="space-y-2">
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
         </div>
       ) : streaks.length === 0 ? (
         <EmptyState
           icon={Flame}
           title="Aún no tienes rachas"
-          description="Crea una para llevar la cuenta de un hábito: gym, leer, lo que quieras."
+          description="Crea una para llevar la cuenta de un hábito."
+          className="py-4"
         />
       ) : (
-        <div className="grid gap-3">
+        <ul className="space-y-1.5">
           {streaks.map((s) => (
-            <Card key={s.id} className="group relative overflow-hidden p-4">
-              <span
-                className="absolute inset-y-0 left-0 w-1"
-                style={{ backgroundColor: s.color }}
+            <li
+              key={s.id}
+              className="group flex items-center gap-2.5 rounded-lg py-1.5 pl-2.5 pr-2"
+              style={{ backgroundColor: `color-mix(in srgb, ${s.color} 13%, transparent)` }}
+              title={`${STATUS_LABEL[s.status]} · mejor racha ${s.best}`}
+            >
+              <Flame
+                className={cn("h-4 w-4 shrink-0", s.current === 0 && "opacity-40")}
+                style={{ color: s.color }}
                 aria-hidden
               />
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-text">{s.name}</p>
-                  <p className="text-[11px] text-text-3">
-                    {s.mode === "daily" ? "Diaria" : "Día sí, día no"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label={`Eliminar racha ${s.name}`}
-                  onClick={() => remove(s)}
-                  className="text-text-3 opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <span className="min-w-0 flex-1 truncate text-sm text-text">{s.name}</span>
 
-              <div className="mt-3 flex items-end gap-2">
-                <Flame
-                  className={cn("h-7 w-7", s.current === 0 && "opacity-30")}
-                  style={{ color: s.color }}
-                  aria-hidden
-                />
-                <p className="font-mono text-3xl leading-none tabular-nums text-text">
-                  {s.current}
-                </p>
-                <p className="pb-0.5 text-xs text-text-3">
-                  {s.current === 1 ? "cumplimiento" : "cumplimientos"} · mejor {s.best}
-                </p>
-              </div>
+              <button
+                type="button"
+                aria-label={`Eliminar racha ${s.name}`}
+                onClick={() => remove(s)}
+                className="text-text-3 opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
 
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    "text-xs",
-                    s.status === "due" && "text-warning",
-                    s.status === "lost" && "text-danger",
-                    s.status === "done" && "text-success",
-                    (s.status === "rest" || s.status === "new") && "text-text-3"
-                  )}
-                >
-                  {STATUS_LABEL[s.status]}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={s.doneToday ? "secondary" : "default"}
-                  disabled={busyId === s.id}
-                  onClick={() => toggle(s)}
-                >
-                  <Check className="mr-1 h-3.5 w-3.5" />
-                  {s.doneToday ? "Deshacer" : "Hecho hoy"}
-                </Button>
-              </div>
-            </Card>
+              <span className="w-6 shrink-0 text-right font-mono text-sm tabular-nums text-text-2">{s.current}</span>
+
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={s.doneToday}
+                aria-label={`${s.doneToday ? "Deshacer" : "Marcar"} ${s.name} hoy`}
+                disabled={busyId === s.id}
+                onClick={() => toggle(s)}
+                className={cn(
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50",
+                  s.doneToday ? "border-transparent text-white" : "border-text-3/50 text-transparent hover:border-text"
+                )}
+                style={s.doneToday ? { backgroundColor: s.color } : undefined}
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
+
+      <Button type="button" size="sm" variant="ghost" className="-ml-2 mt-2" onClick={() => setCreating(true)}>
+        <Plus className="h-3.5 w-3.5" />
+        Nueva racha
+      </Button>
 
       <StreakDialog
         open={creating}

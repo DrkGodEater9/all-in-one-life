@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { Header } from "@/components/layout/Header";
 import { usePathname } from "next/navigation";
+import { ModulePrefsProvider } from "@/components/layout/ModulePrefs";
 import { cn } from "@/lib/utils";
 
 export interface AppShellProps {
@@ -35,6 +36,7 @@ export function AppShell({ children }: AppShellProps) {
   }, []);
 
   return (
+    <ModulePrefsProvider>
     <div className="min-h-screen min-h-[100dvh] bg-bg text-text">
       <Sidebar collapsed={collapsed} onToggle={toggle} />
       <main
@@ -48,6 +50,7 @@ export function AppShell({ children }: AppShellProps) {
       </main>
       <BottomNav />
     </div>
+    </ModulePrefsProvider>
   );
 }
 

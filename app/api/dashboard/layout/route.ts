@@ -2,28 +2,48 @@ import { z } from "zod";
 import { withAuth } from "@/lib/auth";
 import { ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
+import { MODULE_IDS, sanitizeHidden } from "@/lib/modules";
 
+const moduleList = z.array(z.enum(MODULE_IDS as [string, ...string[]])).max(MODULE_IDS.length);
 const ids = z.array(z.string().trim().min(1).max(40)).max(60);
 
-const bodySchema = z.object({
-  columns: z.array(ids).max(3),
-  order: ids,
-});
+/** Todo opcional: cada parte (acomodo del tablero, módulos ocultos) se guarda por separado. */
+const bodySchema = z
+  .object({
+    columns: z.array(ids).max(3),
+    order: ids,
+    hidden: moduleList,
+    hiddenWidgets: moduleList,
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nada que guardar" });
 
-/** GET /api/dashboard/layout — el acomodo guardado, o null si nunca lo cambió. */
-export const GET = withAuth(async () => {
-  const row = await prisma.dashboardLayout.findFirst();
-  return ok(row ? { columns: row.columns, order: row.order } : null);
-});
+function dto(row: { columns: unknown; order: unknown; hidden: unknown; hiddenWidgets: unknown } | null) {
+  return row
+    ? {
+        columns: row.columns,
+        order: row.order,
+        hidden: sanitizeHidden(row.hidden),
+        hiddenWidgets: sanitizeHidden(row.hiddenWidgets),
+      }
+    : null;
+}
 
-/** PUT /api/dashboard/layout — guarda (reemplaza) el acomodo del usuario. */
+/** GET /api/dashboard/layout — acomodo del tablero, módulos y widgets ocultos, o null si nunca los cambió. */
+export const GET = withAuth(async () => ok(dto(await prisma.dashboardLayout.findFirst())));
+
+/** PUT /api/dashboard/layout — guarda solo las partes enviadas. */
 export const PUT = withAuth(async ({ req }) => {
-  const { columns, order } = bodySchema.parse(await req.json());
+  const data = bodySchema.parse(await req.json());
+  const patch = {
+    ...data,
+    ...(data.hidden && { hidden: [...new Set(data.hidden)] }),
+    ...(data.hiddenWidgets && { hiddenWidgets: [...new Set(data.hiddenWidgets)] }),
+  };
+
   const existing = await prisma.dashboardLayout.findFirst({ select: { id: true } });
-  if (existing) {
-    await prisma.dashboardLayout.update({ where: { id: existing.id }, data: { columns, order } });
-  } else {
-    await prisma.dashboardLayout.create({ data: { columns, order } });
-  }
-  return ok({ columns, order });
+  const row = existing
+    ? await prisma.dashboardLayout.update({ where: { id: existing.id }, data: patch })
+    : await prisma.dashboardLayout.create({ data: patch });
+  return ok(dto(row));
 });

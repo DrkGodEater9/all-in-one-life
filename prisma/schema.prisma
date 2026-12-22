@@ -906,5 +906,10 @@ model DashboardLayout {
   columns   Json     @default("[]")
   /// Celular: lista plana de ids de cards en orden
   order     Json     @default("[]")
+  /// Módulos que el usuario apagó en Configuración (ids: 'medications', 'gym'…).
+  /// Desaparecen del menú y del tablero; los datos no se tocan.
+  hidden    Json     @default("[]")
+  /// Módulos que siguen activos pero cuya card del Home el usuario apagó.
+  hiddenWidgets Json @default("[]")
   updatedAt DateTime @updatedAt
 }

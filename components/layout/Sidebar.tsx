@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useModulePrefs } from "@/components/layout/ModulePrefs";
 
 export interface NavItem {
   href: string;
@@ -55,6 +56,15 @@ export const SETTINGS_ITEM: NavItem = {
   label: "Configuración",
   icon: Settings,
 };
+
+/** Los items del menú sin los módulos que el usuario apagó (Home y Configuración nunca se ocultan). */
+export function useVisibleNavItems(): NavItem[] {
+  const { isHidden } = useModulePrefs();
+  return React.useMemo(
+    () => NAV_ITEMS.filter((item) => item.href === "/" || !isHidden(item.href.slice(1))),
+    [isHidden]
+  );
+}
 
 /** `/` exige coincidencia exacta; el resto usa prefijo. */
 export function isNavItemActive(pathname: string | null, href: string) {
@@ -99,6 +109,7 @@ export interface SidebarProps {
 
 export function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
   const pathname = usePathname();
+  const items = useVisibleNavItems();
 
   return (
     <aside
@@ -123,7 +134,7 @@ export function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-3 py-2">
-        {NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           <NavLink
             key={item.href}
             item={item}

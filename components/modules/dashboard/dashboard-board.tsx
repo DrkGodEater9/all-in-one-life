@@ -24,6 +24,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { RotateCcw } from "lucide-react";
 import { api } from "@/lib/api";
+import { useModulePrefs } from "@/components/layout/ModulePrefs";
 import { Button, toast } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { BalanceWidget } from "./balance-widget";
@@ -201,6 +202,8 @@ function useIsWide() {
 
 export function DashboardBoard() {
   const wide = useIsWide();
+  const { isWidgetHidden } = useModulePrefs();
+  const visible = (ids: string[]) => ids.filter((id) => !isWidgetHidden(id));
   const [columns, setColumns] = React.useState<string[][]>(DEFAULT_COLUMNS);
   const [order, setOrder] = React.useState<string[]>(DEFAULT_ORDER);
   const [activeId, setActiveId] = React.useState<string | null>(null);
@@ -376,7 +379,7 @@ export function DashboardBoard() {
         >
           <div className="grid grid-cols-3 items-stretch gap-4">
             {columns.map((items, i) => (
-              <Column key={i} id={`col-${i}`} items={items} />
+              <Column key={i} id={`col-${i}`} items={visible(items)} />
             ))}
           </div>
           {overlay}
@@ -389,9 +392,9 @@ export function DashboardBoard() {
           onDragEnd={onDragEndMobile}
           onDragCancel={() => setActiveId(null)}
         >
-          <SortableContext items={order} strategy={verticalListSortingStrategy}>
+          <SortableContext items={visible(order)} strategy={verticalListSortingStrategy}>
             <div className="flex flex-col gap-4">
-              {order.map((id) => (
+              {visible(order).map((id) => (
                 <SortableCard key={id} id={id} />
               ))}
             </div>
