@@ -47,6 +47,19 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        {/*
+          Favicon fijo en el <head> del layout raíz, fuera del API de metadata.
+          Con `app/icon.svg` o `metadata.icons`, Next re-escribe esas etiquetas
+          en cada navegación entre páginas con su propio `metadata` (cada
+          módulo tiene el suyo) y el navegador termina mostrando la pestaña sin
+          ícono. Estas etiquetas las renderiza solo el layout, que no se
+          vuelve a montar al navegar.
+        */}
+        <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+        <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
+        <link rel="shortcut icon" href="/icons/icon-192.png" />
+      </head>
       <body>
         <ThemeProvider
           attribute="class"
