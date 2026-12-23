@@ -3,14 +3,14 @@
 import * as React from "react";
 import { Check, ChevronLeft, ChevronRight, Pill, RotateCcw, SkipForward } from "lucide-react";
 import { api } from "@/lib/api";
+import { minutesInZone } from "@/lib/tz";
 import { cn } from "@/lib/utils";
 import { Badge, Button, EmptyState, Progress, Skeleton, toast } from "@/components/ui";
 import { COLOR_HEX, FORM_LABEL, addDays } from "./schedule";
 import { errorText, todayKey, type DoseStatus, type TodayDose, type TodayResponse, type UpcomingMed } from "./types";
 
 function minutesNow() {
-  const n = new Date();
-  return n.getHours() * 60 + n.getMinutes();
+  return minutesInZone();
 }
 
 function toMinutes(time: string) {

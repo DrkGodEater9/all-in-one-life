@@ -1,5 +1,6 @@
 import { withAuth } from "@/lib/auth";
 import { ok } from "@/lib/http";
+import { todayKey } from "@/lib/tz";
 import { prisma } from "@/lib/db";
 import {
   addDays,
@@ -13,8 +14,8 @@ import { dateKeySchema, queryObject } from "../_lib";
 const UPCOMING_LIMIT_DAYS = 60;
 
 /**
- * GET /api/medications/today?date=YYYY-MM-DD (por defecto, hoy en UTC; el
- * frontend siempre manda su fecha local).
+ * GET /api/medications/today?date=YYYY-MM-DD (por defecto, hoy en
+ * America/Bogota).
  *
  * - `doses`: cada toma que toca ese día, con su estado. Si ya marcaste una toma
  *   y luego cambiaste la pauta, esa marca sigue apareciendo (`extra: true`)
@@ -24,7 +25,7 @@ const UPCOMING_LIMIT_DAYS = 60;
  */
 export const GET = withAuth(async ({ searchParams }) => {
   const q = queryObject(searchParams);
-  const date = dateKeySchema.parse(q.date ?? new Date().toISOString().slice(0, 10));
+  const date = dateKeySchema.parse(q.date ?? todayKey());
 
   const meds = await prisma.medication.findMany({ orderBy: { id: "asc" } });
   const logs = await prisma.medicationLog.findMany({ where: { date } });

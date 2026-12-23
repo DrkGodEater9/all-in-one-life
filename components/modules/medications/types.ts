@@ -50,10 +50,8 @@ export interface TodayResponse {
   upcoming: UpcomingMed[];
 }
 
-export function todayKey() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
+/** Hoy en la zona horaria de la app (America/Bogota), no la del navegador ni UTC. */
+export { todayKey } from "@/lib/tz";
 
 export function errorText(e: unknown) {
   return e instanceof Error && e.message ? e.message : "Inténtalo de nuevo";

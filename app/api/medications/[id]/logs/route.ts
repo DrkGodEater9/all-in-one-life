@@ -1,7 +1,8 @@
 import { withAuth } from "@/lib/auth";
 import { badRequest, notFound, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { addDays, dueOn, type Phase } from "@/components/modules/medications/schedule";
+import { todayKey } from "@/lib/tz";
+import { dueOn, type Phase } from "@/components/modules/medications/schedule";
 import { dateKeySchema, logBodySchema, parseId, queryObject, timeSchema } from "../../_lib";
 
 async function getMedication(id: number) {
@@ -16,8 +17,8 @@ export const POST = withAuth<{ id: string }>(async ({ params, req }) => {
   const { date, time, status } = logBodySchema.parse(await req.json());
   const med = await getMedication(medicationId);
 
-  // Un día de margen por las zonas horarias (el cliente manda su fecha local).
-  if (date > addDays(new Date().toISOString().slice(0, 10), 1)) {
+  // "Hoy" se calcula en America/Bogota, no en UTC.
+  if (date > todayKey()) {
     throw badRequest("No puedes registrar una toma de un día futuro");
   }
   const due = dueOn(
