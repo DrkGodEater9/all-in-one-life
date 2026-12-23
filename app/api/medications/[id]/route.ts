@@ -1,7 +1,9 @@
 import { withAuth } from "@/lib/auth";
 import { notFound, ok } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { emptyToNull, medicationBodySchema, parseId } from "../_lib";
+import { emptyToNull, medicationBodySchema, medicationData, parseId } from "../_lib";
+import { assertRefs } from "../_server";
+import type { StartAfter } from "@/components/modules/medications/schedule";
 
 const patchSchema = medicationBodySchema
   .partial()
@@ -25,20 +27,10 @@ export const PATCH = withAuth<{ id: string }>(async ({ params, req }) => {
   const id = parseId(params.id);
   const d = patchSchema.parse(await req.json());
   await assertExists(id);
+  await assertRefs(id, { startAfter: d.startAfter as StartAfter | null | undefined, prescriptionId: d.prescriptionId });
   const med = await prisma.medication.update({
     where: { id },
-    data: {
-      ...(d.name !== undefined && { name: d.name }),
-      ...(d.dose !== undefined && { dose: emptyToNull(d.dose) }),
-      ...(d.form !== undefined && { form: d.form }),
-      ...(d.color !== undefined && { color: d.color }),
-      ...(d.startDate !== undefined && { startDate: d.startDate }),
-      ...(d.repeat !== undefined && { repeat: d.repeat }),
-      ...(d.active !== undefined && { active: d.active }),
-      ...(d.instructions !== undefined && { instructions: emptyToNull(d.instructions) }),
-      ...(d.notes !== undefined && { notes: emptyToNull(d.notes) }),
-      ...(d.phases !== undefined && { phases: d.phases }),
-    },
+    data: medicationData(d, emptyToNull),
   });
   return ok(med);
 });

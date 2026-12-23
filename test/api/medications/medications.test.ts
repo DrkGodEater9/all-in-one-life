@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { GET as LIST, POST as CREATE } from "@/app/api/medications/route";
 import { PATCH as PATCH_ONE, DELETE as DELETE_ONE } from "@/app/api/medications/[id]/route";
 import { GET as TODAY } from "@/app/api/medications/today/route";
@@ -78,6 +78,10 @@ describe("crear / editar", () => {
 });
 
 describe("GET /api/medications/today", () => {
+  beforeEach(() => {
+    prismaMock.prescription.findMany.mockResolvedValue([]);
+  });
+
   it("calcula tomas, estado y marcas huérfanas", async () => {
     prismaMock.medication.findMany.mockResolvedValue([med]);
     prismaMock.medicationLog.findMany.mockResolvedValue([
@@ -111,6 +115,9 @@ describe("GET /api/medications/today", () => {
 });
 
 describe("marcar tomas", () => {
+  beforeEach(() => {
+    prismaMock.medication.findMany.mockImplementation(async () => [await prismaMock.medication.findUnique()].filter(Boolean));
+  });
   const log = (b: unknown) => post(LOG, "/api/medications/1/logs", b, { id: "1" });
 
   it("marca una toma programada", async () => {

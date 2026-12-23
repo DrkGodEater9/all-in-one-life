@@ -11,7 +11,7 @@
  *    versiones anteriores.
  */
 
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const STATIC_CACHE = `personal-os-static-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -86,5 +86,53 @@ self.addEventListener("fetch", (event) => {
       if (response.ok) cache.put(request, response.clone());
       return response;
     })
+  );
+});
+
+/**
+ * Botones de las notificaciones de medicamentos: "Tomada" y "Posponer".
+ * Llaman a la API del propio origen (con la sesión) y avisan a la app abierta.
+ */
+function nowInBogota() {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date())) {
+    p[x.type] = x.value;
+  }
+  return { h: Number(p.hour), m: Number(p.minute) };
+}
+
+function addMinutesHM(minutes) {
+  const { h, m } = nowInBogota();
+  const total = (h * 60 + m + minutes) % (24 * 60);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+self.addEventListener("notificationclick", (event) => {
+  const data = event.notification.data || {};
+  event.notification.close();
+  const action = event.action;
+  if (!data.medicationId || (action !== "taken" && action !== "snooze")) {
+    event.waitUntil(self.clients.openWindow("/medications"));
+    return;
+  }
+  const body =
+    action === "taken"
+      ? { date: data.date, time: data.time, status: "taken" }
+      : { date: data.date, time: data.time, status: "snoozed", snoozedUntil: addMinutesHM(data.snoozeMinutes || 10) };
+  event.waitUntil(
+    fetch(`/api/medications/${data.medicationId}/logs`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+      .then(() => self.clients.matchAll({ type: "window" }))
+      .then((clients) => clients.forEach((c) => c.postMessage({ type: "medication-logged" })))
+      .catch(() => self.clients.openWindow("/medications"))
   );
 });

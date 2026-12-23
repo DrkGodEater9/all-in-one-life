@@ -63,6 +63,8 @@ const ROOT_MODELS = new Set([
   "JobApplication",
   "Hackathon",
   "Medication",
+  "Prescription",
+  "MedicationSettings",
   "DashboardLayout",
   "PensumPlan",
   "PensumCourse",

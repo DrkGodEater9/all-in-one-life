@@ -182,11 +182,11 @@ export const API_CATALOG: ApiEndpoint[] = [
   }),
 
   // ── Medicamentos ───────────────────────
-  ...crud("medications", "/medications", { one: "medication", many: "medications" }, { one: "un medicamento con su pauta por fases (`phases`: días, cada cuántos días, horas)", many: "medicamentos, los activos primero" }, {
+  ...crud("medications", "/medications", { one: "medication", many: "medications" }, { one: "un medicamento con su pauta por fases (`phases`: duración en días, frecuencia `freq`, horas). Sin `startDate` queda sin iniciar: para iniciarlo ahora se hace PATCH con `startDate` de hoy", many: "medicamentos, los activos primero" }, {
     create: medicationBodySchema,
     patch: partial(medicationBodySchema),
   }),
-  { name: "get_medications_today", module: "medications", method: "GET", path: "/medications/today", summary: "Tomas que tocan en un día (por defecto hoy) con su estado `pending|taken|skipped`, y próximas tomas.", query: z.object({ date: medDateSchema.optional() }) },
-  { name: "log_medication_dose", module: "medications", method: "POST", path: "/medications/{id}/logs", summary: "Marca una toma programada como tomada u omitida.", body: logBodySchema },
+  { name: "get_medications_today", module: "medications", method: "GET", path: "/medications/today", summary: "Tomas que tocan en un día (por defecto hoy) con su estado `pending|taken|skipped|snoozed`, avisos, alertas de fórmulas y próximas tomas.", query: z.object({ date: medDateSchema.optional() }) },
+  { name: "log_medication_dose", module: "medications", method: "POST", path: "/medications/{id}/logs", summary: "Marca una toma programada como tomada, omitida o pospuesta (`snoozed` + `snoozedUntil`).", body: logBodySchema },
   { name: "unlog_medication_dose", module: "medications", method: "DELETE", path: "/medications/{id}/logs", summary: "Deshace la marca de una toma.", query: z.object({ date: medDateSchema, time: medTimeSchema }) },
 ];

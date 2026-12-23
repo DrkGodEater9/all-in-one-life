@@ -50,3 +50,6 @@ docs/coursera-cursos.json
 docs/experta-cursos.json
 docs/flyrank-cursos.json
 docs/unicartagena-datos-abiertos-ia.json
+
+# Respaldos locales de datos
+/backups/

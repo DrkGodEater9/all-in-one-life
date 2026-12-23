@@ -1,49 +1,53 @@
 import { withAuth } from "@/lib/auth";
 import { ok } from "@/lib/http";
-import { todayKey } from "@/lib/tz";
 import { prisma } from "@/lib/db";
+import { todayKey } from "@/lib/tz";
 import {
   addDays,
   dueOn,
   nextDueDate,
+  START_ERROR_LABEL,
   type Phase,
-  type ScheduleMed,
 } from "@/components/modules/medications/schedule";
+import {
+  estimateSupply,
+  prescriptionAlerts,
+  supplyAlert,
+  type MedAlert,
+} from "@/components/modules/medications/alerts";
 import { dateKeySchema, queryObject } from "../_lib";
+import { loadSchedules } from "../_server";
 
 const UPCOMING_LIMIT_DAYS = 60;
 
 /**
- * GET /api/medications/today?date=YYYY-MM-DD (por defecto, hoy en
- * America/Bogota).
+ * GET /api/medications/today?date=YYYY-MM-DD (por defecto, hoy en America/Bogota)
  *
- * - `doses`: cada toma que toca ese día, con su estado. Si ya marcaste una toma
- *   y luego cambiaste la pauta, esa marca sigue apareciendo (`extra: true`)
- *   para que el historial no se pierda.
- * - `upcoming`: medicamentos activos que ese día no tienen toma, con su
- *   próxima fecha (hasta 60 días), para saber qué viene.
+ * - `doses`: cada toma que toca ese día, con su estado, hora real y avisos. Si
+ *   ya marcaste una toma y luego cambiaste la pauta, esa marca sigue
+ *   apareciendo (`extra: true`) para que el historial no se pierda.
+ * - `alternates`: productos para intercalar los días que el principal no toca.
+ * - `upcoming`: medicamentos que ese día no tienen toma, con su próxima fecha.
+ * - `notStarted`: medicamentos sin iniciar (para el botón "Iniciar ahora").
+ * - `alerts`: fórmulas por vencer, controles próximos y tubos por acabarse.
  */
 export const GET = withAuth(async ({ searchParams }) => {
   const q = queryObject(searchParams);
-  const date = dateKeySchema.parse(q.date ?? todayKey());
+  const today = todayKey();
+  const date = dateKeySchema.parse(q.date ?? today);
 
-  const meds = await prisma.medication.findMany({ orderBy: { id: "asc" } });
+  const { entries, settings, ctx } = await loadSchedules();
   const logs = await prisma.medicationLog.findMany({ where: { date } });
   const logByKey = new Map(logs.map((l) => [`${l.medicationId}|${l.time}`, l]));
 
-  const asSchedule = (m: (typeof meds)[number]): ScheduleMed => ({
-    startDate: m.startDate,
-    repeat: m.repeat,
-    active: m.active,
-    phases: m.phases as unknown as Phase[],
-  });
-
   const doses: Array<Record<string, unknown> & { time: string; name: string }> = [];
   const upcoming: Array<{ medicationId: number; name: string; color: string; nextDate: string }> = [];
+  const alternates: Array<{ medicationId: number; name: string; color: string; use: string; bodyZone: string | null }> = [];
+  const notStarted: Array<{ medicationId: number; name: string; color: string; waiting: string | null }> = [];
 
-  for (const m of meds) {
+  for (const { med: m, res, sched } of entries) {
     const phases = m.phases as unknown as Phase[];
-    const due = dueOn(asSchedule(m), date);
+    const due = dueOn(sched, date, ctx);
     const scheduled = new Set(due?.times ?? []);
 
     const base = {
@@ -52,7 +56,18 @@ export const GET = withAuth(async ({ searchParams }) => {
       form: m.form,
       color: m.color,
       instructions: m.instructions,
+      bodyZone: m.bodyZone,
+      doseUnit: m.doseUnit,
+      warnings: (m.warnings as unknown as string[]) ?? [],
       phaseCount: phases.length,
+    };
+    const statusOf = (time: string) => {
+      const l = logByKey.get(`${m.id}|${time}`);
+      return {
+        status: l?.status ?? "pending",
+        actualTime: l?.actualTime ?? null,
+        snoozedUntil: l?.snoozedUntil ?? null,
+      };
     };
 
     if (due) {
@@ -67,7 +82,7 @@ export const GET = withAuth(async ({ searchParams }) => {
           phaseDays: due.phaseDays,
           dayOfCourse: due.dayOfCourse,
           extra: false,
-          status: logByKey.get(`${m.id}|${time}`)?.status ?? "pending",
+          ...statusOf(time),
         });
       }
     }
@@ -85,18 +100,50 @@ export const GET = withAuth(async ({ searchParams }) => {
         phaseDays: null,
         dayOfCourse: 0,
         extra: true,
-        status: l.status,
+        ...statusOf(l.time),
       });
     }
 
-    if (m.active && !due) {
-      const from = addDays(date, 1);
-      const next = nextDueDate(asSchedule(m), from, UPCOMING_LIMIT_DAYS);
-      if (next) upcoming.push({ medicationId: m.id, name: m.name, color: m.color, nextDate: next });
+    const started = Boolean(sched.startDate);
+    if (m.active && !started && !res?.dependent) {
+      notStarted.push({ medicationId: m.id, name: m.name, color: m.color, waiting: null });
+    } else if (m.active && !started && res?.dependent) {
+      notStarted.push({
+        medicationId: m.id,
+        name: m.name,
+        color: m.color,
+        waiting: res.error ? START_ERROR_LABEL[res.error] : "Espera a otro medicamento",
+      });
     }
+
+    if (m.active && started && !due) {
+      const next = nextDueDate(sched, addDays(date, 1), UPCOMING_LIMIT_DAYS, ctx);
+      if (next) upcoming.push({ medicationId: m.id, name: m.name, color: m.color, nextDate: next });
+      // Días que no toca el principal: se usa el producto para intercalar.
+      const courseRunning = !sched.pausedUntil || date > sched.pausedUntil;
+      if (m.alternateWith && courseRunning && sched.startDate && date >= sched.startDate) {
+        alternates.push({
+          medicationId: m.id,
+          name: m.name,
+          color: m.color,
+          use: m.alternateWith,
+          bodyZone: m.bodyZone,
+        });
+      }
+    }
+  }
+
+  // Alertas (siempre respecto a hoy real, no al día que se está viendo).
+  const alerts: MedAlert[] = [];
+  const prescriptions = await prisma.prescription.findMany();
+  for (const p of prescriptions) alerts.push(...prescriptionAlerts(p, today));
+  for (const { med: m, sched } of entries) {
+    if (!m.active || m.quantity == null) continue;
+    const a = supplyAlert(m.name, m.id, estimateSupply(sched, m.quantity, m.perDose ?? 1, today, ctx));
+    if (a) alerts.push(a);
   }
 
   doses.sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
   upcoming.sort((a, b) => a.nextDate.localeCompare(b.nextDate) || a.name.localeCompare(b.name));
-  return ok({ date, doses, upcoming });
+  return ok({ date, doses, upcoming, alternates, notStarted, alerts, settings });
 });

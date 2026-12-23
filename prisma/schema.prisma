@@ -861,18 +861,39 @@ model Medication {
   dose      String?  // "500 mg", "1 pastilla", "5 ml"…
   form      String   @default("pastilla")
   color     String   @default("blue")
-  /// 'YYYY-MM-DD': día 1 de la pauta
-  startDate String
+  /// 'YYYY-MM-DD': día 1 de la pauta. null = aún sin iniciar (se arranca con el
+  /// botón "Iniciar ahora", que pone hoy en America/Bogota).
+  startDate String?
+  /// 'HH:MM': desde qué hora cuenta el día 1 (al iniciar ahora, la hora actual)
+  startTime String?
+  /// Empieza solo cuando otro medicamento llega a una fase o termina:
+  /// { medicationId, phase: number | null } (null = cuando termine)
+  startAfter Json?
+  /// 'YYYY-MM-DD': pausa temporal; no toca hasta esa fecha (inclusive)
+  pausedUntil String?
   /// Si es true, al terminar la última fase vuelve a empezar la primera
   repeat    Boolean  @default(false)
   active    Boolean  @default(true)
   /// "con comida", "en ayunas", para qué es…
   instructions String?
   notes     String?
+  /// Unidad de la dosis: atomizaciones, gotas, aplicación, lavado…
+  doseUnit  String?
+  /// Zona del cuerpo (tópicos, sprays, champús)
+  bodyZone  String?
+  /// Producto que se usa los días que este no toca (ej: "Dove")
+  alternateWith String?
+  /// Recomendaciones y restricciones que salen junto a la toma
+  warnings  Json     @default("[]")
+  /// Cantidad entregada (en las mismas unidades que `perDose`) y gasto por toma
+  quantity  Float?
+  perDose   Float?
+  prescriptionId Int?
   phases    Json     @default("[]")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  prescription Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
   logs MedicationLog[]
 
   @@index([userId])
@@ -886,13 +907,49 @@ model MedicationLog {
   date         String
   /// 'HH:MM', la hora programada de la toma
   time         String
-  status       String   @default("taken") // 'taken' | 'skipped'
+  status       String   @default("taken") // 'taken' | 'skipped' | 'snoozed'
+  /// 'HH:MM' real en que se tomó (America/Bogota)
+  actualTime   String?
+  /// 'HH:MM' hasta cuando se pospuso (status 'snoozed')
+  snoozedUntil String?
   loggedAt     DateTime @default(now())
 
   medication Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
 
   @@unique([medicationId, date, time])
   @@index([date])
+}
+
+/// Fórmula médica: agrupa medicamentos y controla vigencia y control.
+model Prescription {
+  id        Int      @id @default(autoincrement())
+  userId    String   @default("")
+  doctor    String?
+  center    String?
+  /// 'YYYY-MM-DD' en que se expidió
+  issuedDate String
+  /// Días de vigencia de la fórmula (normalmente 60)
+  validDays Int      @default(60)
+  /// 'YYYY-MM-DD' de la cita de control
+  controlDate String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  medications Medication[]
+
+  @@index([userId])
+}
+
+/// Ajustes del módulo: momentos del día y recordatorios. Una fila por usuario.
+model MedicationSettings {
+  id        Int      @id @default(autoincrement())
+  userId    String   @unique @default("")
+  /// { wake, breakfast, lunch, dinner, bed } en 'HH:MM'
+  moments   Json     @default("{}")
+  snoozeMinutes Int  @default(10)
+  remindersOn Boolean @default(false)
+  updatedAt DateTime @updatedAt
 }
 
 // ── Tablero del Home ──────────────────────────────────────────────────────
