@@ -28,7 +28,9 @@ export function NumInput({
       inputMode={step < 1 ? "decimal" : "numeric"}
       min={min}
       max={max}
-      step={step}
+      // Con decimales usamos "any": el navegador valida (valor - min) múltiplo de step,
+      // y con min=0.1 y step=0.5 solo dejaba 0.6, 1.1… (el 1 no se podía guardar).
+      step={step < 1 ? "any" : step}
       value={text}
       onChange={(e) => {
         setText(e.target.value);
