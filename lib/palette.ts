@@ -26,25 +26,25 @@ export const PALETTES: readonly PaletteInfo[] = [
   {
     id: "clasico",
     name: "Clásica",
-    description: "La de siempre: gris oscuro con acento violeta, sin fondo aurora.",
+    description: "El diseño de siempre: Home en 3 columnas, gris oscuro y acento violeta.",
     preview: { bg: "#0f0f11", blobs: ["#17171a", "#1f1f24", "#17171a"], accent: "#7c6af7", onAccent: "#ffffff" },
   },
   {
     id: "atardecer",
     name: "Atardecer",
-    description: "Azul noche con coral y magenta. Cálida y personal.",
+    description: "Bento con vidrio líquido. Azul noche con coral y magenta; cálida y personal.",
     preview: { bg: "#0e1020", blobs: ["#ff7a59", "#c2457f", "#3b4fd9"], accent: "#ffb48a", onAccent: "#1a0f0a" },
   },
   {
     id: "oceano",
     name: "Océano profundo",
-    description: "Azul marino con azul cielo e índigo. La más tranquila.",
+    description: "Bento con vidrio líquido. Azul marino con azul cielo e índigo; la más tranquila.",
     preview: { bg: "#0a1224", blobs: ["#3aa0ff", "#4a5bd9", "#1f7aa8"], accent: "#8cc8ff", onAccent: "#07121f" },
   },
   {
     id: "ciruela",
     name: "Ciruela y ámbar",
-    description: "Ciruela oscuro con magenta y ámbar. La más dramática.",
+    description: "Bento con vidrio líquido. Ciruela oscuro con magenta y ámbar; la más dramática.",
     preview: { bg: "#17101f", blobs: ["#5a2a6e", "#b83a7a", "#f0a23b"], accent: "#ffc15e", onAccent: "#1f1405" },
   },
 ] as const;

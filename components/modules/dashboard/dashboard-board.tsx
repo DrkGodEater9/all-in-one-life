@@ -17,6 +17,7 @@ import {
 import {
   SortableContext,
   arrayMove,
+  rectSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -25,6 +26,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { RotateCcw } from "lucide-react";
 import { api } from "@/lib/api";
 import { useModulePrefs } from "@/components/layout/ModulePrefs";
+import { usePalette } from "@/components/modules/settings/use-palette";
 import { Button, toast } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { BalanceWidget } from "./balance-widget";
@@ -72,6 +74,17 @@ const DEFAULT_COLUMNS: string[][] = [
   ["streaks", "projects", "hackathons", "pensum"],
 ];
 const DEFAULT_ORDER = DEFAULT_COLUMNS.flatMap((c) => c);
+
+/**
+ * Estilos con diseño bento (todas las paletas menos la clásica): una sola rejilla
+ * en la que las cards grandes ocupan 2 columnas. Usa el mismo orden que el
+ * celular (`order`), no las 3 columnas de la clásica.
+ */
+const BENTO_SPAN: Record<string, string> = {
+  finance: "sm:col-span-2",
+  medications: "sm:col-span-2",
+  projects: "sm:col-span-2",
+};
 
 const KEY_DESKTOP = "dashboard-columns-v1";
 const KEY_MOBILE = "dashboard-order-v1";
@@ -135,7 +148,7 @@ function sanitizeOrder(input: unknown): string[] {
 
 // ── Una card arrastrable ─────────────────────────────────────────────────
 
-function SortableCard({ id }: { id: string }) {
+function SortableCard({ id, bento = false }: { id: string; bento?: boolean }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id });
   const { Component } = WIDGETS[id];
@@ -148,7 +161,7 @@ function SortableCard({ id }: { id: string }) {
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("min-w-0", isDragging && "opacity-40")}
+      className={cn("min-w-0", bento && BENTO_SPAN[id], isDragging && "opacity-40")}
     >
       <DragHandleContext.Provider value={handle}>
         <Component />
@@ -202,6 +215,8 @@ function useIsWide() {
 
 export function DashboardBoard() {
   const wide = useIsWide();
+  const { palette, hydrated: paletteReady } = usePalette();
+  const bento = palette !== "clasico";
   const { isWidgetHidden } = useModulePrefs();
   const visible = (ids: string[]) => ids.filter((id) => !isWidgetHidden(id));
   const [columns, setColumns] = React.useState<string[][]>(DEFAULT_COLUMNS);
@@ -362,12 +377,29 @@ export function DashboardBoard() {
         </Button>
       </div>
 
-      {wide === null ? (
+      {wide === null || !paletteReady ? (
         <div className="grid gap-4 lg:grid-cols-3" aria-hidden>
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-40 rounded-xl border border-border bg-surface" />
           ))}
         </div>
+      ) : bento ? (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEndMobile}
+          onDragCancel={() => setActiveId(null)}
+        >
+          <SortableContext items={visible(order)} strategy={rectSortingStrategy}>
+            <div className="grid grid-cols-1 gap-4 [grid-auto-flow:dense] sm:grid-cols-2 min-[1100px]:grid-cols-4">
+              {visible(order).map((id) => (
+                <SortableCard key={id} id={id} bento />
+              ))}
+            </div>
+          </SortableContext>
+          {overlay}
+        </DndContext>
       ) : wide ? (
         <DndContext
           sensors={sensors}

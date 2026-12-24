@@ -43,14 +43,15 @@ export function PaletteSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Paleta</CardTitle>
+        <CardTitle>Estilo</CardTitle>
         <CardDescription>
-          Cambia el fondo aurora, los bloques de vidrio y el color de los botones. En el tema claro solo cambia
-          el color de acento. Se guarda en este navegador.
+          La clásica es el diseño de siempre. Las otras tres cambian el Home a bloques bento de distinto tamaño,
+          con vidrio líquido sobre un fondo aurora y botones a juego (solo en tema oscuro; en claro cambia el
+          acento). Se guarda en este navegador.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div role="radiogroup" aria-label="Paleta" className="grid gap-3 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="Estilo" className="grid gap-3 sm:grid-cols-2">
           {PALETTES.map((p) => {
             const selected = hydrated && palette === p.id;
             return (
