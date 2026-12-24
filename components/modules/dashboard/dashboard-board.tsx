@@ -45,7 +45,7 @@ import {
   JobsWidget,
   PensumWidget,
 } from "./more-widgets";
-import { DragHandleContext } from "./widget-shell";
+import { DragHandleContext, SizeToggleContext } from "./widget-shell";
 
 /** Una card por módulo. El id es lo que se guarda en el orden del usuario. */
 const WIDGETS: Record<string, { label: string; Component: React.ComponentType }> = {
@@ -77,14 +77,18 @@ const DEFAULT_ORDER = DEFAULT_COLUMNS.flatMap((c) => c);
 
 /**
  * Estilos con diseño bento (todas las paletas menos la clásica): una sola rejilla
- * en la que las cards grandes ocupan 2 columnas. Usa el mismo orden que el
- * celular (`order`), no las 3 columnas de la clásica.
+ * de 3 columnas en la que cada card ocupa 1 o 2 (botón abajo a la derecha de la
+ * card). Usa el mismo orden que el celular (`order`), no las columnas de la clásica.
+ * Mientras el usuario no elija, Finanzas, Medicamentos y Proyectos ocupan 2.
  */
-const BENTO_SPAN: Record<string, string> = {
-  finance: "sm:col-span-2",
-  medications: "sm:col-span-2",
-  projects: "sm:col-span-2",
-};
+const DEFAULT_WIDE = ["finance", "medications", "projects"];
+const KEY_WIDE = "dashboard-wide-v1";
+
+/** Solo ids conocidos y sin repetir; cualquier otra cosa cae en los tamaños por defecto. */
+function sanitizeWide(input: unknown): string[] {
+  if (!Array.isArray(input)) return DEFAULT_WIDE;
+  return [...new Set(input.filter((id): id is string => typeof id === "string" && id in WIDGETS))];
+}
 
 const KEY_DESKTOP = "dashboard-columns-v1";
 const KEY_MOBILE = "dashboard-order-v1";
@@ -148,7 +152,17 @@ function sanitizeOrder(input: unknown): string[] {
 
 // ── Una card arrastrable ─────────────────────────────────────────────────
 
-function SortableCard({ id, bento = false }: { id: string; bento?: boolean }) {
+function SortableCard({
+  id,
+  bento = false,
+  wide = false,
+  onToggleWide,
+}: {
+  id: string;
+  bento?: boolean;
+  wide?: boolean;
+  onToggleWide?: () => void;
+}) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id });
   const { Component } = WIDGETS[id];
@@ -157,14 +171,21 @@ function SortableCard({ id, bento = false }: { id: string; bento?: boolean }) {
     [setActivatorNodeRef, attributes, listeners]
   );
 
+  const size = React.useMemo(
+    () => (bento && onToggleWide ? { wide, toggle: onToggleWide } : null),
+    [bento, wide, onToggleWide]
+  );
+
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("min-w-0", bento && BENTO_SPAN[id], isDragging && "opacity-40")}
+      className={cn("min-w-0", bento && wide && "sm:col-span-2", isDragging && "opacity-40")}
     >
       <DragHandleContext.Provider value={handle}>
-        <Component />
+        <SizeToggleContext.Provider value={size}>
+          <Component />
+        </SizeToggleContext.Provider>
       </DragHandleContext.Provider>
     </div>
   );
@@ -221,6 +242,7 @@ export function DashboardBoard() {
   const visible = (ids: string[]) => ids.filter((id) => !isWidgetHidden(id));
   const [columns, setColumns] = React.useState<string[][]>(DEFAULT_COLUMNS);
   const [order, setOrder] = React.useState<string[]>(DEFAULT_ORDER);
+  const [wideIds, setWideIds] = React.useState<string[]>(DEFAULT_WIDE);
   const [activeId, setActiveId] = React.useState<string | null>(null);
 
   // `dirty` solo se activa por acciones del usuario (soltar una card, restablecer),
@@ -239,10 +261,12 @@ export function DashboardBoard() {
     const localOrder = read(KEY_MOBILE);
     setColumns(sanitizeColumns(localCols));
     setOrder(sanitizeOrder(localOrder));
+    const localWide = read(KEY_WIDE);
+    setWideIds(sanitizeWide(localWide));
 
     let cancelled = false;
     api
-      .get<{ columns: unknown; order: unknown } | null>("/dashboard/layout")
+      .get<{ columns: unknown; order: unknown; wide?: unknown } | null>("/dashboard/layout")
       .then((remote) => {
         if (cancelled) return;
         if (remote) {
@@ -252,7 +276,13 @@ export function DashboardBoard() {
           setOrder(o);
           write(KEY_DESKTOP, c);
           write(KEY_MOBILE, o);
-        } else if (localCols || localOrder) {
+          // null/ausente = nunca eligió tamaños en la nube: se queda con lo local.
+          if (Array.isArray(remote.wide)) {
+            const w = sanitizeWide(remote.wide);
+            setWideIds(w);
+            write(KEY_WIDE, w);
+          }
+        } else if (localCols || localOrder || localWide) {
           // Había un orden guardado solo en este navegador: súbelo a la nube.
           markDirty();
         }
@@ -273,9 +303,10 @@ export function DashboardBoard() {
     if (!hydrated || !dirty.current) return;
     write(KEY_DESKTOP, columns);
     write(KEY_MOBILE, order);
+    write(KEY_WIDE, wideIds);
     const t = window.setTimeout(() => {
       dirty.current = false;
-      api.put("/dashboard/layout", { columns, order }).catch(() => {
+      api.put("/dashboard/layout", { columns, order, wide: wideIds }).catch(() => {
         toast({
           variant: "destructive",
           title: "No se pudo guardar el orden",
@@ -285,7 +316,7 @@ export function DashboardBoard() {
       });
     }, 600);
     return () => window.clearTimeout(t);
-  }, [columns, order, hydrated, saveTick]);
+  }, [columns, order, wideIds, hydrated, saveTick]);
 
   // Arrastrar solo desde el agarre (⋮⋮): así el resto de la card sigue
   // siendo clickable y, en celular, el scroll no se confunde con un arrastre.
@@ -358,10 +389,16 @@ export function DashboardBoard() {
     setOrder((prev) => arrayMove(prev, prev.indexOf(String(active.id)), prev.indexOf(String(over.id))));
   }
 
+  function toggleWide(id: string) {
+    markDirty();
+    setWideIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
   function reset() {
     markDirty();
     setColumns(DEFAULT_COLUMNS);
     setOrder(DEFAULT_ORDER);
+    setWideIds(DEFAULT_WIDE);
   }
 
   const overlay = (
@@ -392,9 +429,15 @@ export function DashboardBoard() {
           onDragCancel={() => setActiveId(null)}
         >
           <SortableContext items={visible(order)} strategy={rectSortingStrategy}>
-            <div className="grid grid-cols-1 gap-4 [grid-auto-flow:dense] sm:grid-cols-2 min-[1100px]:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 [grid-auto-flow:dense] sm:grid-cols-2 min-[1100px]:grid-cols-3">
               {visible(order).map((id) => (
-                <SortableCard key={id} id={id} bento />
+                <SortableCard
+                  key={id}
+                  id={id}
+                  bento
+                  wide={wideIds.includes(id)}
+                  onToggleWide={() => toggleWide(id)}
+                />
               ))}
             </div>
           </SortableContext>

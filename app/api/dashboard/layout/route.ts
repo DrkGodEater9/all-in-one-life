@@ -12,17 +12,23 @@ const bodySchema = z
   .object({
     columns: z.array(ids).max(3),
     order: ids,
+    /** Cards que ocupan 2 columnas en el Home bento. */
+    wide: ids,
     hidden: moduleList,
     hiddenWidgets: moduleList,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "Nada que guardar" });
 
-function dto(row: { columns: unknown; order: unknown; hidden: unknown; hiddenWidgets: unknown } | null) {
+function dto(
+  row: { columns: unknown; order: unknown; wide?: unknown; hidden: unknown; hiddenWidgets: unknown } | null
+) {
   return row
     ? {
         columns: row.columns,
         order: row.order,
+        // null = nunca eligió tamaños: el tablero usa los de por defecto.
+        wide: Array.isArray(row.wide) ? row.wide : null,
         hidden: sanitizeHidden(row.hidden),
         hiddenWidgets: sanitizeHidden(row.hiddenWidgets),
       }
@@ -37,6 +43,7 @@ export const PUT = withAuth(async ({ req }) => {
   const data = bodySchema.parse(await req.json());
   const patch = {
     ...data,
+    ...(data.wide && { wide: [...new Set(data.wide)] }),
     ...(data.hidden && { hidden: [...new Set(data.hidden)] }),
     ...(data.hiddenWidgets && { hiddenWidgets: [...new Set(data.hiddenWidgets)] }),
   };

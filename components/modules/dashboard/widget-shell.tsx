@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowUpRight, GripVertical, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Columns2, GripVertical, Square, type LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +18,16 @@ export interface DragHandleValue {
 }
 export const DragHandleContext = React.createContext<DragHandleValue | null>(null);
 
+/**
+ * Tamaño de la card en el tablero bento (1 o 2 columnas). Solo existe en el
+ * diseño bento; fuera de él no hay contexto y la card no muestra el botón.
+ */
+export interface SizeToggleValue {
+  wide: boolean;
+  toggle: () => void;
+}
+export const SizeToggleContext = React.createContext<SizeToggleValue | null>(null);
+
 export interface WidgetShellProps {
   href?: string;
   title: string;
@@ -32,6 +42,7 @@ export interface WidgetShellProps {
  */
 export function WidgetShell({ href, title, icon: Icon, children, className }: WidgetShellProps) {
   const handle = React.useContext(DragHandleContext);
+  const size = React.useContext(SizeToggleContext);
 
   const heading = (
     <>
@@ -83,6 +94,20 @@ export function WidgetShell({ href, title, icon: Icon, children, className }: Wi
         ) : null}
       </header>
       <div className="px-4 pb-4">{children}</div>
+      {size ? (
+        // Con una sola columna (celular) no hay nada que elegir: se oculta.
+        <div className="hidden justify-end px-2 pb-2 sm:flex">
+          <button
+            type="button"
+            onClick={size.toggle}
+            aria-label={size.wide ? `${title}: ocupar 1 columna` : `${title}: ocupar 2 columnas`}
+            title={size.wide ? "Ocupar 1 columna" : "Ocupar 2 columnas"}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {size.wide ? <Square className="h-4 w-4" aria-hidden /> : <Columns2 className="h-4 w-4" aria-hidden />}
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

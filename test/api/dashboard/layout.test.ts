@@ -17,7 +17,21 @@ describe("/api/dashboard/layout", () => {
   it("GET devuelve el acomodo sin userId", async () => {
     prismaMock.dashboardLayout.findFirst.mockResolvedValue({ id: 1, userId: "u", columns: [["a"]], order: ["a"] });
     const { body } = await get(GET, "/api/dashboard/layout");
-    expect(body).toEqual({ columns: [["a"]], order: ["a"], hidden: [], hiddenWidgets: [] });
+    expect(body).toEqual({ columns: [["a"]], order: ["a"], wide: null, hidden: [], hiddenWidgets: [] });
+  });
+
+  it("GET devuelve los tamaños elegidos", async () => {
+    prismaMock.dashboardLayout.findFirst.mockResolvedValue({ id: 1, columns: [], order: [], wide: ["finance"] });
+    const { body } = await get(GET, "/api/dashboard/layout");
+    expect(body.wide).toEqual(["finance"]);
+  });
+
+  it("PUT guarda los tamaños sin repetidos y sin tocar el resto", async () => {
+    prismaMock.dashboardLayout.findFirst.mockResolvedValue({ id: 5 });
+    prismaMock.dashboardLayout.update.mockResolvedValue({ columns: [], order: [], wide: ["finance"] });
+    const { status } = await put({ wide: ["finance", "finance"] });
+    expect(status).toBe(200);
+    expect(prismaMock.dashboardLayout.update.mock.calls[0][0].data).toEqual({ wide: ["finance"] });
   });
 
   it("PUT crea la primera vez y actualiza después", async () => {

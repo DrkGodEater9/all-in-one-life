@@ -968,5 +968,8 @@ model DashboardLayout {
   hidden    Json     @default("[]")
   /// Módulos que siguen activos pero cuya card del Home el usuario apagó.
   hiddenWidgets Json @default("[]")
+  /// Cards que ocupan 2 columnas en el Home con diseño bento. null = nunca lo
+  /// cambió (se usan los tamaños por defecto); [] = todas de 1 columna.
+  wide      Json?
   updatedAt DateTime @updatedAt
 }
