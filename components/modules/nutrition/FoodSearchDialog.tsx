@@ -333,7 +333,7 @@ export function FoodSearchDialog({
                   })}
                 />
                 {form.formState.errors.amountG ? (
-                  <p className="text-xs text-danger">
+                  <p role="alert" className="text-xs text-danger">
                     {form.formState.errors.amountG.message}
                   </p>
                 ) : null}

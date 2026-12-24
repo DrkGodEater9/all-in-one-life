@@ -76,3 +76,5 @@ export { useToast, toast } from "./use-toast";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { Stat, type StatProps } from "./stat";
 export { SectionHeader, type SectionHeaderProps } from "./section-header";
+export { confirmAction, ConfirmHost, type ConfirmOptions } from "./confirm";
+export { ErrorState, type ErrorStateProps } from "./error-state";

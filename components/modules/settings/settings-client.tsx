@@ -150,7 +150,7 @@ function NutritionGoalsSection() {
                   {...digitsOnly(form, "kcal")}
                 />
                 {form.formState.errors.kcal ? (
-                  <p className="text-xs text-danger">{form.formState.errors.kcal.message}</p>
+                  <p role="alert" className="text-xs text-danger">{form.formState.errors.kcal.message}</p>
                 ) : null}
               </div>
               <div className="space-y-1.5">
@@ -166,7 +166,7 @@ function NutritionGoalsSection() {
                   {...digitsOnly(form, "proteinG")}
                 />
                 {form.formState.errors.proteinG ? (
-                  <p className="text-xs text-danger">{form.formState.errors.proteinG.message}</p>
+                  <p role="alert" className="text-xs text-danger">{form.formState.errors.proteinG.message}</p>
                 ) : null}
               </div>
               <div className="space-y-1.5">
@@ -182,7 +182,7 @@ function NutritionGoalsSection() {
                   {...digitsOnly(form, "carbsG")}
                 />
                 {form.formState.errors.carbsG ? (
-                  <p className="text-xs text-danger">{form.formState.errors.carbsG.message}</p>
+                  <p role="alert" className="text-xs text-danger">{form.formState.errors.carbsG.message}</p>
                 ) : null}
               </div>
               <div className="space-y-1.5">
@@ -198,7 +198,7 @@ function NutritionGoalsSection() {
                   {...digitsOnly(form, "fatG")}
                 />
                 {form.formState.errors.fatG ? (
-                  <p className="text-xs text-danger">{form.formState.errors.fatG.message}</p>
+                  <p role="alert" className="text-xs text-danger">{form.formState.errors.fatG.message}</p>
                 ) : null}
               </div>
             </div>
@@ -321,7 +321,7 @@ function PreferencesSection() {
                   {...digitsOnly(form, "waterGoalMl")}
                 />
                 {form.formState.errors.waterGoalMl ? (
-                  <p className="text-xs text-danger">
+                  <p role="alert" className="text-xs text-danger">
                     {form.formState.errors.waterGoalMl.message}
                   </p>
                 ) : (

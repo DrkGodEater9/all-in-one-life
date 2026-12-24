@@ -15,6 +15,8 @@ import {
   Label,
   toast,
 } from "@/components/ui";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 interface BotStatus {
   connected: boolean;
@@ -53,9 +55,15 @@ export function TelegramSection() {
     return s;
   }, []);
 
-  React.useEffect(() => {
-    load().catch(() => setStatus({ connected: false }));
+  const [failed, setFailed] = React.useState(false);
+  const loadFirst = React.useCallback(() => {
+    setFailed(false);
+    load().catch(() => setFailed(true));
   }, [load]);
+
+  React.useEffect(() => {
+    loadFirst();
+  }, [loadFirst]);
 
   // Espera a que el usuario abra el enlace en Telegram.
   React.useEffect(() => {
@@ -101,8 +109,8 @@ export function TelegramSection() {
 
   const createLink = () => run(() => api.post<LinkInfo>("/telegram/bot/link"), setLink);
   const unlinkChat = () => run(() => api.delete<BotStatus>("/telegram/bot/link"), setStatus);
-  const disconnect = () => {
-    if (!window.confirm("¿Desconectar tu bot? Dejará de responder y de mandarte recordatorios.")) return;
+  const disconnect = async () => {
+    if (!(await confirmAction({ title: "¿Desconectar tu bot?", description: "Dejará de responder y de mandarte recordatorios.", confirmLabel: "Desconectar bot" }))) return;
     run(
       () => api.delete("/telegram/bot"),
       () => {
@@ -124,7 +132,9 @@ export function TelegramSection() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {status === null ? (
+        {failed ? (
+          <ErrorState compact title="No se pudo consultar tu bot" onRetry={loadFirst} />
+        ) : status === null ? (
           <p className="text-sm text-text-3">Cargando…</p>
         ) : !status.connected ? (
           <form onSubmit={connect} className="space-y-3">

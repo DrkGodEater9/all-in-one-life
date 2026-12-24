@@ -21,6 +21,7 @@ import { ProjectFormDialog } from "./ProjectFormDialog";
 import { ProjectListCard } from "./ProjectCard";
 import { ProjectsKanban } from "./ProjectsKanban";
 import type { Project, ProjectCategory, ProjectStatus, ProjectTag } from "./types";
+import { ErrorState } from "@/components/ui/error-state";
 
 function ListSkeleton() {
   return (
@@ -46,6 +47,7 @@ export function ProjectsClient() {
   const [tags, setTags] = useState<ProjectTag[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const [tab, setTab] = useState("lista");
   const [status, setStatus] = useState<string>(ALL);
@@ -105,7 +107,7 @@ export function ProjectsClient() {
     return () => {
       cancelled = true;
     };
-  }, [status, category, tag]);
+  }, [status, category, tag, attempt]);
 
   // La búsqueda se aplica en cliente para que escribir sea instantáneo.
   const visible = useMemo(() => {
@@ -276,11 +278,7 @@ export function ProjectsClient() {
           {loading ? (
             <ListSkeleton />
           ) : loadError ? (
-            <EmptyState
-              icon={Lightbulb}
-              title="No se pudieron cargar los proyectos"
-              description={loadError}
-            />
+            <ErrorState title="No se pudieron cargar los proyectos" description={loadError} onRetry={() => setAttempt((n) => n + 1)} />
           ) : (
             <>
               <TabsContent value="lista" className="mt-0">

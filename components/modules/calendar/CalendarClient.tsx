@@ -28,6 +28,7 @@ import { EventPickerDialog } from "./EventPickerDialog";
 import { MonthView } from "./MonthView";
 import { WeekView } from "./WeekView";
 import { toEditable, type CalendarEventDTO, type EditableEvent, type TaskDayDTO } from "./types";
+import { ErrorState } from "@/components/ui/error-state";
 
 type View = "month" | "week" | "day";
 
@@ -51,6 +52,7 @@ export function CalendarClient() {
   const [events, setEvents] = React.useState<CalendarEventDTO[]>([]);
   const [taskDays, setTaskDays] = React.useState<TaskDayDTO[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -68,6 +70,7 @@ export function CalendarClient() {
     if (!needsEvents) return;
     let cancelled = false;
     setLoading(true);
+    setFailed(false);
     // Los puntos de tareas son decorativos: si fallan, el calendario sigue.
     api
       .get<TaskDayDTO[]>(`/calendar/task-days${qs({ from: fromKey, to: toKey })}`)
@@ -84,6 +87,7 @@ export function CalendarClient() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudieron cargar los eventos",
@@ -170,6 +174,10 @@ export function CalendarClient() {
           </Button>
         </div>
       </div>
+
+      {needsEvents && failed && !loading ? (
+        <ErrorState compact title="No se pudieron cargar los eventos: el calendario puede estar incompleto." onRetry={refresh} />
+      ) : null}
 
       {needsEvents && loading ? (
         <div className="space-y-2">

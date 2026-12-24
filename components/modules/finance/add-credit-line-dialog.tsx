@@ -81,7 +81,7 @@ export function AddCreditLineDialog({ open, onOpenChange, onCreated }: AddCredit
                 {...form.register("name")}
               />
               {errors.name ? (
-                <p className="text-xs text-danger">{errors.name.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.name.message}</p>
               ) : null}
             </div>
 
@@ -94,7 +94,7 @@ export function AddCreditLineDialog({ open, onOpenChange, onCreated }: AddCredit
                 {...decimalField(form.register("creditLimit"))}
               />
               {errors.creditLimit ? (
-                <p className="text-xs text-danger">{errors.creditLimit.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.creditLimit.message}</p>
               ) : (
                 <p className="text-xs text-text-3">
                   Déjalo vacío si no quieres ver el disponible.
@@ -111,7 +111,7 @@ export function AddCreditLineDialog({ open, onOpenChange, onCreated }: AddCredit
                 {...decimalField(form.register("totalDebt"))}
               />
               {errors.totalDebt ? (
-                <p className="text-xs text-danger">{errors.totalDebt.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.totalDebt.message}</p>
               ) : (
                 <p className="text-xs text-text-3">
                   Lo que pagarás en total. &quot;Debes&quot; será este total menos tus pagos; no afecta el cupo.

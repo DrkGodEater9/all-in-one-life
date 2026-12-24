@@ -73,7 +73,7 @@ function Countdown({ iso, label }: { iso: string; label: string }) {
       title={`${label} · ${formatInstant(iso)}`}
     >
       <span className="font-mono text-xl leading-6 tabular-nums">{big}</span>
-      <span className="text-[10px] uppercase tracking-wide opacity-80">{small}</span>
+      <span className="text-[11px] uppercase tracking-wide opacity-80">{small}</span>
     </div>
   );
 }

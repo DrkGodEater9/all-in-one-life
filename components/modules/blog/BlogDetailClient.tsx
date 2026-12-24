@@ -26,6 +26,7 @@ import { ProjectLinks } from "@/components/modules/projects/ProjectLinks";
 import { TagPicker } from "@/components/modules/projects/TagPicker";
 import { formatDateTime } from "@/components/modules/projects/utils";
 import type { BlogLink, BlogPost } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
 
 function errorDescription(e: unknown) {
   return e instanceof ApiClientError ? e.message : "Intenta de nuevo";
@@ -148,6 +149,7 @@ export function BlogDetailClient({ postId }: { postId: number }) {
   }
 
   async function handleDeleteLink(linkId: number) {
+    if (!(await confirmAction({ title: "¿Eliminar este enlace?", description: "No se puede deshacer.", confirmLabel: "Eliminar enlace" }))) return;
     if (!post) return;
     const snapshot = post;
     setPost({ ...post, links: post.links.filter((l) => l.id !== linkId) });

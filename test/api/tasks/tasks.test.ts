@@ -97,7 +97,7 @@ describe("POST /api/tasks", () => {
     expect(status).toBe(201);
     expect(prismaMock.taskLabel.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { name: "urgente-casa" },
+        where: { userId_name: { userId: expect.any(String), name: "urgente-casa" } },
         create: { name: "urgente-casa" },
       })
     );

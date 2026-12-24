@@ -63,7 +63,7 @@ export function ProjectNotes({
           {...register("content")}
         />
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-danger">{errors.content?.message ?? ""}</p>
+          <p role="alert" className="text-xs text-danger">{errors.content?.message ?? ""}</p>
           <Button type="submit" size="sm" disabled={isSubmitting}>
             {isSubmitting ? "Guardando..." : "Agregar nota"}
           </Button>

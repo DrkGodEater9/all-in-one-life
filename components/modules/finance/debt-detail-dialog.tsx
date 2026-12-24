@@ -202,10 +202,10 @@ export function DebtDetailDialog({ debt, onOpenChange, onPaid }: DebtDetailDialo
                     </div>
 
                     {errors.amount ? (
-                      <p className="text-xs text-danger">{errors.amount.message}</p>
+                      <p role="alert" className="text-xs text-danger">{errors.amount.message}</p>
                     ) : null}
                     {errors.date ? (
-                      <p className="text-xs text-danger">{errors.date.message}</p>
+                      <p role="alert" className="text-xs text-danger">{errors.date.message}</p>
                     ) : null}
                   </form>
                 </>

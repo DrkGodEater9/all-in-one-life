@@ -16,6 +16,7 @@ import {
 import { debtProgress, formatDateLabel, pendingOf, sourceLabel } from "./finance-utils";
 import { DebtDetailDialog } from "./debt-detail-dialog";
 import type { Debt } from "./types";
+import { ErrorState } from "@/components/ui/error-state";
 
 export interface DebtsTabProps {
   reloadKey: number;
@@ -98,7 +99,7 @@ function DebtSection({
                           <p className="font-mono text-sm tabular-nums text-text">
                             {formatMoney(pending)}
                           </p>
-                          <p className="text-[10px] uppercase tracking-wide text-text-3">
+                          <p className="text-[11px] uppercase tracking-wide text-text-3">
                             pendiente
                           </p>
                         </div>
@@ -134,6 +135,8 @@ function DebtSection({
 export function DebtsTab({ reloadKey, onChanged }: DebtsTabProps) {
   const [debts, setDebts] = React.useState<Debt[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
   const [selected, setSelected] = React.useState<Debt | null>(null);
   const [openSections, setOpenSections] = React.useState({
     they_owe_me: true,
@@ -143,6 +146,7 @@ export function DebtsTab({ reloadKey, onChanged }: DebtsTabProps) {
   React.useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setFailed(false);
 
     api
       .get<Debt[]>("/finance/debts")
@@ -151,6 +155,7 @@ export function DebtsTab({ reloadKey, onChanged }: DebtsTabProps) {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudieron cargar las deudas",
@@ -165,7 +170,7 @@ export function DebtsTab({ reloadKey, onChanged }: DebtsTabProps) {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [reloadKey, attempt]);
 
   const theyOweMe = debts.filter((d) => d.direction === "they_owe_me");
   const iOwe = debts.filter((d) => d.direction === "i_owe");
@@ -182,6 +187,10 @@ export function DebtsTab({ reloadKey, onChanged }: DebtsTabProps) {
         <Skeleton className="h-40 w-full" />
       </div>
     );
+  }
+
+  if (failed && debts.length === 0) {
+    return <ErrorState title="No se pudieron cargar las deudas" onRetry={() => setAttempt((n) => n + 1)} />;
   }
 
   if (debts.length === 0) {

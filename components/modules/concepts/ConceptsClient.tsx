@@ -11,6 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 interface Concept {
   id: number;
@@ -120,12 +122,15 @@ export function ConceptsClient() {
   const [concepts, setConcepts] = useState<Concept[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState("");
   const [topic, setTopic] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
     api
       .get<Concept[]>("/concepts")
       .then((data) => {
@@ -143,7 +148,7 @@ export function ConceptsClient() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const topics = useMemo(() => {
     const map = new Map<string, string>();
@@ -197,7 +202,7 @@ export function ConceptsClient() {
   }
 
   async function handleDelete(concept: Concept) {
-    if (!window.confirm(`¿Borrar "${concept.term}"?`)) return;
+    if (!(await confirmAction({ title: `¿Borrar «${concept.term}»?`, confirmLabel: "Borrar" }))) return;
     const snapshot = concepts;
     setConcepts((prev) => prev.filter((c) => c.id !== concept.id));
     try {
@@ -268,7 +273,7 @@ export function ConceptsClient() {
           ))}
         </div>
       ) : loadError ? (
-        <EmptyState icon={BookOpen} title="No se pudieron cargar los conceptos" description={loadError} />
+        <ErrorState title="No se pudieron cargar los conceptos" description={loadError} onRetry={() => setAttempt((n) => n + 1)} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={BookOpen}

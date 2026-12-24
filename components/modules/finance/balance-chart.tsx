@@ -13,7 +13,7 @@ import {
 import { formatMoney } from "@/lib/utils";
 import { EmptyState } from "@/components/ui";
 import { LineChart as LineIcon } from "lucide-react";
-import { dateKeyOf, formatDateLabel } from "./finance-utils";
+import { formatDateLabel } from "./finance-utils";
 import type { BalancePoint, SingleBalancePoint } from "./chart-data";
 
 /** Línea de saldo de una sola billetera (Diario, Ahorros o un crédito). */

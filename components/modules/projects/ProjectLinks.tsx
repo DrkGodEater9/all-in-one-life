@@ -85,7 +85,7 @@ export function ProjectLinks({
             {isSubmitting ? "Guardando..." : "Agregar"}
           </Button>
         </div>
-        {errors.url ? <p className="text-xs text-danger">{errors.url.message}</p> : null}
+        {errors.url ? <p role="alert" className="text-xs text-danger">{errors.url.message}</p> : null}
       </form>
 
       {links.length === 0 ? (

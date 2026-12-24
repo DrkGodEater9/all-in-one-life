@@ -37,6 +37,8 @@ import { PrescriptionsPanel } from "./PrescriptionsPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { errorText, todayKey, type MedSettings, type Medication, type Prescription } from "./types";
 import { timeInZone } from "@/lib/tz";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 const STATE_LABEL: Record<CourseState, string> = {
   notStarted: "Sin iniciar",
@@ -60,6 +62,7 @@ export function ConfigTab({ onChanged }: { onChanged?: () => void }) {
   const [prescriptions, setPrescriptions] = React.useState<Prescription[]>([]);
   const [settings, setSettings] = React.useState<MedSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Medication | null>(null);
   const [asCopy, setAsCopy] = React.useState(false);
@@ -67,6 +70,7 @@ export function ConfigTab({ onChanged }: { onChanged?: () => void }) {
   const today = todayKey();
 
   const load = React.useCallback(() => {
+    setFailed(false);
     Promise.all([
       api.get<Medication[]>("/medications"),
       api.get<Prescription[]>("/medications/prescriptions"),
@@ -77,9 +81,10 @@ export function ConfigTab({ onChanged }: { onChanged?: () => void }) {
         setPrescriptions(p);
         setSettings(s);
       })
-      .catch((e: unknown) =>
-        toast({ variant: "destructive", title: "No se pudieron cargar", description: errorText(e) })
-      )
+      .catch((e: unknown) => {
+        setFailed(true);
+        toast({ variant: "destructive", title: "No se pudieron cargar", description: errorText(e) });
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -110,13 +115,13 @@ export function ConfigTab({ onChanged }: { onChanged?: () => void }) {
       `${m.name}: iniciado hoy`
     );
 
-  const stop = (m: Medication) => {
-    if (!window.confirm(`¿Detener "${m.name}"? Vuelve a "Sin iniciar"; el historial se conserva.`)) return;
+  const stop = async (m: Medication) => {
+    if (!(await confirmAction({ title: `¿Detener «${m.name}»?`, description: 'Vuelve a "Sin iniciar"; el historial se conserva.', confirmLabel: "Detener", tone: "default" }))) return;
     return patch(m, { startDate: null, startTime: null }, `${m.name}: detenido`);
   };
 
-  const restart = (m: Medication) => {
-    if (!window.confirm(`¿Reiniciar "${m.name}" desde hoy? El día 1 pasa a ser hoy.`)) return;
+  const restart = async (m: Medication) => {
+    if (!(await confirmAction({ title: `¿Reiniciar «${m.name}» desde hoy?`, description: "El día 1 pasa a ser hoy.", confirmLabel: "Reiniciar", tone: "default" }))) return;
     return patch(m, { startDate: todayKey(), startTime: timeInZone(), startAfter: null }, `${m.name}: reiniciado`);
   };
 
@@ -133,7 +138,7 @@ export function ConfigTab({ onChanged }: { onChanged?: () => void }) {
   }
 
   async function remove(m: Medication) {
-    if (!window.confirm(`¿Eliminar "${m.name}" y todo su historial de tomas?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar «${m.name}»?`, description: "Se borra también todo su historial de tomas.", confirmLabel: "Eliminar medicamento" }))) return;
     try {
       await api.delete(`/medications/${m.id}`);
       toast({ title: "Medicamento eliminado" });
@@ -215,6 +220,8 @@ export function ConfigTab({ onChanged }: { onChanged?: () => void }) {
           <Skeleton className="h-40 w-full" />
           <Skeleton className="h-40 w-full" />
         </div>
+      ) : failed && meds.length === 0 ? (
+        <ErrorState title="No se pudieron cargar tus medicamentos" onRetry={load} />
       ) : meds.length === 0 ? (
         <EmptyState
           icon={Pill}
@@ -383,8 +390,8 @@ export function ConfigTab({ onChanged }: { onChanged?: () => void }) {
         </ul>
       )}
 
-      {!loading && <PrescriptionsPanel prescriptions={prescriptions} onChanged={changed} />}
-      {!loading && <SettingsPanel settings={settings} onChanged={changed} />}
+      {!loading && !(failed && meds.length === 0) && <PrescriptionsPanel prescriptions={prescriptions} onChanged={changed} />}
+      {!loading && !(failed && meds.length === 0) && <SettingsPanel settings={settings} onChanged={changed} />}
 
       <MedicationDialog
         open={dialogOpen}

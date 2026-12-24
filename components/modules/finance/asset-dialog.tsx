@@ -105,7 +105,7 @@ export function AssetDialog({ open, onOpenChange, asset, onSaved }: AssetDialogP
                 {...form.register("title")}
               />
               {errors.title ? (
-                <p className="text-xs text-danger">{errors.title.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.title.message}</p>
               ) : null}
             </div>
 
@@ -118,7 +118,7 @@ export function AssetDialog({ open, onOpenChange, asset, onSaved }: AssetDialogP
                   {...decimalField(form.register("quantity"), 4, 8)}
                 />
                 {errors.quantity ? (
-                  <p className="text-xs text-danger">{errors.quantity.message}</p>
+                  <p role="alert" className="text-xs text-danger">{errors.quantity.message}</p>
                 ) : null}
               </div>
 
@@ -141,7 +141,7 @@ export function AssetDialog({ open, onOpenChange, asset, onSaved }: AssetDialogP
                 {...decimalField(form.register("priceEach"))}
               />
               {errors.priceEach ? (
-                <p className="text-xs text-danger">{errors.priceEach.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.priceEach.message}</p>
               ) : null}
             </div>
 

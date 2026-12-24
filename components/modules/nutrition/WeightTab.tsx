@@ -150,7 +150,7 @@ export function WeightTab({
               })}
             />
             {form.formState.errors.weightKg ? (
-              <p className="text-xs text-danger">
+              <p role="alert" className="text-xs text-danger">
                 {form.formState.errors.weightKg.message}
               </p>
             ) : null}

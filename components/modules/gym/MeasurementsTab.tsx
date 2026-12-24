@@ -35,6 +35,7 @@ import {
   type Measurement,
   type MeasurementKey,
 } from "@/components/modules/gym/types";
+import { ErrorState } from "@/components/ui/error-state";
 
 /** Los inputs numéricos viajan como texto; se convierten al enviar. */
 const measureField = z
@@ -77,6 +78,8 @@ function emptyForm(): FormValues {
 export function MeasurementsTab() {
   const [measurements, setMeasurements] = React.useState<Measurement[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
   const [metric, setMetric] = React.useState<MeasurementKey>("waistCm");
 
   const {
@@ -91,12 +94,15 @@ export function MeasurementsTab() {
 
   React.useEffect(() => {
     let active = true;
+    setLoading(true);
+    setFailed(false);
     (async () => {
       try {
         const data = await api.get<Measurement[]>("/gym/measurements");
         if (active) setMeasurements(data);
       } catch (error) {
         if (active) {
+          setFailed(true);
           toast({
             variant: "destructive",
             title: "No se pudieron cargar las medidas",
@@ -111,7 +117,7 @@ export function MeasurementsTab() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   const onSubmit = handleSubmit(async (values) => {
     const num = (value: string) =>
@@ -176,7 +182,7 @@ export function MeasurementsTab() {
                 {...register("date")}
               />
               {errors.date ? (
-                <p className="text-xs text-danger">{errors.date.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.date.message}</p>
               ) : null}
             </div>
 
@@ -198,7 +204,7 @@ export function MeasurementsTab() {
                     })}
                   />
                   {errors[field.key] ? (
-                    <p className="text-xs text-danger">{errors[field.key]?.message}</p>
+                    <p role="alert" className="text-xs text-danger">{errors[field.key]?.message}</p>
                   ) : null}
                 </div>
               ))}
@@ -233,6 +239,8 @@ export function MeasurementsTab() {
         <CardContent className="space-y-4">
           {loading ? (
             <Skeleton className="h-56 w-full" />
+          ) : failed && measurements.length === 0 ? (
+            <ErrorState title="No se pudieron cargar las medidas" onRetry={() => setAttempt((n) => n + 1)} />
           ) : chartData.length === 0 ? (
             <EmptyState
               icon={Ruler}

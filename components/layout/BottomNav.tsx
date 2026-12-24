@@ -117,7 +117,7 @@ export function BottomNav() {
                   )}
                 >
                   <Icon className="h-5 w-5" strokeWidth={1.75} />
-                  <span className="max-w-full truncate px-0.5 text-[10px] leading-none">
+                  <span className="max-w-full truncate px-0.5 text-[11px] leading-none">
                     {item.label}
                   </span>
                 </Link>
@@ -136,7 +136,7 @@ export function BottomNav() {
               )}
             >
               <Ellipsis className="h-5 w-5" strokeWidth={1.75} />
-              <span className="text-[10px] leading-none">Más</span>
+              <span className="text-[11px] leading-none">Más</span>
             </button>
           </li>
         </ul>

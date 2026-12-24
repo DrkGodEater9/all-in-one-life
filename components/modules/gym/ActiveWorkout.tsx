@@ -28,6 +28,7 @@ import {
   type WorkoutDetail,
   type WorkoutSet,
 } from "@/components/modules/gym/types";
+import { ErrorState } from "@/components/ui/error-state";
 
 export interface ActiveWorkoutProps {
   workoutId: number;
@@ -125,6 +126,19 @@ export function ActiveWorkout({ workoutId }: ActiveWorkoutProps) {
         <Skeleton className="h-48 w-full" />
         <Skeleton className="h-48 w-full" />
       </div>
+    );
+  }
+
+  if (!notFound && !workout) {
+    return (
+      <ErrorState
+        title="No se pudo cargar el entreno"
+        description="Tus series guardadas siguen ahí."
+        onRetry={() => {
+          setLoading(true);
+          void load();
+        }}
+      />
     );
   }
 

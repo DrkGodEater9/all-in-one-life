@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Columns2, GripVertical, Square, type LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui";
+import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 
 /**
@@ -122,11 +123,15 @@ export function WidgetSkeleton() {
   );
 }
 
+/** Lo pone el tablero: vuelve a montar la card para repetir su carga. */
+export const WidgetRetryContext = React.createContext<(() => void) | null>(null);
+
 /**
  * Estado de error aislado por widget: cada widget carga su propio dato, así
- * que si uno falla (API caída, 500, etc.) solo este texto discreto se ve
- * afectado y el resto del dashboard sigue funcionando con normalidad.
+ * que si uno falla (API caída, 500, etc.) solo esta card se ve afectada y se
+ * puede reintentar sin recargar el resto del tablero.
  */
 export function WidgetError({ message }: { message?: string }) {
-  return <p className="py-2 text-xs text-danger">{message ?? "No se pudo cargar este widget."}</p>;
+  const retry = React.useContext(WidgetRetryContext);
+  return <ErrorState compact title={message ?? "No se pudo cargar este widget."} onRetry={retry ?? undefined} />;
 }

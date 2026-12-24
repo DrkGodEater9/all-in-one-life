@@ -21,6 +21,7 @@ import { diffDays } from "./schedule";
 import { prescriptionValidUntil } from "./alerts";
 import { COLOR_HEX } from "./schedule";
 import { errorText, todayKey, type Prescription } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
 
 function PrescriptionDialog({
   open,
@@ -137,7 +138,7 @@ export function PrescriptionsPanel({
   const today = todayKey();
 
   async function remove(p: Prescription) {
-    if (!window.confirm("¿Eliminar esta fórmula? Los medicamentos se quedan, solo pierden la fórmula.")) return;
+    if (!(await confirmAction({ title: "¿Eliminar esta fórmula?", description: "Los medicamentos se quedan, solo pierden la fórmula.", confirmLabel: "Eliminar fórmula" }))) return;
     try {
       await api.delete(`/medications/prescriptions/${p.id}`);
       onChanged();

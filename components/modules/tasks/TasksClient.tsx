@@ -30,15 +30,22 @@ import { GroupBoard } from "./GroupBoard";
 import { TaskList } from "./TaskList";
 import { TaskDialog, type TaskFormPayload } from "./TaskDialog";
 import { nextStatus } from "./TaskCard";
+import { confirmAction } from "@/components/ui/confirm";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { ErrorState } from "@/components/ui/error-state";
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiClientError ? error.message : fallback;
 }
 
+const TABS = ["matrix", "list", "board"] as const;
+
 export function TasksClient() {
+  const [tab, setTab] = useUrlTab(TABS, "matrix");
   const [tasks, setTasks] = React.useState<TaskDTO[]>([]);
   const [labels, setLabels] = React.useState<TaskLabelWithCount[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<TaskDTO | null>(null);
@@ -51,9 +58,11 @@ export function TasksClient() {
         api.get<TaskDTO[]>("/tasks"),
         api.get<TaskLabelWithCount[]>("/tasks/labels"),
       ]);
+      setFailed(false);
       setTasks(nextTasks);
       setLabels(nextLabels);
     } catch (error) {
+      setFailed(true);
       toast({
         variant: "destructive",
         title: "No se pudieron cargar las tareas",
@@ -170,7 +179,7 @@ export function TasksClient() {
   );
 
   const handleDelete = React.useCallback(async (task: TaskDTO) => {
-    if (!window.confirm(`¿Eliminar la tarea «${task.title}»?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar la tarea «${task.title}»?`, confirmLabel: "Eliminar tarea" }))) return;
     setTasks((current) => current.filter((item) => item.id !== task.id));
 
     try {
@@ -371,7 +380,7 @@ export function TasksClient() {
         <Stat label="Hechas hoy" value={summary.doneToday} />
       </div>
 
-      <Tabs defaultValue="matrix">
+      <Tabs value={tab} onValueChange={setTab}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="matrix">
@@ -394,43 +403,49 @@ export function TasksClient() {
           </Button>
         </div>
 
-        <TabsContent value="matrix">
-          <EisenhowerMatrix
-            tasks={openTasks}
-            loading={loading}
-            onMove={handleMove}
-            onCreate={openCreate}
-            onOpen={openEdit}
-            onAdvanceStatus={handleAdvanceStatus}
-            onDelete={handleDelete}
-          />
-        </TabsContent>
+        {failed && !loading && tasks.length === 0 ? (
+          <ErrorState title="No se pudieron cargar las tareas" onRetry={() => void refresh(true)} />
+        ) : (
+          <>
+          <TabsContent value="matrix">
+            <EisenhowerMatrix
+              tasks={openTasks}
+              loading={loading}
+              onMove={handleMove}
+              onCreate={openCreate}
+              onOpen={openEdit}
+              onAdvanceStatus={handleAdvanceStatus}
+              onDelete={handleDelete}
+            />
+          </TabsContent>
 
-        <TabsContent value="list">
-          <TaskList
-            tasks={tasks}
-            labels={labels}
-            loading={loading}
-            onOpen={openEdit}
-            onAdvanceStatus={handleAdvanceStatus}
-            onDelete={handleDelete}
-            onCreate={() => openCreate("do")}
-          />
-        </TabsContent>
+          <TabsContent value="list">
+            <TaskList
+              tasks={tasks}
+              labels={labels}
+              loading={loading}
+              onOpen={openEdit}
+              onAdvanceStatus={handleAdvanceStatus}
+              onDelete={handleDelete}
+              onCreate={() => openCreate("do")}
+            />
+          </TabsContent>
 
-        <TabsContent value="board">
-          <GroupBoard
-            tasks={openTasks}
-            labels={labels}
-            loading={loading}
-            onMoveToGroup={handleMoveToGroup}
-            onCreateGroup={handleCreateLabel}
-            onQuickAdd={handleQuickAdd}
-            onOpen={openEdit}
-            onAdvanceStatus={handleAdvanceStatus}
-            onDelete={handleDelete}
-          />
-        </TabsContent>
+          <TabsContent value="board">
+            <GroupBoard
+              tasks={openTasks}
+              labels={labels}
+              loading={loading}
+              onMoveToGroup={handleMoveToGroup}
+              onCreateGroup={handleCreateLabel}
+              onQuickAdd={handleQuickAdd}
+              onOpen={openEdit}
+              onAdvanceStatus={handleAdvanceStatus}
+              onDelete={handleDelete}
+            />
+          </TabsContent>
+          </>
+        )}
       </Tabs>
 
       <TaskDialog

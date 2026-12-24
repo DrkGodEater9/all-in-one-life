@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Eye, EyeOff } from "lucide-react";
 
 const schema = z.object({
   email: z.string().trim().min(1, "Ingresa tu email").email("Email inválido").max(254, "Email demasiado largo"),
@@ -26,6 +27,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [authError, setAuthError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -63,6 +65,7 @@ function LoginForm() {
             <Input
               id="email"
               type="email"
+              aria-invalid={Boolean(errors.email)}
               autoComplete="email"
               autoCapitalize="none"
               autoCorrect="off"
@@ -72,27 +75,40 @@ function LoginForm() {
               {...register("email")}
             />
             {errors.email && (
-              <p className="text-xs text-danger">{errors.email.message}</p>
+              <p role="alert" className="text-xs text-danger">{errors.email.message}</p>
             )}
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="password">Contraseña</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              maxLength={256}
-              placeholder="••••••••"
-              {...register("password")}
-            />
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                className="pr-11"
+                aria-invalid={Boolean(errors.password)}
+                autoComplete="current-password"
+                maxLength={256}
+                placeholder="••••••••"
+                {...register("password")}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-md text-text-3 hover:text-text"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+              </button>
+            </div>
             {errors.password && (
-              <p className="text-xs text-danger">{errors.password.message}</p>
+              <p role="alert" className="text-xs text-danger">{errors.password.message}</p>
             )}
           </div>
 
           {authError && (
-            <p className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+            <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
               {authError}
             </p>
           )}

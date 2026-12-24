@@ -27,6 +27,8 @@ import {
 import { APPLICATION_STATUSES, APPLICATION_STATUS_LABEL, type ApplicationStatus } from "./constants";
 import { ApplicationsKanban } from "./ApplicationsKanban";
 import type { JobApplication, JobPortal } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 interface FormValues {
   company: string;
@@ -252,10 +254,12 @@ export function ApplicationsTab({ reloadKey }: { reloadKey: number }) {
   const [items, setItems] = React.useState<JobApplication[]>([]);
   const [portals, setPortals] = React.useState<JobPortal[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<JobApplication | null>(null);
 
   const load = React.useCallback(() => {
+    setFailed(false);
     Promise.all([
       api.get<JobApplication[]>("/jobs/applications"),
       api.get<JobPortal[]>("/jobs/portals"),
@@ -264,13 +268,14 @@ export function ApplicationsTab({ reloadKey }: { reloadKey: number }) {
         setItems(apps);
         setPortals(ports);
       })
-      .catch((error: unknown) =>
+      .catch((error: unknown) => {
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudieron cargar las postulaciones",
           description: errorMessage(error),
-        })
-      )
+        });
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -306,7 +311,7 @@ export function ApplicationsTab({ reloadKey }: { reloadKey: number }) {
   }
 
   async function remove(app: JobApplication) {
-    if (!window.confirm(`¿Eliminar la postulación a ${app.company} (${app.position})?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar la postulación a ${app.company}?`, description: app.position, confirmLabel: "Eliminar postulación" }))) return;
     try {
       await api.delete(`/jobs/applications/${app.id}`);
       toast({ title: "Postulación eliminada" });
@@ -351,6 +356,8 @@ export function ApplicationsTab({ reloadKey }: { reloadKey: number }) {
           <Skeleton className="h-56 w-full" />
           <Skeleton className="h-56 w-full" />
         </div>
+      ) : failed && items.length === 0 ? (
+        <ErrorState title="No se pudieron cargar las postulaciones" onRetry={load} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={Briefcase}

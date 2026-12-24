@@ -11,19 +11,25 @@ import {
   formatDuration,
   type WorkoutSummary,
 } from "@/components/modules/gym/types";
+import { ErrorState } from "@/components/ui/error-state";
 
 export function WorkoutsTab() {
   const [workouts, setWorkouts] = React.useState<WorkoutSummary[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
     let active = true;
+    setLoading(true);
+    setFailed(false);
     (async () => {
       try {
         const data = await api.get<WorkoutSummary[]>("/gym/workouts");
         if (active) setWorkouts(data);
       } catch (error) {
         if (active) {
+          setFailed(true);
           toast({
             variant: "destructive",
             title: "No se pudo cargar el historial",
@@ -38,7 +44,7 @@ export function WorkoutsTab() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <div className="space-y-4">
@@ -53,6 +59,8 @@ export function WorkoutsTab() {
             <Skeleton key={key} className="h-16 w-full" />
           ))}
         </div>
+      ) : failed ? (
+        <ErrorState title="No se pudo cargar el historial" onRetry={() => setAttempt((n) => n + 1)} />
       ) : workouts.length === 0 ? (
         <EmptyState
           icon={CalendarDays}

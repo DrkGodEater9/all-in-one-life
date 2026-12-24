@@ -19,11 +19,13 @@ import {
 import { CourseDetailClient } from "./CourseDetailClient";
 import { CourseFormDialog } from "./CourseFormDialog";
 import { errorDescription, type CourseFormValues, type CourseSummary } from "./types";
+import { ErrorState } from "@/components/ui/error-state";
 
 export function CoursesClient({ initialOpenId = null }: { initialOpenId?: number | null }) {
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<number | null>(initialOpenId);
   const openCourse = courses.find((c) => c.id === openId) ?? null;
@@ -39,6 +41,8 @@ export function CoursesClient({ initialOpenId = null }: { initialOpenId?: number
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
     api
       .get<CourseSummary[]>("/courses")
       .then((data) => {
@@ -54,7 +58,7 @@ export function CoursesClient({ initialOpenId = null }: { initialOpenId?: number
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   async function handleCreate(values: CourseFormValues) {
     try {
@@ -86,7 +90,7 @@ export function CoursesClient({ initialOpenId = null }: { initialOpenId?: number
           ))}
         </div>
       ) : loadError ? (
-        <EmptyState icon={GraduationCap} title="No se pudieron cargar los cursos" description={loadError} />
+        <ErrorState title="No se pudieron cargar los cursos" description={loadError} onRetry={() => setAttempt((n) => n + 1)} />
       ) : courses.length === 0 ? (
         <EmptyState
           icon={GraduationCap}

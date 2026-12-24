@@ -43,6 +43,7 @@ import type {
   ProjectTag,
 } from "./types";
 import { formatDate } from "./utils";
+import { confirmAction } from "@/components/ui/confirm";
 
 const NEW_CATEGORY = "__new__";
 
@@ -69,6 +70,7 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
   const [tags, setTags] = useState<ProjectTag[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -97,7 +99,7 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, attempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -253,6 +255,7 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
   }
 
   async function handleDeleteNote(noteId: number) {
+    if (!(await confirmAction({ title: "¿Eliminar esta nota?", description: "No se puede deshacer.", confirmLabel: "Eliminar nota" }))) return;
     if (!project) return;
     const snapshot = project;
     setProject({ ...project, notes: project.notes.filter((n) => n.id !== noteId) });
@@ -288,6 +291,7 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
   }
 
   async function handleDeleteLink(linkId: number) {
+    if (!(await confirmAction({ title: "¿Eliminar este enlace?", description: "No se puede deshacer.", confirmLabel: "Eliminar enlace" }))) return;
     if (!project) return;
     const snapshot = project;
     setProject({ ...project, links: project.links.filter((l) => l.id !== linkId) });
@@ -331,9 +335,16 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
         title="Proyecto no disponible"
         description={loadError ?? "No encontramos este proyecto."}
         action={
-          <Button variant="secondary" size="sm" asChild>
-            <Link href="/projects">Volver a proyectos</Link>
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {loadError ? (
+              <Button size="sm" onClick={() => setAttempt((n) => n + 1)}>
+                Reintentar
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="sm" asChild>
+              <Link href="/projects">Volver a proyectos</Link>
+            </Button>
+          </div>
         }
       />
     );

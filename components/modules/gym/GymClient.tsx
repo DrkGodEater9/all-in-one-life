@@ -17,15 +17,23 @@ const MeasurementsTab = dynamic(
   { ssr: false, loading: () => <Skeleton className="h-64 w-full" /> }
 );
 import type { Routine } from "@/components/modules/gym/types";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { ErrorState } from "@/components/ui/error-state";
+
+const TABS = ["rutinas", "entrenos", "progreso", "medidas"] as const;
 
 export function GymClient() {
+  const [tab, setTab] = useUrlTab(TABS, "rutinas");
   const [routines, setRoutines] = React.useState<Routine[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
 
   const loadRoutines = React.useCallback(async () => {
     try {
       setRoutines(await api.get<Routine[]>("/gym/routines"));
+      setFailed(false);
     } catch (error) {
+      setFailed(true);
       toast({
         variant: "destructive",
         title: "No se pudieron cargar las rutinas",
@@ -42,7 +50,7 @@ export function GymClient() {
   }, [loadRoutines]);
 
   return (
-    <Tabs defaultValue="rutinas">
+    <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="grid w-full grid-cols-4">
         <TabsTrigger value="rutinas">Rutinas</TabsTrigger>
         <TabsTrigger value="entrenos">Entrenos</TabsTrigger>
@@ -51,11 +59,11 @@ export function GymClient() {
       </TabsList>
 
       <TabsContent value="rutinas">
-        <RoutinesTab
-          routines={routines}
-          loading={loading}
-          onChanged={loadRoutines}
-        />
+        {failed && routines.length === 0 ? (
+          <ErrorState title="No se pudieron cargar las rutinas" onRetry={() => void loadRoutines()} />
+        ) : (
+          <RoutinesTab routines={routines} loading={loading} onChanged={loadRoutines} />
+        )}
       </TabsContent>
       <TabsContent value="entrenos">
         <WorkoutsTab />

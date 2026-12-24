@@ -37,6 +37,7 @@ import {
   type CourseFormValues,
   type CourseNode,
 } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
 
 interface TreeNode extends CourseNode {
   children: TreeNode[];
@@ -242,7 +243,7 @@ function NodeRow({ node, depth, actions }: { node: TreeNode; depth: number; acti
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-label={open ? "Contraer" : "Expandir"}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-2 hover:text-text"
+            className="tap-target flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-2 hover:text-text"
           >
             {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </button>
@@ -425,6 +426,7 @@ export function CourseDetailClient({
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);
 
   const reload = useCallback(async () => {
@@ -434,6 +436,8 @@ export function CourseDetailClient({
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
     api
       .get<CourseDetail>(`/courses/${courseId}`)
       .then((data) => {
@@ -449,7 +453,7 @@ export function CourseDetailClient({
     return () => {
       cancelled = true;
     };
-  }, [courseId]);
+  }, [courseId, attempt]);
 
   const tree = useMemo(() => buildTree(course?.nodes ?? []), [course?.nodes]);
 
@@ -480,7 +484,7 @@ export function CourseDetailClient({
       saveUrl: (node, url) =>
         mutate(() => api.patch(`/courses/${courseId}/nodes/${node.id}`, { url }), "No se pudo guardar el enlace").catch(() => undefined),
       remove: async (node) => {
-        if (!window.confirm(`¿Borrar "${node.title}" y todo lo que contiene?`)) return;
+        if (!(await confirmAction({ title: `¿Borrar «${node.title}»?`, description: "Se borra también todo lo que contiene.", confirmLabel: "Borrar" }))) return;
         await mutate(() => api.delete(`/courses/${courseId}/nodes/${node.id}`), "No se pudo borrar").catch(() => undefined);
       },
     }),
@@ -500,7 +504,7 @@ export function CourseDetailClient({
 
   async function handleDelete() {
     if (!course) return;
-    if (!window.confirm(`¿Borrar el curso "${course.name}" con todo su contenido?`)) return;
+    if (!(await confirmAction({ title: `¿Borrar el curso «${course.name}»?`, description: "Se borra con todo su contenido.", confirmLabel: "Borrar curso" }))) return;
     try {
       await api.delete(`/courses/${courseId}`);
       toast({ title: "Curso borrado" });
@@ -527,9 +531,16 @@ export function CourseDetailClient({
         title="No se pudo cargar el curso"
         description={loadError ?? undefined}
         action={
-          <Button variant="secondary" size="sm" asChild>
-            <Link href="/courses">Volver a cursos</Link>
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {loadError ? (
+              <Button size="sm" onClick={() => setAttempt((n) => n + 1)}>
+                Reintentar
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="sm" asChild>
+              <Link href="/courses">Volver a cursos</Link>
+            </Button>
+          </div>
         }
       />
     );

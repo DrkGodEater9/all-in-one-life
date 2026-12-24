@@ -82,7 +82,7 @@ function Card({
         <button
           type="button"
           aria-label="Arrastrar"
-          className="mt-0.5 shrink-0 cursor-grab touch-none text-text-3 hover:text-text active:cursor-grabbing"
+          className="tap-target mt-0.5 shrink-0 cursor-grab touch-none text-text-3 hover:text-text active:cursor-grabbing"
           {...(handleProps as React.HTMLAttributes<HTMLButtonElement>)}
         >
           <GripVertical className="h-4 w-4" />

@@ -75,7 +75,7 @@ export function ExpenseDonut({ data, total }: ExpenseDonutProps) {
           <span className="font-mono text-sm tabular-nums text-text">
             {formatMoney(total)}
           </span>
-          <span className="text-[10px] uppercase tracking-wide text-text-3">
+          <span className="text-[11px] uppercase tracking-wide text-text-3">
             gastado
           </span>
         </div>

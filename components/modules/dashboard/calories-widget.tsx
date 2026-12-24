@@ -30,8 +30,16 @@ function MacroBar({
   const meta = MACRO_BAR[variant];
   return (
     <div className="space-y-1">
-      <Progress value={pct(value, goal)} className="h-1.5" indicatorClassName={meta.bar} />
-      <p className="text-[10px] uppercase tracking-wide text-text-3">{meta.label}</p>
+      <Progress
+        value={pct(value, goal)}
+        className="h-1.5"
+        indicatorClassName={meta.bar}
+        aria-label={meta.label}
+      />
+      <p className="text-[11px] uppercase tracking-wide text-text-3">{meta.label}</p>
+      <p className="text-xs tabular-nums text-text-2">
+        {formatNumber(value)} / {formatNumber(goal)} g
+      </p>
     </div>
   );
 }

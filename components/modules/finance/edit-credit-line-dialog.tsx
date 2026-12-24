@@ -88,7 +88,7 @@ export function EditCreditLineDialog({ line, onOpenChange, onSaved }: EditCredit
             <div className="space-y-1.5">
               <Label htmlFor="edit-credit-name">Nombre</Label>
               <Input id="edit-credit-name" {...form.register("name")} />
-              {errors.name ? <p className="text-xs text-danger">{errors.name.message}</p> : null}
+              {errors.name ? <p role="alert" className="text-xs text-danger">{errors.name.message}</p> : null}
             </div>
 
             <div className="space-y-1.5">
@@ -100,7 +100,7 @@ export function EditCreditLineDialog({ line, onOpenChange, onSaved }: EditCredit
                 {...decimalField(form.register("creditLimit"))}
               />
               {errors.creditLimit ? (
-                <p className="text-xs text-danger">{errors.creditLimit.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.creditLimit.message}</p>
               ) : null}
             </div>
 
@@ -113,7 +113,7 @@ export function EditCreditLineDialog({ line, onOpenChange, onSaved }: EditCredit
                 {...decimalField(form.register("totalDebt"))}
               />
               {errors.totalDebt ? (
-                <p className="text-xs text-danger">{errors.totalDebt.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.totalDebt.message}</p>
               ) : (
                 <p className="text-xs text-text-3">
                   Lo que pagarás en total. &quot;Debes&quot; es este total menos los pagos hechos; no afecta el cupo. Vacío = sin seguimiento.

@@ -27,7 +27,7 @@ describe("GET /api/tasks/labels", () => {
 
 describe("POST /api/tasks/labels", () => {
   it("crea la etiqueta si el nombre no existe", async () => {
-    prismaMock.taskLabel.findUnique.mockResolvedValue(null);
+    prismaMock.taskLabel.findFirst.mockResolvedValue(null);
     prismaMock.taskLabel.create.mockResolvedValue({ id: 2, name: "trabajo", color: null });
 
     const { status, body } = await post(POST, "/api/tasks/labels", { name: "trabajo" });
@@ -37,7 +37,7 @@ describe("POST /api/tasks/labels", () => {
   });
 
   it("un nombre duplicado da 400, no 500 por violar el @unique", async () => {
-    prismaMock.taskLabel.findUnique.mockResolvedValue({ id: 2, name: "trabajo", color: null });
+    prismaMock.taskLabel.findFirst.mockResolvedValue({ id: 2, name: "trabajo", color: null });
 
     const { status, body } = await post(POST, "/api/tasks/labels", { name: "trabajo" });
 

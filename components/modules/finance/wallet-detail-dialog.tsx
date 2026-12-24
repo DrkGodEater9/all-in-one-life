@@ -56,6 +56,7 @@ const ExpenseDonut = dynamic(
   { ssr: false, loading: () => <Skeleton className="h-40 w-full" /> }
 );
 import type { MonthlySummary, Transaction } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
 
 /** Forma de `balance.sources`, sin `createdAt` (no hace falta aquí). */
 export interface WalletSource {
@@ -189,6 +190,7 @@ export function WalletDetailDialog({ source, onOpenChange, onChanged }: WalletDe
     filters.type !== "all" || filters.category !== "all" || filters.from !== "" || filters.to !== "";
 
   async function handleDelete(transaction: Transaction) {
+    if (!(await confirmAction({ title: "¿Eliminar esta transacción?", description: "El saldo se revierte.", confirmLabel: "Eliminar transacción" }))) return;
     setDeletingId(transaction.id);
     try {
       await api.delete(`/finance/transactions/${transaction.id}`);
@@ -375,7 +377,7 @@ export function WalletDetailDialog({ source, onOpenChange, onChanged }: WalletDe
                 <Input placeholder="Notas (opcional)" {...addForm.register("notes")} />
 
                 {addForm.formState.errors.amount ? (
-                  <p className="text-xs text-danger">{addForm.formState.errors.amount.message}</p>
+                  <p role="alert" className="text-xs text-danger">{addForm.formState.errors.amount.message}</p>
                 ) : null}
 
                 <Button type="submit" disabled={addForm.formState.isSubmitting} className="w-full">

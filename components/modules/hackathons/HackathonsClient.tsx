@@ -38,6 +38,9 @@ import {
   type Filters,
   type SortKey,
 } from "./utils";
+import { confirmAction } from "@/components/ui/confirm";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { ErrorState } from "@/components/ui/error-state";
 
 const ALL = "all";
 
@@ -80,9 +83,13 @@ function StatTile({
   );
 }
 
+const TABS = ["cards", "timeline"] as const;
+
 export function HackathonsClient() {
+  const [tab, setTab] = useUrlTab(TABS, "cards");
   const [items, setItems] = React.useState<Hackathon[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
   const [filters, setFilters] = React.useState<Filters>(DEFAULT_FILTERS);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Hackathon | null>(null);
@@ -91,16 +98,18 @@ export function HackathonsClient() {
     setFilters((f) => ({ ...f, [key]: value }));
 
   const load = React.useCallback(() => {
+    setFailed(false);
     api
       .get<Hackathon[]>("/hackathons")
       .then(setItems)
-      .catch((error: unknown) =>
+      .catch((error: unknown) => {
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudieron cargar los hackatones",
           description: errorMessage(error),
-        })
-      )
+        });
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -157,7 +166,7 @@ export function HackathonsClient() {
   }
 
   async function remove(h: Hackathon) {
-    if (!window.confirm(`¿Eliminar el hackatón "${h.name}"?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar el hackatón «${h.name}»?`, confirmLabel: "Eliminar hackatón" }))) return;
     try {
       await api.delete(`/hackathons/${h.id}`);
       toast({ title: "Hackatón eliminado" });
@@ -170,7 +179,7 @@ export function HackathonsClient() {
   const filtered = hasActiveFilters(filters);
 
   return (
-    <Tabs defaultValue="cards" className="space-y-5">
+    <Tabs value={tab} onValueChange={setTab} className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tiles.map((t) => (
           <StatTile key={t.label} label={t.label} value={t.value} active={t.on} onClick={t.go} />
@@ -284,6 +293,8 @@ export function HackathonsClient() {
           <Skeleton className="h-72 w-full" />
           <Skeleton className="h-72 w-full" />
         </div>
+      ) : failed && items.length === 0 ? (
+        <ErrorState title="No se pudieron cargar los hackatones" onRetry={load} />
       ) : (
         <>
           <TabsContent value="cards" className="mt-0">

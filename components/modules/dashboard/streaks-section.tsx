@@ -8,6 +8,7 @@ import { Button, EmptyState, Skeleton, toast } from "@/components/ui";
 import { WidgetShell } from "./widget-shell";
 import { StreakDialog } from "./streak-dialog";
 import type { Streak } from "./streak-types";
+import { confirmAction } from "@/components/ui/confirm";
 
 const STATUS_LABEL: Record<Streak["status"], string> = {
   done: "Cumplida hoy",
@@ -56,7 +57,7 @@ export function StreaksSection() {
   }
 
   async function remove(streak: Streak) {
-    if (!window.confirm(`¿Eliminar la racha "${streak.name}"? Se borra todo su historial.`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar la racha «${streak.name}»?`, description: "Se borra todo su historial.", confirmLabel: "Eliminar racha" }))) return;
     try {
       await api.delete(`/streaks/${streak.id}`);
       setStreaks((list) => list?.filter((s) => s.id !== streak.id) ?? list);
@@ -105,7 +106,7 @@ export function StreaksSection() {
                 type="button"
                 aria-label={`Eliminar racha ${s.name}`}
                 onClick={() => remove(s)}
-                className="text-text-3 opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+                className="hover-reveal tap-target rounded-sm text-text-3 transition-opacity hover:text-danger"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -120,7 +121,7 @@ export function StreaksSection() {
                 disabled={busyId === s.id}
                 onClick={() => toggle(s)}
                 className={cn(
-                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50",
+                  "tap-target flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50",
                   s.doneToday ? "border-transparent text-white" : "border-text-3/50 text-transparent hover:border-text"
                 )}
                 style={s.doneToday ? { backgroundColor: s.color } : undefined}

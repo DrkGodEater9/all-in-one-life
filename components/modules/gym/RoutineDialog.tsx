@@ -128,7 +128,7 @@ export function RoutineDialog({
                 {...register("name")}
               />
               {errors.name ? (
-                <p className="text-xs text-danger">{errors.name.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.name.message}</p>
               ) : null}
             </div>
 
@@ -225,7 +225,7 @@ export function RoutineDialog({
               </ul>
 
               {errors.exercises?.message ? (
-                <p className="text-xs text-danger">{errors.exercises.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.exercises.message}</p>
               ) : null}
 
               <Button

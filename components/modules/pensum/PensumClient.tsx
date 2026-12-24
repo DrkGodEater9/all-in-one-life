@@ -44,6 +44,8 @@ import {
   type PensumProgress,
   type TakenCourse,
 } from "./utils";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { ErrorState } from "@/components/ui/error-state";
 
 function Figure({ label, value, sub, className }: { label: string; value: string; sub?: string; className?: string }) {
   return (
@@ -67,12 +69,17 @@ function errorMessage(e: unknown) {
 function useProgress() {
   const [progress, setProgress] = React.useState<PensumProgress>(EMPTY_PROGRESS);
   const [loaded, setLoaded] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
+  const retry = React.useCallback(() => setAttempt((n) => n + 1), []);
 
   const reload = React.useCallback(async () => {
     setProgress(await api.get<PensumProgress>("/pensum"));
   }, []);
 
   React.useEffect(() => {
+    setLoaded(false);
+    setFailed(false);
     (async () => {
       try {
         let local: PensumProgress = EMPTY_PROGRESS;
@@ -98,11 +105,12 @@ function useProgress() {
         }
       } catch (e) {
         toast({ variant: "destructive", title: "No se pudo cargar el pensum", description: errorMessage(e) });
+        setFailed(true);
       } finally {
         setLoaded(true);
       }
     })();
-  }, []);
+  }, [attempt]);
 
   // Escrituras de una misma materia, en orden: si no, un cambio viejo podría
   // llegar después de uno nuevo y quedar guardado.
@@ -148,11 +156,14 @@ function useProgress() {
     [enqueue, fail]
   );
 
-  return { progress, loaded, saveCourse, removeCourse, setRoute };
+  return { progress, loaded, failed, retry, saveCourse, removeCourse, setRoute };
 }
 
+const TABS = ["malla", "semestres", "plan", "calculadora"] as const;
+
 export function PensumClient() {
-  const { progress, loaded, saveCourse, removeCourse, setRoute } = useProgress();
+  const [tab, setTab] = useUrlTab(TABS, "malla");
+  const { progress, loaded, failed, retry, saveCourse, removeCourse, setRoute } = useProgress();
   const [editing, setEditing] = React.useState<PensumSlot | null>(null);
   const [presetName, setPresetName] = React.useState<string | null>(null);
   const [dragging, setDragging] = React.useState<PensumElective | null>(null);
@@ -236,7 +247,7 @@ export function PensumClient() {
               Define las 4 materias obligatorias de RF en los niveles 6 y 7.
             </p>
           </div>
-          <Select value={progress.route} onValueChange={setRoute} disabled={!loaded}>
+          <Select value={progress.route} onValueChange={setRoute} disabled={!loaded || failed}>
             <SelectTrigger className="sm:w-[320px]" aria-label="Ruta de formación">
               <SelectValue />
             </SelectTrigger>
@@ -251,55 +262,59 @@ export function PensumClient() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="malla">
-        <TabsList>
-          <TabsTrigger value="malla">Malla</TabsTrigger>
-          <TabsTrigger value="semestres">Por semestre</TabsTrigger>
-          <TabsTrigger value="plan">Mi plan</TabsTrigger>
-          <TabsTrigger value="calculadora">Calculadora</TabsTrigger>
-        </TabsList>
+      {failed ? (
+        <ErrorState title="No se pudo cargar tu pensum" onRetry={retry} />
+      ) : (
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList>
+            <TabsTrigger value="malla">Malla</TabsTrigger>
+            <TabsTrigger value="semestres">Por semestre</TabsTrigger>
+            <TabsTrigger value="plan">Mi plan</TabsTrigger>
+            <TabsTrigger value="calculadora">Calculadora</TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="malla" className="mt-4">
-          <p className="mb-3 text-sm text-text-2">
-            Toca una materia para marcar si ya la viste (con su nota), si la estás viendo (con
-            notas por corte) o si quieres verla. Las electivas se arrastran desde abajo.
-          </p>
-          {loaded ? (
-            <DndContext
-              sensors={sensors}
-              onDragStart={onDragStart}
-              onDragEnd={onDragEnd}
-              onDragCancel={() => setDragging(null)}
-            >
-              <div className="space-y-6">
-                <PensumGrid progress={progress} onOpen={setEditing} />
-                <PensumElectives progress={progress} />
-              </div>
-              <DragOverlay>
-                {dragging && (
-                  <div className="rounded-md border border-accent bg-surface px-3 py-2 text-sm text-text shadow-lg">
-                    {dragging.name}
-                  </div>
-                )}
-              </DragOverlay>
-            </DndContext>
-          ) : (
-            <Skeleton className="h-96 w-full" />
-          )}
-        </TabsContent>
+          <TabsContent value="malla" className="mt-4">
+            <p className="mb-3 text-sm text-text-2">
+              Toca una materia para marcar si ya la viste (con su nota), si la estás viendo (con
+              notas por corte) o si quieres verla. Las electivas se arrastran desde abajo.
+            </p>
+            {loaded ? (
+              <DndContext
+                sensors={sensors}
+                onDragStart={onDragStart}
+                onDragEnd={onDragEnd}
+                onDragCancel={() => setDragging(null)}
+              >
+                <div className="space-y-6">
+                  <PensumGrid progress={progress} onOpen={setEditing} />
+                  <PensumElectives progress={progress} />
+                </div>
+                <DragOverlay>
+                  {dragging && (
+                    <div className="rounded-md border border-accent bg-surface px-3 py-2 text-sm text-text shadow-lg">
+                      {dragging.name}
+                    </div>
+                  )}
+                </DragOverlay>
+              </DndContext>
+            ) : (
+              <Skeleton className="h-96 w-full" />
+            )}
+          </TabsContent>
 
-        <TabsContent value="semestres" className="mt-4">
-          <PensumSemesters progress={progress} onOpen={setEditing} onMove={moveCourse} />
-        </TabsContent>
+          <TabsContent value="semestres" className="mt-4">
+            <PensumSemesters progress={progress} onOpen={setEditing} onMove={moveCourse} />
+          </TabsContent>
 
-        <TabsContent value="plan" className="mt-4">
-          <PensumPlanner progress={progress} onOpen={setEditing} />
-        </TabsContent>
+          <TabsContent value="plan" className="mt-4">
+            <PensumPlanner progress={progress} onOpen={setEditing} />
+          </TabsContent>
 
-        <TabsContent value="calculadora" className="mt-4">
-          <PensumCalculators progress={progress} />
-        </TabsContent>
-      </Tabs>
+          <TabsContent value="calculadora" className="mt-4">
+            <PensumCalculators progress={progress} />
+          </TabsContent>
+        </Tabs>
+      )}
 
       <CourseDialog
         slot={editing}

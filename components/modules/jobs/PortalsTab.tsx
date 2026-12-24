@@ -31,6 +31,8 @@ import {
   type PortalStatus,
 } from "./constants";
 import type { JobPortal } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 /** Sugerencias de portales comunes (LinkedIn va aparte: ya lo manejas). */
 const SUGGESTIONS = [
@@ -206,20 +208,23 @@ function PortalDialog({
 export function PortalsTab({ onChanged }: { onChanged?: () => void }) {
   const [portals, setPortals] = React.useState<JobPortal[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<JobPortal | null>(null);
 
   const load = React.useCallback(() => {
+    setFailed(false);
     api
       .get<JobPortal[]>("/jobs/portals")
       .then(setPortals)
-      .catch((error: unknown) =>
+      .catch((error: unknown) => {
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudieron cargar los portales",
           description: errorMessage(error),
-        })
-      )
+        });
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -242,7 +247,7 @@ export function PortalsTab({ onChanged }: { onChanged?: () => void }) {
   }
 
   async function remove(portal: JobPortal) {
-    if (!window.confirm(`¿Eliminar el portal "${portal.name}"?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar el portal «${portal.name}»?`, confirmLabel: "Eliminar portal" }))) return;
     try {
       await api.delete(`/jobs/portals/${portal.id}`);
       toast({ title: "Portal eliminado" });
@@ -267,6 +272,8 @@ export function PortalsTab({ onChanged }: { onChanged?: () => void }) {
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
         </div>
+      ) : failed && portals.length === 0 ? (
+        <ErrorState title="No se pudieron cargar los portales" onRetry={load} />
       ) : portals.length === 0 ? (
         <EmptyState
           icon={Globe}

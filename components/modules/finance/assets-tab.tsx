@@ -14,6 +14,8 @@ import {
 } from "@/components/ui";
 import { AssetDialog } from "./asset-dialog";
 import type { Asset } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 export interface AssetsTabProps {
   reloadKey: number;
@@ -30,12 +32,15 @@ function quantityLabel(asset: Asset) {
 export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
   const [assets, setAssets] = React.useState<Asset[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
   const [editing, setEditing] = React.useState<Asset | null>(null);
   const [deletingId, setDeletingId] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setFailed(false);
 
     api
       .get<Asset[]>("/finance/assets")
@@ -44,6 +49,7 @@ export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudieron cargar los activos",
@@ -58,9 +64,10 @@ export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [reloadKey, attempt]);
 
   async function handleDelete(asset: Asset) {
+    if (!(await confirmAction({ title: `¿Eliminar «${asset.title}»?`, description: "Se quita de tus activos.", confirmLabel: "Eliminar activo" }))) return;
     setDeletingId(asset.id);
     try {
       await api.delete(`/finance/assets/${asset.id}`);
@@ -94,6 +101,10 @@ export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
         ))}
       </div>
     );
+  }
+
+  if (failed && assets.length === 0) {
+    return <ErrorState title="No se pudieron cargar los activos" onRetry={() => setAttempt((n) => n + 1)} />;
   }
 
   if (assets.length === 0) {
@@ -132,7 +143,7 @@ export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
                       <p className="font-mono text-sm tabular-nums text-text">
                         {formatMoney(asset.quantity * asset.priceEach)}
                       </p>
-                      <p className="font-mono text-[10px] tabular-nums text-text-3">
+                      <p className="font-mono text-[11px] tabular-nums text-text-3">
                         {formatMoney(asset.priceEach)} c/u
                       </p>
                     </div>

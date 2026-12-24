@@ -490,7 +490,7 @@ export function MedicationDialog({
                       <button
                         type="button"
                         aria-label={`Quitar ${w}`}
-                        className="rounded-full p-0.5 hover:bg-warning/20"
+                        className="tap-target rounded-full p-0.5 hover:bg-warning/20"
                         onClick={() => set("warnings", values.warnings.filter((x) => x !== w))}
                       >
                         <X className="h-3 w-3" />

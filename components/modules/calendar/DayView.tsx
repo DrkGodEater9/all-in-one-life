@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 
 import { REMIND_TYPE_LABEL, categoryMeta } from "./constants";
 import { toEditable, type DayItem, type DayResponse, type EditableEvent } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
 
 const TASK_STATUS_LABEL: Record<string, string> = {
   pending: "Pendiente",
@@ -76,6 +77,7 @@ export function DayView({ dateKey, refreshKey, onChanged, onEditEvent, onCreate 
   }, [dateKey, refreshKey, localKey]);
 
   async function handleDelete(id: number, mode?: "this" | "future" | "all") {
+    if (!(await confirmAction({ title: mode === "all" ? "¿Eliminar toda la serie?" : mode === "future" ? "¿Eliminar este y los siguientes?" : "¿Eliminar este evento?", description: "No se puede deshacer.", confirmLabel: "Eliminar" }))) return;
     setDeletingId(id);
     try {
       await api.delete(`/calendar/events/${id}${qs({ deleteRecurrence: mode })}`);

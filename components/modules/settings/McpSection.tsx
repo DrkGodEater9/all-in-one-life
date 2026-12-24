@@ -19,6 +19,8 @@ import {
   toast,
 } from "@/components/ui";
 import { TOKEN_MODULES, TOKEN_MODULE_LABEL, type TokenModule } from "@/lib/token-scopes";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 type Level = "none" | "read" | "write";
 const LEVEL_LABEL: Record<Level, string> = {
@@ -50,8 +52,10 @@ export function McpSection() {
   const [levels, setLevels] = React.useState<Record<TokenModule, Level>>(() => allLevels("write"));
   const [custom, setCustom] = React.useState(false);
 
+  const [failed, setFailed] = React.useState(false);
   const load = React.useCallback(() => {
-    api.get<TokenRow[]>("/tokens").then(setTokens).catch(() => undefined);
+    setFailed(false);
+    api.get<TokenRow[]>("/tokens").then(setTokens).catch(() => setFailed(true));
   }, []);
   React.useEffect(load, [load]);
 
@@ -82,7 +86,7 @@ export function McpSection() {
   }
 
   async function revoke(t: TokenRow) {
-    if (!window.confirm(`¿Revocar "${t.name}"? Lo que use este token dejará de funcionar.`)) return;
+    if (!(await confirmAction({ title: `¿Revocar «${t.name}»?`, description: "Lo que use este token dejará de funcionar.", confirmLabel: "Revocar token" }))) return;
     try {
       await api.delete(`/tokens/${t.id}`);
       load();
@@ -170,6 +174,8 @@ export function McpSection() {
             </Button>
           </div>
         ) : null}
+
+        {failed ? <ErrorState compact title="No se pudieron cargar tus tokens" onRetry={load} /> : null}
 
         {tokens.length > 0 ? (
           <ul className="divide-y divide-border rounded-md border border-border">

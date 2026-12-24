@@ -32,6 +32,7 @@ import {
   type ExerciseSession,
   type Streak,
 } from "@/components/modules/gym/types";
+import { ErrorState } from "@/components/ui/error-state";
 
 export function ProgressTab() {
   const [exercises, setExercises] = React.useState<ExerciseOption[]>([]);
@@ -41,9 +42,13 @@ export function ProgressTab() {
   const [streak, setStreak] = React.useState<Streak | null>(null);
   const [loadingList, setLoadingList] = React.useState(true);
   const [loadingExercise, setLoadingExercise] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
     let active = true;
+    setLoadingList(true);
+    setFailed(false);
     (async () => {
       try {
         const [options, streakData] = await Promise.all([
@@ -62,6 +67,7 @@ export function ProgressTab() {
         if (first) setSelected(first.name);
       } catch (error) {
         if (active) {
+          setFailed(true);
           toast({
             variant: "destructive",
             title: "No se pudo cargar el progreso",
@@ -76,7 +82,7 @@ export function ProgressTab() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   React.useEffect(() => {
     if (!selected) return;
@@ -176,6 +182,8 @@ export function ProgressTab() {
 
       {loadingList ? (
         <Skeleton className="h-64 w-full" />
+      ) : failed ? (
+        <ErrorState title="No se pudo cargar el progreso" onRetry={() => setAttempt((n) => n + 1)} />
       ) : exercises.length === 0 ? (
         <EmptyState
           icon={TrendingUp}

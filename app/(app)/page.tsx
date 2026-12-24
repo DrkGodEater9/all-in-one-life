@@ -19,7 +19,7 @@ export default function HomePage() {
   return (
     <>
       <ServiceWorkerRegister />
-      <PageHeader title="Home" description="Una card por módulo. Arrastra el ⋮⋮ para acomodarlas a tu gusto." />
+      <PageHeader title="Home" description="Tu resumen de hoy. Arrastra ⋮⋮ para reordenar las cards." />
       <DashboardBoard />
     </>
   );

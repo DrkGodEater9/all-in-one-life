@@ -49,7 +49,7 @@ export function HackathonTimeline({ items }: { items: Hackathon[] }) {
                   className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border ${DAY_TONE[urgency(daysUntil(iso))]}`}
                 >
                   <span className="font-mono text-lg leading-5 tabular-nums">{DAY_FMT.format(new Date(iso))}</span>
-                  <span className="text-[10px] uppercase">{WEEKDAY_FMT.format(new Date(iso))}</span>
+                  <span className="text-[11px] uppercase">{WEEKDAY_FMT.format(new Date(iso))}</span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-text">{label}</p>

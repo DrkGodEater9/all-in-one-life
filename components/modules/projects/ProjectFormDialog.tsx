@@ -150,7 +150,7 @@ export function ProjectFormDialog({
                 {...register("title")}
               />
               {errors.title ? (
-                <p className="text-xs text-danger">{errors.title.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.title.message}</p>
               ) : null}
             </div>
 
@@ -223,7 +223,7 @@ export function ProjectFormDialog({
                   {...register("newCategory")}
                 />
                 {errors.newCategory ? (
-                  <p className="text-xs text-danger">{errors.newCategory.message}</p>
+                  <p role="alert" className="text-xs text-danger">{errors.newCategory.message}</p>
                 ) : null}
               </div>
             ) : null}

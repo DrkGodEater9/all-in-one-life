@@ -16,7 +16,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-1 text-sm text-text",
+      "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-1 text-sm text-text [@media(pointer:coarse)]:min-h-10",
       "data-[placeholder]:text-text-3 focus:outline-none focus:border-accent focus:ring-1 focus:ring-[color-mix(in_srgb,var(--color-accent)_40%,transparent)]",
       "disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 [&>span]:text-left",
       className
@@ -102,7 +102,7 @@ const SelectLabel = React.forwardRef<
   <SelectPrimitive.Label
     ref={ref}
     className={cn(
-      "px-2 py-1.5 text-[10px] font-medium uppercase tracking-wide text-text-3",
+      "px-2 py-1.5 text-[11px] font-medium uppercase tracking-wide text-text-3",
       className
     )}
     {...props}
@@ -117,7 +117,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm text-text outline-none",
+      "relative flex w-full cursor-pointer select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm [@media(pointer:coarse)]:min-h-10 text-text outline-none",
       "transition-colors focus:bg-surface-2 data-[state=checked]:text-accent",
       "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
       className

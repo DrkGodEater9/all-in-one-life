@@ -198,7 +198,7 @@ function Quadrant({
           title={`Nueva tarea en «${meta.title}»`}
           onClick={() => onCreate(quadrant)}
           className={cn(
-            "shrink-0 rounded-sm border border-border p-1 text-text-2",
+            "tap-target shrink-0 rounded-sm border border-border p-1 text-text-2",
             "transition-colors hover:border-accent hover:text-accent",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           )}

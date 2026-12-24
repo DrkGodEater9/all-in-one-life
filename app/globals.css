@@ -379,3 +379,31 @@ html[data-palette]:not(.light) [role="combobox"] {
     scroll-behavior: auto !important;
   }
 }
+
+/* Acciones secundarias de una fila: aparecen al pasar el cursor o con teclado;
+   en pantallas táctiles (sin hover) siempre se ven. */
+@layer components {
+  .hover-reveal {
+    opacity: 0;
+  }
+  .group:hover .hover-reveal,
+  .hover-reveal:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none), (pointer: coarse) {
+    .hover-reveal {
+      opacity: 1;
+    }
+  }
+  /* Botones de ícono pequeños: amplía la zona que se toca, no lo que se ve. */
+  @media (pointer: coarse) {
+    .tap-target {
+      position: relative;
+    }
+    .tap-target::after {
+      content: "";
+      position: absolute;
+      inset: -0.5rem;
+    }
+  }
+}

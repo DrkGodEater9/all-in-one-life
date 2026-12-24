@@ -101,7 +101,7 @@ export const TaskCard = React.forwardRef<
               onAdvanceStatus(task);
             }}
             className={cn(
-              "mt-0.5 shrink-0 rounded-sm text-text-3 transition-colors hover:text-accent",
+              "tap-target mt-0.5 shrink-0 rounded-sm text-text-3 transition-colors hover:text-accent",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
               task.status === "in_progress" && "text-accent",
               task.status === "done" && "text-success"
@@ -190,9 +190,8 @@ export const TaskCard = React.forwardRef<
                 onDelete(task);
               }}
               className={cn(
-                "rounded-sm p-1 text-text-3 opacity-0 transition-colors hover:text-red",
-                "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-                "group-hover:opacity-100"
+                "hover-reveal tap-target rounded-sm p-1 text-text-3 transition-colors hover:text-red",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               )}
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -202,7 +201,7 @@ export const TaskCard = React.forwardRef<
           {showGrip ? (
             <GripVertical
               aria-hidden
-              className="h-4 w-4 text-text-3 opacity-0 transition-opacity group-hover:opacity-100"
+              className="hover-reveal h-4 w-4 text-text-3 transition-opacity"
               strokeWidth={1.75}
             />
           ) : null}

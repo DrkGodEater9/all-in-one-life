@@ -7,8 +7,12 @@ import { ConfigTab } from "./ConfigTab";
 import { useMedicationReminders } from "./reminders";
 import { api } from "@/lib/api";
 import type { MedSettings } from "./types";
+import { useUrlTab } from "@/lib/use-url-tab";
+
+const TABS = ["today", "config"] as const;
 
 export function MedicationsClient() {
+  const [tab, setTab] = useUrlTab(TABS, "today");
   // Al cambiar la configuración, "Hoy" se vuelve a calcular.
   const [version, setVersion] = React.useState(0);
   const [remindersOn, setRemindersOn] = React.useState(false);
@@ -23,7 +27,7 @@ export function MedicationsClient() {
   useMedicationReminders(remindersOn, () => setVersion((v) => v + 1));
 
   return (
-    <Tabs defaultValue="today">
+    <Tabs value={tab} onValueChange={setTab}>
       <TabsList>
         <TabsTrigger value="today">Hoy</TabsTrigger>
         <TabsTrigger value="config">Configurar</TabsTrigger>

@@ -23,6 +23,7 @@ import { RecipeDialog } from "./RecipeDialog";
 import { MacroLine, RecipeDetailDialog, formatCop } from "./RecipeDetailDialog";
 import { sanitizeDecimal } from "./numeric";
 import { MEAL_LABELS, MEAL_TYPES, type MealType, type Recipe } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
 
 /** Comida sugerida según la hora, para no tener que elegirla cada vez. */
 function guessMealType(): MealType {
@@ -198,7 +199,7 @@ export function RecipesTab({
   }, [recipes, filter, query]);
 
   async function remove(recipe: Recipe) {
-    if (!window.confirm(`¿Eliminar la receta "${recipe.name}"? Lo ya registrado no cambia.`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar la receta «${recipe.name}»?`, description: "Lo ya registrado no cambia.", confirmLabel: "Eliminar receta" }))) return;
     try {
       await api.delete(`/nutrition/recipes/${recipe.id}`);
       toast({ title: "Receta eliminada" });

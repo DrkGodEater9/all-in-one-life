@@ -23,8 +23,13 @@ import type {
   WaterDay,
   WeightLog,
 } from "./types";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { ErrorState } from "@/components/ui/error-state";
+
+const TABS = ["recipes", "shopping", "today", "weight", "water"] as const;
 
 export function NutritionClient() {
+  const [tab, setTab] = useUrlTab(TABS, "recipes");
   // La fecha se fija en el cliente para respetar el huso del usuario.
   const [date, setDate] = React.useState<string | null>(null);
   React.useEffect(() => setDate(toDateKey()), []);
@@ -57,11 +62,18 @@ export function NutritionClient() {
   const togglePlan = (id: number) =>
     updatePlan(plan.some((p) => p.id === id) ? plan.filter((p) => p.id !== id) : [...plan, { id, servings: 1 }]);
 
+  const [recipesFailed, setRecipesFailed] = React.useState(false);
+  const [dayFailed, setDayFailed] = React.useState(false);
+  const [weightFailed, setWeightFailed] = React.useState(false);
+  const [waterFailed, setWaterFailed] = React.useState(false);
+
   const loadRecipes = React.useCallback(async () => {
+    setRecipesFailed(false);
     try {
       setRecipes(await api.get<Recipe[]>("/nutrition/recipes"));
     } catch (error) {
       setRecipes([]);
+      setRecipesFailed(true);
       toast({
         title: "No se pudieron cargar las recetas",
         description: error instanceof Error ? error.message : undefined,
@@ -79,6 +91,7 @@ export function NutritionClient() {
 
   const loadDay = React.useCallback(async (key: string) => {
     setLoadingDay(true);
+    setDayFailed(false);
     try {
       const [s, l, st] = await Promise.all([
         api.get<Summary>(`/nutrition/summary${qs({ date: key })}`),
@@ -89,6 +102,7 @@ export function NutritionClient() {
       setLog(l);
       setStreak(st);
     } catch (error) {
+      setDayFailed(true);
       toast({
         title: "No se pudo cargar el día",
         description: error instanceof Error ? error.message : undefined,
@@ -101,9 +115,11 @@ export function NutritionClient() {
 
   const loadWeights = React.useCallback(async () => {
     setLoadingWeight(true);
+    setWeightFailed(false);
     try {
       setWeights(await api.get<WeightLog[]>("/nutrition/weight"));
     } catch (error) {
+      setWeightFailed(true);
       toast({
         title: "No se pudo cargar el peso",
         description: error instanceof Error ? error.message : undefined,
@@ -116,9 +132,11 @@ export function NutritionClient() {
 
   const loadWater = React.useCallback(async (key: string) => {
     setLoadingWater(true);
+    setWaterFailed(false);
     try {
       setWater(await api.get<WaterDay>(`/nutrition/water${qs({ date: key })}`));
     } catch (error) {
+      setWaterFailed(true);
       toast({
         title: "No se pudo cargar el agua",
         description: error instanceof Error ? error.message : undefined,
@@ -152,7 +170,7 @@ export function NutritionClient() {
         loading={loadingDay || !date}
       />
 
-      <Tabs defaultValue="recipes">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="recipes">Recetas</TabsTrigger>
           <TabsTrigger value="shopping">
@@ -164,23 +182,31 @@ export function NutritionClient() {
         </TabsList>
 
         <TabsContent value="today">
-          <TodayTab
-            date={date ?? ""}
-            log={log}
-            loading={loadingDay || !date}
-            onChanged={refreshDay}
-          />
+          {dayFailed && !log ? (
+            <ErrorState title="No se pudo cargar el día" onRetry={refreshDay} />
+          ) : (
+            <TodayTab
+              date={date ?? ""}
+              log={log}
+              loading={loadingDay || !date}
+              onChanged={refreshDay}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="recipes">
-          <RecipesTab
-            date={date ?? ""}
-            recipes={recipes}
-            onReload={() => void loadRecipes()}
-            onLogged={refreshDay}
-            plan={plan.map((p) => p.id)}
-            onTogglePlan={togglePlan}
-          />
+          {recipesFailed && !recipes?.length ? (
+            <ErrorState title="No se pudieron cargar las recetas" onRetry={() => void loadRecipes()} />
+          ) : (
+            <RecipesTab
+              date={date ?? ""}
+              recipes={recipes}
+              onReload={() => void loadRecipes()}
+              onLogged={refreshDay}
+              plan={plan.map((p) => p.id)}
+              onTogglePlan={togglePlan}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="shopping">
@@ -188,21 +214,29 @@ export function NutritionClient() {
         </TabsContent>
 
         <TabsContent value="weight">
-          <WeightTab
-            date={date ?? ""}
-            logs={weights}
-            loading={loadingWeight || !date}
-            onChanged={loadWeights}
-          />
+          {weightFailed && weights.length === 0 ? (
+            <ErrorState title="No se pudo cargar tu peso" onRetry={() => void loadWeights()} />
+          ) : (
+            <WeightTab
+              date={date ?? ""}
+              logs={weights}
+              loading={loadingWeight || !date}
+              onChanged={loadWeights}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="water">
-          <WaterTab
-            date={date ?? ""}
-            water={water}
-            loading={loadingWater || !date}
-            onChanged={refreshWater}
-          />
+          {waterFailed && !water ? (
+            <ErrorState title="No se pudo cargar el agua" onRetry={refreshWater} />
+          ) : (
+            <WaterTab
+              date={date ?? ""}
+              water={water}
+              loading={loadingWater || !date}
+              onChanged={refreshWater}
+            />
+          )}
         </TabsContent>
       </Tabs>
     </div>

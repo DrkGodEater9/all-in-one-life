@@ -101,7 +101,7 @@ function CourseTile({
         ) : emptyFree ? (
           <span className="text-text-3">Arrastra una aquí</span>
         ) : (
-          <span className="text-text-3 opacity-0 transition-opacity group-hover:opacity-100">
+          <span className="hover-reveal text-text-3 transition-opacity">
             Marcar como vista
           </span>
         )}

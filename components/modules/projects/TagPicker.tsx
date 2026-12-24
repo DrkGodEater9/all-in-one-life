@@ -66,7 +66,7 @@ export function TagPicker({
                 disabled={disabled}
                 onClick={() => remove(name)}
                 aria-label={`Quitar ${name}`}
-                className="ml-0.5 rounded-sm p-0.5 text-accent/70 transition-colors hover:text-accent disabled:opacity-50"
+                className="tap-target ml-0.5 rounded-sm p-0.5 text-accent/70 transition-colors hover:text-accent disabled:opacity-50"
               >
                 <X className="h-3 w-3" />
               </button>

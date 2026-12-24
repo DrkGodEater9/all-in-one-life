@@ -26,6 +26,7 @@ import {
   type TodayDose,
   type TodayResponse,
 } from "./types";
+import { ErrorState } from "@/components/ui/error-state";
 
 function longDate(key: string) {
   const [y, m, d] = key.split("-").map(Number);
@@ -217,7 +218,7 @@ export function TodayTab({ reloadKey }: { reloadKey: number }) {
           <Skeleton className="h-16 w-full" />
         </div>
       ) : failed ? (
-        <EmptyState icon={Pill} title="No se pudo cargar" description="Revisa tu conexión y cambia de día para reintentar." />
+        <ErrorState title="No se pudieron cargar tus tomas" description="Revisa tu conexión." onRetry={() => setVersion((v) => v + 1)} />
       ) : doses.length === 0 ? (
         <EmptyState
           icon={Pill}

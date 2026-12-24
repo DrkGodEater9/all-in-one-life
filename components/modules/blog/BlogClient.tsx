@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/components/modules/projects/utils";
 import { BlogFormDialog } from "./BlogFormDialog";
 import type { BlogPost } from "./types";
+import { ErrorState } from "@/components/ui/error-state";
 
 function ListSkeleton() {
   return (
@@ -70,12 +71,15 @@ export function BlogClient() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
     api
       .get<BlogPost[]>("/blog")
       .then((data) => {
@@ -93,7 +97,7 @@ export function BlogClient() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const allTags = useMemo(() => {
     const set = new Map<string, string>();
@@ -158,11 +162,7 @@ export function BlogClient() {
       {loading ? (
         <ListSkeleton />
       ) : loadError ? (
-        <EmptyState
-          icon={NotebookPen}
-          title="No se pudo cargar el blog"
-          description={loadError}
-        />
+        <ErrorState title="No se pudo cargar el blog" description={loadError} onRetry={() => setAttempt((n) => n + 1)} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={NotebookPen}

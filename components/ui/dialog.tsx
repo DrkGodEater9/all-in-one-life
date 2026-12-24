@@ -30,17 +30,36 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     hideClose?: boolean;
   }
->(({ className, children, hideClose = false, ...props }, ref) => (
+>(({ className, children, hideClose = false, onInputCapture, onInteractOutside, ...props }, ref) => {
+  // Si ya se escribió algo, un toque fuera no lo descarta: hay que cerrar a propósito (X, Cancelar o Esc).
+  const typed = React.useRef(false);
+  const resetOnMount = React.useCallback(
+    (node: React.ElementRef<typeof DialogPrimitive.Content> | null) => {
+      if (node) typed.current = false;
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref]
+  );
+  return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
-      ref={ref}
+      ref={resetOnMount}
       className={cn(
         "fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col",
         "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden rounded-lg border border-border bg-surface text-text",
         "focus:outline-none data-[state=open]:animate-dialog-scale-in",
         className
       )}
+      onInputCapture={(e) => {
+        typed.current = true;
+        onInputCapture?.(e);
+      }}
+      onInteractOutside={(e) => {
+        if (typed.current) e.preventDefault();
+        onInteractOutside?.(e);
+      }}
       {...props}
     >
       {children}
@@ -54,7 +73,8 @@ const DialogContent = React.forwardRef<
       )}
     </DialogPrimitive.Content>
   </DialogPortal>
-));
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({

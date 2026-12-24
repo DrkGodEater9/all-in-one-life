@@ -24,6 +24,8 @@ import { AssetDialog } from "./asset-dialog";
 import { AddCreditLineDialog } from "./add-credit-line-dialog";
 import { WalletDetailDialog, type WalletSource } from "./wallet-detail-dialog";
 import type { Balance } from "./types";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { ErrorState } from "@/components/ui/error-state";
 
 type TabValue = "wallets" | "debts" | "assets";
 
@@ -40,10 +42,13 @@ const ADD_LABEL: Record<TabValue, string> = {
  * billetera, no mezclado en una sola vista. Aquí solo se listan las
  * tarjetas; el contenido rico vive en WalletDetailDialog / CreditLinesTab.
  */
+const TABS = ["wallets", "debts", "assets"] as const;
+
 export function FinanceClient() {
-  const [tab, setTab] = React.useState<TabValue>("wallets");
+  const [tab, setTab] = useUrlTab<TabValue>(TABS, "wallets");
   const [balance, setBalance] = React.useState<Balance | null>(null);
   const [loadingBalance, setLoadingBalance] = React.useState(true);
+  const [balanceFailed, setBalanceFailed] = React.useState(false);
   const [reloadKey, setReloadKey] = React.useState(0);
   const [selectedSource, setSelectedSource] = React.useState<WalletSource | null>(null);
 
@@ -55,10 +60,12 @@ export function FinanceClient() {
 
   const loadBalance = React.useCallback(() => {
     setLoadingBalance(true);
+    setBalanceFailed(false);
     return api
       .get<Balance>("/finance/balance")
       .then(setBalance)
       .catch((error: unknown) => {
+        setBalanceFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudo cargar el saldo",
@@ -100,7 +107,7 @@ export function FinanceClient() {
   return (
     <div className="space-y-6 pb-24 md:pb-8">
       {/* ── Tabs ───────────────────────────────────── */}
-      <Tabs value={tab} onValueChange={(value) => setTab(value as TabValue)}>
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="wallets">Billeteras</TabsTrigger>
           <TabsTrigger value="debts">Deudas</TabsTrigger>
@@ -110,7 +117,9 @@ export function FinanceClient() {
         <TabsContent value="wallets" className="space-y-8">
           <div className="space-y-3">
             <SectionHeader title="Mi dinero" />
-            {loadingBalance && !balance ? (
+            {balanceFailed && !balance ? (
+              <ErrorState title="No se pudo cargar tu saldo" onRetry={() => void loadBalance()} />
+            ) : loadingBalance && !balance ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Skeleton className="h-28 w-full" />
                 <Skeleton className="h-28 w-full" />

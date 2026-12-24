@@ -21,6 +21,8 @@ import {
   toast,
 } from "@/components/ui";
 import { LLM_PROVIDERS, LLM_PROVIDER_IDS, type LlmProviderId } from "@/lib/agent/providers";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 type Config =
   | { configured: false }
@@ -49,8 +51,16 @@ export function AgentSection() {
     }
   };
 
+  const [failed, setFailed] = React.useState(false);
+  const load = () => {
+    setFailed(false);
+    api.get<Config>("/agent/config").then(apply).catch(() => setFailed(true));
+  };
+
   React.useEffect(() => {
-    api.get<Config>("/agent/config").then(apply).catch(() => setConfig({ configured: false }));
+    load();
+    // Solo al montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const sameProvider = config?.configured && config.provider === provider;
@@ -82,7 +92,7 @@ export function AgentSection() {
   }
 
   async function remove() {
-    if (!window.confirm("¿Quitar tu API key? El asistente dejará de responder hasta que pongas otra.")) return;
+    if (!(await confirmAction({ title: "¿Quitar tu API key?", description: "El asistente dejará de responder hasta que pongas otra.", confirmLabel: "Quitar API key" }))) return;
     setBusy(true);
     try {
       await api.delete("/agent/config");
@@ -107,7 +117,9 @@ export function AgentSection() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {config === null ? (
+        {failed ? (
+          <ErrorState compact title="No se pudo cargar la configuración del modelo" onRetry={load} />
+        ) : config === null ? (
           <p className="text-sm text-text-3">Cargando…</p>
         ) : (
           <form onSubmit={save} className="space-y-4">

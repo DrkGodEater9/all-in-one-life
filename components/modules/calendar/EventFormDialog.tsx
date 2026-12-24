@@ -275,19 +275,19 @@ export function EventFormDialog({
             <div className="space-y-1.5">
               <Label htmlFor="event-title">Título</Label>
               <Input id="event-title" placeholder="Cita con el cardiólogo" {...register("title")} />
-              {errors.title ? <p className="text-xs text-danger">{errors.title.message}</p> : null}
+              {errors.title ? <p role="alert" className="text-xs text-danger">{errors.title.message}</p> : null}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="event-date">Fecha</Label>
                 <Input id="event-date" type="date" {...register("date")} />
-                {errors.date ? <p className="text-xs text-danger">{errors.date.message}</p> : null}
+                {errors.date ? <p role="alert" className="text-xs text-danger">{errors.date.message}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="event-time">Hora</Label>
                 <Input id="event-time" type="time" {...register("time")} />
-                {errors.time ? <p className="text-xs text-danger">{errors.time.message}</p> : null}
+                {errors.time ? <p role="alert" className="text-xs text-danger">{errors.time.message}</p> : null}
               </div>
             </div>
 
@@ -326,7 +326,7 @@ export function EventFormDialog({
               <Label htmlFor="event-link">Link de reunión (opcional)</Label>
               <Input id="event-link" placeholder="https://meet.google.com/..." {...register("meetingLink")} />
               {errors.meetingLink ? (
-                <p className="text-xs text-danger">{errors.meetingLink.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.meetingLink.message}</p>
               ) : null}
             </div>
 
@@ -394,7 +394,7 @@ export function EventFormDialog({
                         })}
                       />
                       {errors.intervalN ? (
-                        <p className="text-xs text-danger">{errors.intervalN.message}</p>
+                        <p role="alert" className="text-xs text-danger">{errors.intervalN.message}</p>
                       ) : null}
                     </div>
 
@@ -402,7 +402,7 @@ export function EventFormDialog({
                       <Label htmlFor="event-ends">Hasta (opcional)</Label>
                       <Input id="event-ends" type="date" {...register("endsOn")} />
                       {errors.endsOn ? (
-                        <p className="text-xs text-danger">{errors.endsOn.message}</p>
+                        <p role="alert" className="text-xs text-danger">{errors.endsOn.message}</p>
                       ) : null}
                     </div>
 
@@ -507,7 +507,7 @@ export function EventFormDialog({
                         type="button"
                         onClick={() => removeReminder(index)}
                         aria-label="Quitar recordatorio"
-                        className="text-text-3 transition-colors hover:text-danger"
+                        className="tap-target text-text-3 transition-colors hover:text-danger"
                       >
                         <X className="h-3 w-3" />
                       </button>

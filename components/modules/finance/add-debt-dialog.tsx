@@ -134,7 +134,7 @@ export function AddDebtDialog({
                 {...lettersField(form.register("person"))}
               />
               {errors.person ? (
-                <p className="text-xs text-danger">{errors.person.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.person.message}</p>
               ) : null}
             </div>
 
@@ -146,7 +146,7 @@ export function AddDebtDialog({
                 {...form.register("reason")}
               />
               {errors.reason ? (
-                <p className="text-xs text-danger">{errors.reason.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.reason.message}</p>
               ) : null}
             </div>
 
@@ -159,7 +159,7 @@ export function AddDebtDialog({
                 {...decimalField(form.register("amount"))}
               />
               {errors.amount ? (
-                <p className="text-xs text-danger">{errors.amount.message}</p>
+                <p role="alert" className="text-xs text-danger">{errors.amount.message}</p>
               ) : null}
             </div>
 
@@ -180,7 +180,7 @@ export function AddDebtDialog({
                     className="w-full [&>button]:flex-1"
                   />
                   {errors.sourceId ? (
-                    <p className="text-xs text-danger">{errors.sourceId.message}</p>
+                    <p role="alert" className="text-xs text-danger">{errors.sourceId.message}</p>
                   ) : null}
                 </div>
               )}

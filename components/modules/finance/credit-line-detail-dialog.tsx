@@ -26,6 +26,7 @@ import { Segmented } from "./segmented";
 import { EditCreditLineDialog } from "./edit-credit-line-dialog";
 import { creditLineProgress, formatDateLabel } from "./finance-utils";
 import type { CreditLineDetail, CreditMovement } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
 
 const schema = z.object({
   type: z.enum(["withdrawal", "payment"]),
@@ -104,6 +105,7 @@ export function CreditLineDetailDialog({
   }
 
   async function deleteMovement(movement: CreditMovement) {
+    if (!(await confirmAction({ title: "¿Eliminar este movimiento?", description: "Se quita del historial de la línea de crédito.", confirmLabel: "Eliminar movimiento" }))) return;
     if (creditLineId === null) return;
     try {
       await api.delete(`/finance/credit-lines/${creditLineId}/movements/${movement.id}`);
@@ -213,7 +215,7 @@ export function CreditLineDetailDialog({
                             type="button"
                             aria-label="Eliminar movimiento"
                             onClick={() => deleteMovement(movement)}
-                            className="text-text-3 opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+                            className="hover-reveal tap-target rounded-sm text-text-3 transition-opacity hover:text-danger"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -263,9 +265,9 @@ export function CreditLineDetailDialog({
                 </div>
 
                 {errors.amount ? (
-                  <p className="text-xs text-danger">{errors.amount.message}</p>
+                  <p role="alert" className="text-xs text-danger">{errors.amount.message}</p>
                 ) : null}
-                {errors.date ? <p className="text-xs text-danger">{errors.date.message}</p> : null}
+                {errors.date ? <p role="alert" className="text-xs text-danger">{errors.date.message}</p> : null}
 
                 <Button type="submit" disabled={isSubmitting} className="w-full">
                   {isSubmitting ? "Guardando…" : type === "withdrawal" ? "Registrar retiro" : "Registrar pago"}

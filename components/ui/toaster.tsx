@@ -14,9 +14,9 @@ export function Toaster() {
   const { toasts } = useToast();
 
   return (
-    <ToastProvider swipeDirection="right" duration={4000}>
+    <ToastProvider swipeDirection="right" duration={5000}>
       {toasts.map(({ id, title, description, action, ...props }) => (
-        <Toast key={id} {...props}>
+        <Toast key={id} duration={props.variant === "destructive" ? 9000 : undefined} {...props}>
           <div className="flex min-w-0 flex-col gap-1">
             {title ? <ToastTitle>{title}</ToastTitle> : null}
             {description ? (

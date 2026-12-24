@@ -8,6 +8,8 @@ import { Card, EmptyState, Progress, Skeleton, Stat, toast } from "@/components/
 import { creditLineProgress } from "./finance-utils";
 import { CreditLineDetailDialog } from "./credit-line-detail-dialog";
 import type { CreditLine } from "./types";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 export interface CreditLinesTabProps {
   reloadKey: number;
@@ -17,14 +19,17 @@ export interface CreditLinesTabProps {
 export function CreditLinesTab({ reloadKey, onChanged }: CreditLinesTabProps) {
   const [lines, setLines] = React.useState<CreditLine[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
   const [selected, setSelected] = React.useState<number | null>(null);
 
   const load = React.useCallback(() => {
     setLoading(true);
+    setFailed(false);
     api
       .get<CreditLine[]>("/finance/credit-lines")
       .then(setLines)
       .catch((error: unknown) => {
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudieron cargar las líneas de crédito",
@@ -39,12 +44,7 @@ export function CreditLinesTab({ reloadKey, onChanged }: CreditLinesTabProps) {
   }, [load, reloadKey]);
 
   async function deleteLine(line: CreditLine) {
-    if (
-      !window.confirm(
-        `¿Eliminar la línea de crédito "${line.name}"? Se borran también todos sus movimientos.`
-      )
-    )
-      return;
+    if (!(await confirmAction({ title: `¿Eliminar la línea de crédito «${line.name}»?`, description: "Se borran también todos sus movimientos.", confirmLabel: "Eliminar línea" }))) return;
     try {
       await api.delete(`/finance/credit-lines/${line.id}`);
       toast({ title: "Línea de crédito eliminada" });
@@ -66,6 +66,10 @@ export function CreditLinesTab({ reloadKey, onChanged }: CreditLinesTabProps) {
         <Skeleton className="h-36 w-full" />
       </div>
     );
+  }
+
+  if (failed && lines.length === 0) {
+    return <ErrorState title="No se pudieron cargar las líneas de crédito" onRetry={load} />;
   }
 
   if (lines.length === 0) {
@@ -124,7 +128,7 @@ export function CreditLinesTab({ reloadKey, onChanged }: CreditLinesTabProps) {
                   type="button"
                   onClick={() => deleteLine(line)}
                   aria-label={`Eliminar ${line.name}`}
-                  className="inline-flex items-center gap-1.5 text-xs text-text-3 transition-colors hover:text-red-400"
+                  className="tap-target inline-flex items-center gap-1.5 text-xs text-text-3 transition-colors hover:text-red-400"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Eliminar

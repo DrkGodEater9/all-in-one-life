@@ -27,7 +27,7 @@ function Swatch({ p }: { p: PaletteInfo }) {
         style={{ background: aurora ? "rgba(255,255,255,0.10)" : blobs[1] }}
       />
       <span
-        className="absolute bottom-2 left-2 flex h-5 items-center rounded px-2 text-[10px] font-semibold leading-none"
+        className="absolute bottom-2 left-2 flex h-5 items-center rounded px-2 text-[11px] font-semibold leading-none"
         style={{ background: accent, color: onAccent }}
       >
         Tomada

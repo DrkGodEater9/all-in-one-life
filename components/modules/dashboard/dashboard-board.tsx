@@ -27,7 +27,7 @@ import { RotateCcw } from "lucide-react";
 import { api } from "@/lib/api";
 import { useModulePrefs } from "@/components/layout/ModulePrefs";
 import { usePalette } from "@/components/modules/settings/use-palette";
-import { Button, toast } from "@/components/ui";
+import { Button, ToastAction, toast } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { BalanceWidget } from "./balance-widget";
 import { CaloriesWidget } from "./calories-widget";
@@ -45,7 +45,7 @@ import {
   JobsWidget,
   PensumWidget,
 } from "./more-widgets";
-import { DragHandleContext, SizeToggleContext } from "./widget-shell";
+import { DragHandleContext, SizeToggleContext, WidgetRetryContext } from "./widget-shell";
 
 /** Una card por módulo. El id es lo que se guarda en el orden del usuario. */
 const WIDGETS: Record<string, { label: string; Component: React.ComponentType }> = {
@@ -166,6 +166,8 @@ function SortableCard({
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id });
   const { Component } = WIDGETS[id];
+  const [attempt, setAttempt] = React.useState(0);
+  const retry = React.useCallback(() => setAttempt((n) => n + 1), []);
   const handle = React.useMemo(
     () => ({ setActivatorNodeRef, attributes: attributes as React.HTMLAttributes<HTMLElement>, listeners }),
     [setActivatorNodeRef, attributes, listeners]
@@ -184,7 +186,9 @@ function SortableCard({
     >
       <DragHandleContext.Provider value={handle}>
         <SizeToggleContext.Provider value={size}>
-          <Component />
+          <WidgetRetryContext.Provider value={retry}>
+            <Component key={attempt} />
+          </WidgetRetryContext.Provider>
         </SizeToggleContext.Provider>
       </DragHandleContext.Provider>
     </div>
@@ -395,6 +399,23 @@ export function DashboardBoard() {
   }
 
   function reset() {
+    const previous = { columns, order, wideIds };
+    toast({
+      title: "Orden restablecido",
+      action: (
+        <ToastAction
+          altText="Deshacer"
+          onClick={() => {
+            markDirty();
+            setColumns(previous.columns);
+            setOrder(previous.order);
+            setWideIds(previous.wideIds);
+          }}
+        >
+          Deshacer
+        </ToastAction>
+      ),
+    });
     markDirty();
     setColumns(DEFAULT_COLUMNS);
     setOrder(DEFAULT_ORDER);
