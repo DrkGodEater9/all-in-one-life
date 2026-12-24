@@ -45,6 +45,7 @@ const config: Config = {
           DEFAULT: token("accent"),
           soft: "var(--color-accent-soft)",
         },
+        "on-accent": token("on-accent"),
         text: {
           DEFAULT: token("text"),
           2: token("text-2"),

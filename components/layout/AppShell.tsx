@@ -37,7 +37,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <ModulePrefsProvider>
-    <div className="min-h-screen min-h-[100dvh] bg-bg text-text">
+    <div className="app-shell min-h-screen min-h-[100dvh] bg-bg text-text">
       <Sidebar collapsed={collapsed} onToggle={toggle} />
       <main
         className={cn(

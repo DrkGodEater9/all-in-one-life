@@ -113,6 +113,7 @@ export function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
 
   return (
     <aside
+      data-glass="bar"
       className={cn(
         "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-border bg-surface transition-[width] duration-200 md:flex",
         collapsed ? "w-[68px]" : "w-[240px]"

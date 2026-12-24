@@ -140,7 +140,7 @@ export function MonthView({ cursor, events, tasks = [], onSelectDay }: MonthView
               <span
                 className={cn(
                   "flex h-6 w-6 items-center justify-center rounded-sm text-xs tabular-nums",
-                  today ? "bg-accent font-medium text-white" : outside ? "text-text-3" : "text-text"
+                  today ? "bg-accent font-medium text-on-accent" : outside ? "text-text-3" : "text-text"
                 )}
               >
                 {format(day, "d")}

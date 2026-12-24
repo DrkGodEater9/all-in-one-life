@@ -10,6 +10,8 @@
     --color-border: #2a2a30;
     --color-accent: #7c6af7;
     --color-accent-soft: #7c6af720;
+    /* Texto sobre el color de acento (botón principal, día de hoy). */
+    --color-on-accent: #ffffff;
     --color-text: #e8e8ed;
     --color-text-2: #8e8e9a;
     /* Texto terciario (etiquetas, placeholders): ≥4,5:1 sobre bg y surface (antes 2:1). */
@@ -39,6 +41,7 @@
     --color-border: #e3e3e8;
     --color-accent: #6553e0;
     --color-accent-soft: #6553e01f;
+    --color-on-accent: #ffffff;
     --color-text: #17171a;
     --color-text-2: #64646f;
     --color-text-3: #70707c;
@@ -186,6 +189,126 @@
     font-family: var(--font-jetbrains-mono, ui-monospace), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
   }
+}
+
+/*
+ * ─── Paletas (Configuración → Paleta) ───────────────────────────────────────
+ * Solo se tocan tokens, así que todos los módulos las heredan. Fuera de @layer
+ * para ganarle a las utilidades de Tailwind. La clásica no lleva atributo.
+ *
+ * Las superficies siguen siendo OPACAS (--color-surface): menús, diálogos y
+ * avisos flotan sobre contenido y deben leerse. El vidrio se aplica aparte,
+ * solo a lo que lleva data-glass (tarjetas, widgets, menú lateral).
+ * Aurora y vidrio solo en tema oscuro; en claro cambia únicamente el acento.
+ * Los colores de la miniatura de Configuración están en lib/palette.ts.
+ */
+html[data-palette="atardecer"]:not(.light) {
+  --color-bg: #0e1020;
+  --color-surface: #181a2e;
+  --color-surface-2: #212440;
+  --color-border: #2f3350;
+  --color-accent: #ffb48a;
+  --color-accent-soft: #ffb48a26;
+  --color-on-accent: #1a0f0a;
+  --color-text: #f2eef3;
+  --color-text-2: #b9b6c9;
+  --color-text-3: #9d9ab3;
+  --color-cat-work: #ffb48a;
+  --aurora-a: #ff7a59;
+  --aurora-b: #c2457f;
+  --aurora-c: #3b4fd9;
+}
+html[data-palette="oceano"]:not(.light) {
+  --color-bg: #0a1224;
+  --color-surface: #121c34;
+  --color-surface-2: #1a2744;
+  --color-border: #273556;
+  --color-accent: #8cc8ff;
+  --color-accent-soft: #8cc8ff26;
+  --color-on-accent: #07121f;
+  --color-text: #eef3fa;
+  --color-text-2: #b0bdd3;
+  --color-text-3: #94a3bd;
+  --color-cat-work: #8cc8ff;
+  --aurora-a: #3aa0ff;
+  --aurora-b: #4a5bd9;
+  --aurora-c: #1f7aa8;
+}
+html[data-palette="ciruela"]:not(.light) {
+  --color-bg: #17101f;
+  --color-surface: #221730;
+  --color-surface-2: #2d2040;
+  --color-border: #3d2d54;
+  --color-accent: #ffc15e;
+  --color-accent-soft: #ffc15e26;
+  --color-on-accent: #1f1405;
+  --color-text: #f4eef7;
+  --color-text-2: #c4b6d0;
+  --color-text-3: #a898b8;
+  --color-cat-work: #ffc15e;
+  --aurora-a: #5a2a6e;
+  --aurora-b: #b83a7a;
+  --aurora-c: #f0a23b;
+}
+/* Tema claro: solo el acento (texto blanco encima, ≥4,5:1). */
+html[data-palette="atardecer"].light {
+  --color-accent: #c2410c;
+  --color-accent-soft: #c2410c1f;
+  --color-cat-work: #c2410c;
+}
+html[data-palette="oceano"].light {
+  --color-accent: #1d5fb8;
+  --color-accent-soft: #1d5fb81f;
+  --color-cat-work: #1d5fb8;
+}
+html[data-palette="ciruela"].light {
+  --color-accent: #9a5b00;
+  --color-accent-soft: #9a5b001f;
+  --color-cat-work: #9a5b00;
+}
+
+/* Fondo aurora: manchas suaves y fijas detrás de todo (no es un degradado dentro de las tarjetas). */
+html[data-palette]:not(.light) body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(60% 45% at 12% 0%, color-mix(in srgb, var(--aurora-a) 34%, transparent), transparent 70%),
+    radial-gradient(50% 40% at 100% 30%, color-mix(in srgb, var(--aurora-b) 30%, transparent), transparent 70%),
+    radial-gradient(55% 40% at 30% 100%, color-mix(in srgb, var(--aurora-c) 28%, transparent), transparent 70%);
+}
+html[data-palette]:not(.light) .app-shell {
+  background-color: transparent;
+}
+
+/* Vidrio: bloques translúcidos con desenfoque. Bento = esquinas amplias en tarjetas y widgets. */
+html[data-palette]:not(.light) [data-glass] {
+  background-color: color-mix(in srgb, var(--color-surface) 58%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border-color: color-mix(in srgb, #ffffff 13%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 9%, transparent),
+    0 14px 30px -20px #000000;
+}
+html[data-palette]:not(.light) [data-glass]:not([data-glass="bar"]) {
+  border-radius: 1.125rem;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-palette]:not(.light) [data-glass] {
+    background-color: var(--color-surface);
+  }
+}
+
+/* Botones a juego: el principal con un brillo suave del acento; los demás con borde de vidrio. */
+html[data-palette]:not(.light) button[data-variant="default"] {
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--color-accent) 80%, transparent);
+}
+html[data-palette]:not(.light) button[data-variant="secondary"],
+html[data-palette]:not(.light) button[data-variant="outline"] {
+  border-color: color-mix(in srgb, #ffffff 16%, transparent);
 }
 
 /* Respeta la preferencia del sistema: sin animaciones ni transiciones largas. */

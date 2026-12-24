@@ -145,7 +145,7 @@ export function CourseDialog({
                   onClick={() => setStatus(s)}
                   className={cn(
                     "rounded px-2 py-1.5 text-xs transition-colors",
-                    status === s ? "bg-accent text-white" : "text-text-2 hover:bg-surface-2"
+                    status === s ? "bg-accent text-on-accent" : "text-text-2 hover:bg-surface-2"
                   )}
                 >
                   {COURSE_STATUS_LABEL[s]}

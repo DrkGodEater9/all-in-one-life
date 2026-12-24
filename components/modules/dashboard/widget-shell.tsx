@@ -51,6 +51,7 @@ export function WidgetShell({ href, title, icon: Icon, children, className }: Wi
   return (
     <section
       aria-label={title}
+      data-glass=""
       className={cn(
         "overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-colors hover:border-accent/40",
         className

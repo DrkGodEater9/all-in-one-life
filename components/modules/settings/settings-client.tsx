@@ -28,6 +28,7 @@ import {
 import type { Goal } from "@/components/modules/nutrition/types";
 import { DEFAULT_WATER_GOAL_ML, usePreferences } from "./use-preferences";
 import { ModulesSection } from "./ModulesSection";
+import { PaletteSection } from "./PaletteSection";
 import { McpSection } from "./McpSection";
 import { TelegramSection } from "./TelegramSection";
 import { AgentSection } from "./AgentSection";
@@ -383,6 +384,7 @@ export function SettingsClient() {
       <ModulesSection />
       <PreferencesSection />
       <AppearanceSection />
+      <PaletteSection />
       <AgentSection />
       <TelegramSection />
       <McpSection />

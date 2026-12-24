@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
+import { PALETTE_INIT_SCRIPT } from "@/lib/palette";
 import "./globals.css";
 
 const inter = Inter({
@@ -48,6 +49,8 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
       <head>
+        {/* Aplica la paleta elegida antes de pintar, para que no parpadee la clásica. */}
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
         {/*
           Favicon fijo en el <head> del layout raíz, fuera del API de metadata.
           Con `app/icon.svg` o `metadata.icons`, Next re-escribe esas etiquetas

@@ -10,7 +10,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent text-white hover:bg-accent/85",
+        default: "bg-accent text-on-accent hover:bg-accent/85",
         secondary:
           "border border-border bg-surface-2 text-text hover:bg-surface-2/60",
         outline: "border border-border bg-transparent text-text hover:bg-surface-2",
@@ -42,6 +42,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
+        data-variant={variant ?? "default"}
         ref={ref}
         {...props}
       />
