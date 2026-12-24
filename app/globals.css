@@ -207,48 +207,48 @@ html[data-palette="atardecer"]:not(.light) {
   --color-surface: #181a2e;
   --color-surface-2: #212440;
   --color-border: #2f3350;
-  --color-accent: #ffb48a;
-  --color-accent-soft: #ffb48a26;
+  --color-accent: #e6a584;
+  --color-accent-soft: #e6a58426;
   --color-on-accent: #1a0f0a;
   --color-text: #f2eef3;
   --color-text-2: #b9b6c9;
   --color-text-3: #9d9ab3;
-  --color-cat-work: #ffb48a;
-  --aurora-a: #ff7a59;
-  --aurora-b: #c2457f;
-  --aurora-c: #3b4fd9;
+  --color-cat-work: #e6a584;
+  --aurora-a: #b8604a;
+  --aurora-b: #8a4a66;
+  --aurora-c: #3b4670;
 }
 html[data-palette="oceano"]:not(.light) {
   --color-bg: #0a1224;
   --color-surface: #121c34;
   --color-surface-2: #1a2744;
   --color-border: #273556;
-  --color-accent: #8cc8ff;
-  --color-accent-soft: #8cc8ff26;
+  --color-accent: #8fb4d6;
+  --color-accent-soft: #8fb4d626;
   --color-on-accent: #07121f;
   --color-text: #eef3fa;
   --color-text-2: #b0bdd3;
   --color-text-3: #94a3bd;
-  --color-cat-work: #8cc8ff;
-  --aurora-a: #3aa0ff;
-  --aurora-b: #4a5bd9;
-  --aurora-c: #1f7aa8;
+  --color-cat-work: #8fb4d6;
+  --aurora-a: #35617f;
+  --aurora-b: #3a4a80;
+  --aurora-c: #2f6470;
 }
 html[data-palette="ciruela"]:not(.light) {
   --color-bg: #17101f;
   --color-surface: #221730;
   --color-surface-2: #2d2040;
   --color-border: #3d2d54;
-  --color-accent: #ffc15e;
-  --color-accent-soft: #ffc15e26;
+  --color-accent: #d9a95e;
+  --color-accent-soft: #d9a95e26;
   --color-on-accent: #1f1405;
   --color-text: #f4eef7;
   --color-text-2: #c4b6d0;
   --color-text-3: #a898b8;
-  --color-cat-work: #ffc15e;
-  --aurora-a: #5a2a6e;
-  --aurora-b: #b83a7a;
-  --aurora-c: #f0a23b;
+  --color-cat-work: #d9a95e;
+  --aurora-a: #5a3a6a;
+  --aurora-b: #8a4a6e;
+  --aurora-c: #a87a3a;
 }
 /* Tema claro: solo el acento (texto blanco encima, ≥4,5:1). */
 html[data-palette="atardecer"].light {
@@ -267,7 +267,7 @@ html[data-palette="ciruela"].light {
   --color-cat-work: #9a5b00;
 }
 
-/* Fondo aurora: manchas suaves y fijas detrás de todo (no es un degradado dentro de las tarjetas). */
+/* Fondo aurora: manchas apagadas, fijas y de bajo contraste (sin brillo ni movimiento). */
 html[data-palette]:not(.light) body::before {
   content: "";
   position: fixed;
@@ -275,60 +275,24 @@ html[data-palette]:not(.light) body::before {
   z-index: -1;
   pointer-events: none;
   background-image:
-    radial-gradient(60% 45% at 12% 0%, color-mix(in srgb, var(--aurora-a) 34%, transparent), transparent 70%),
-    radial-gradient(50% 40% at 100% 30%, color-mix(in srgb, var(--aurora-b) 30%, transparent), transparent 70%),
-    radial-gradient(55% 40% at 30% 100%, color-mix(in srgb, var(--aurora-c) 28%, transparent), transparent 70%);
-}
-/* Manchas "líquidas" que flotan despacio detrás: es lo que el vidrio desenfoca y refracta. Solo transform (barato). */
-html[data-palette]:not(.light) body::after {
-  content: "";
-  position: fixed;
-  inset: -25%;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(26% 26% at 22% 30%, color-mix(in srgb, var(--aurora-a) 46%, transparent), transparent 70%),
-    radial-gradient(24% 24% at 78% 60%, color-mix(in srgb, var(--aurora-b) 42%, transparent), transparent 70%),
-    radial-gradient(22% 22% at 50% 88%, color-mix(in srgb, var(--aurora-c) 40%, transparent), transparent 70%);
-  animation: aurora-drift 30s ease-in-out infinite alternate;
-  will-change: transform;
-}
-@keyframes aurora-drift {
-  to {
-    transform: translate3d(5%, -4%, 0) rotate(9deg) scale(1.08);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-palette]:not(.light) body::after {
-    animation: none;
-  }
+    radial-gradient(60% 45% at 12% 0%, color-mix(in srgb, var(--aurora-a) 30%, transparent), transparent 70%),
+    radial-gradient(50% 40% at 100% 30%, color-mix(in srgb, var(--aurora-b) 26%, transparent), transparent 70%),
+    radial-gradient(55% 40% at 30% 100%, color-mix(in srgb, var(--aurora-c) 24%, transparent), transparent 70%);
 }
 html[data-palette]:not(.light) .app-shell {
   background-color: transparent;
 }
 
 /*
- * Vidrio líquido: translúcido, con brillo en el borde de arriba, luz interior
- * abajo y saturación de lo que hay detrás. brightness(.72) oscurece lo que se
- * ve a través para que el texto gris siga leyéndose sobre las manchas.
- * Bento = esquinas amplias en tarjetas y widgets.
+ * Vidrio mate: translúcido con un desenfoque suave y un borde fino. Sin brillos,
+ * sin saturar y sin luz interior. Bento = esquinas amplias en tarjetas y widgets.
  */
 html[data-palette]:not(.light) [data-glass] {
-  background-color: color-mix(in srgb, var(--color-surface) 52%, transparent);
-  background-image: linear-gradient(
-    160deg,
-    color-mix(in srgb, #ffffff 11%, transparent),
-    color-mix(in srgb, #ffffff 2%, transparent) 45%,
-    color-mix(in srgb, #ffffff 6%, transparent)
-  );
-  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(0.72);
-  backdrop-filter: blur(18px) saturate(180%) brightness(0.72);
-  border-color: color-mix(in srgb, #ffffff 15%, transparent);
-  border-top-color: color-mix(in srgb, #ffffff 32%, transparent);
-  box-shadow:
-    inset 0 1px 1px color-mix(in srgb, #ffffff 38%, transparent),
-    inset 0 -14px 20px -14px color-mix(in srgb, #ffffff 16%, transparent),
-    0 16px 34px -20px #000000;
+  background-color: color-mix(in srgb, var(--color-surface) 66%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(110%);
+  backdrop-filter: blur(14px) saturate(110%);
+  border-color: color-mix(in srgb, #ffffff 10%, transparent);
+  box-shadow: 0 10px 28px -22px #000000;
 }
 html[data-palette]:not(.light) [data-glass]:not([data-glass="bar"]) {
   border-radius: 1.125rem;
@@ -339,32 +303,15 @@ html[data-palette]:not(.light) [data-glass]:not([data-glass="bar"]) {
   }
 }
 
-/* Botones a juego: el principal con un brillo suave del acento; los demás con borde de vidrio. */
+/* Botones: sólidos y sin brillo; solo cambian de color y de esquinas con la paleta. */
 html[data-palette]:not(.light) button[data-variant="default"],
 html[data-palette]:not(.light) button[data-variant="secondary"],
 html[data-palette]:not(.light) button[data-variant="outline"] {
   border-radius: 0.75rem;
 }
-html[data-palette]:not(.light) button[data-variant="default"] {
-  box-shadow:
-    inset 0 1px 1px #ffffff66,
-    inset 0 -8px 12px -8px #00000040,
-    0 8px 20px -10px color-mix(in srgb, var(--color-accent) 80%, transparent);
-}
 html[data-palette]:not(.light) button[data-variant="secondary"],
 html[data-palette]:not(.light) button[data-variant="outline"] {
-  background-image: linear-gradient(
-    165deg,
-    color-mix(in srgb, #ffffff 16%, transparent),
-    color-mix(in srgb, #ffffff 4%, transparent)
-  );
-  -webkit-backdrop-filter: blur(10px) saturate(180%);
-  backdrop-filter: blur(10px) saturate(180%);
-  border-color: color-mix(in srgb, #ffffff 18%, transparent);
-  border-top-color: color-mix(in srgb, #ffffff 38%, transparent);
-  box-shadow:
-    inset 0 1px 1px color-mix(in srgb, #ffffff 42%, transparent),
-    inset 0 -6px 10px -6px color-mix(in srgb, #ffffff 18%, transparent);
+  border-color: color-mix(in srgb, #ffffff 14%, transparent);
 }
 
 /* Respeta la preferencia del sistema: sin animaciones ni transiciones largas. */

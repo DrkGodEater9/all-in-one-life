@@ -32,20 +32,20 @@ export const PALETTES: readonly PaletteInfo[] = [
   {
     id: "atardecer",
     name: "Atardecer",
-    description: "Bento con vidrio líquido. Azul noche con coral y magenta; cálida y personal.",
-    preview: { bg: "#0e1020", blobs: ["#ff7a59", "#c2457f", "#3b4fd9"], accent: "#ffb48a", onAccent: "#1a0f0a" },
+    description: "Bento con vidrio mate. Azul noche con tonos arcilla y vino; cálida y sobria.",
+    preview: { bg: "#0e1020", blobs: ["#b8604a", "#8a4a66", "#3b4670"], accent: "#e6a584", onAccent: "#1a0f0a" },
   },
   {
     id: "oceano",
     name: "Océano profundo",
-    description: "Bento con vidrio líquido. Azul marino con azul cielo e índigo; la más tranquila.",
-    preview: { bg: "#0a1224", blobs: ["#3aa0ff", "#4a5bd9", "#1f7aa8"], accent: "#8cc8ff", onAccent: "#07121f" },
+    description: "Bento con vidrio mate. Azul marino con azul acero; la más tranquila.",
+    preview: { bg: "#0a1224", blobs: ["#35617f", "#3a4a80", "#2f6470"], accent: "#8fb4d6", onAccent: "#07121f" },
   },
   {
     id: "ciruela",
     name: "Ciruela y ámbar",
-    description: "Bento con vidrio líquido. Ciruela oscuro con magenta y ámbar; la más dramática.",
-    preview: { bg: "#17101f", blobs: ["#5a2a6e", "#b83a7a", "#f0a23b"], accent: "#ffc15e", onAccent: "#1f1405" },
+    description: "Bento con vidrio mate. Ciruela oscuro con vino y ocre; la más intensa.",
+    preview: { bg: "#17101f", blobs: ["#5a3a6a", "#8a4a6e", "#a87a3a"], accent: "#d9a95e", onAccent: "#1f1405" },
   },
 ] as const;
 
