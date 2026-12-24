@@ -46,7 +46,7 @@ export function PaletteSection() {
         <CardTitle>Estilo</CardTitle>
         <CardDescription>
           La clásica es el diseño de siempre. Las otras tres cambian el Home a bloques bento de distinto tamaño,
-          con vidrio mate sobre un fondo aurora tenue y botones a juego, sin brillos (solo en tema oscuro; en claro cambia el
+          con vidrio líquido sobrio (botones, pestañas y campos translúcidos con un filo de luz) sobre un fondo aurora tenue, sin neón (solo en tema oscuro; en claro cambia el
           acento). Se guarda en este navegador.
         </CardDescription>
       </CardHeader>

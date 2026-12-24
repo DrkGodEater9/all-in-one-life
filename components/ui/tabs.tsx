@@ -12,6 +12,7 @@ const TabsList = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
+    data-liquid="tabs"
     className={cn(
       "inline-flex h-9 max-w-full items-center gap-1 overflow-x-auto rounded-md border border-border bg-surface p-1 text-text-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
       className
