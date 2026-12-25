@@ -1,9 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Copy, MoreVertical, Plus, Trash2, X } from "lucide-react";
 import {
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Input,
   Label,
   Select,
@@ -20,6 +24,7 @@ import {
   PER_WEEK_DAYS,
   WEEKDAYS,
   phaseFreq,
+  phaseSummary,
   resolveSlots,
   type Freq,
   type MomentId,
@@ -111,7 +116,7 @@ function SlotRow({
           type="time"
           value={slot.time}
           aria-label={`Hora ${index + 1}`}
-          className="rounded-md border border-border bg-transparent px-2 py-1.5 text-sm text-text outline-none"
+          className="h-10 rounded-md border border-border bg-transparent px-2 text-base text-text focus-visible:border-accent focus-visible:outline-none sm:text-sm"
           onChange={(e) => e.target.value && onChange({ kind: "fixed", time: e.target.value })}
         />
       )}
@@ -190,6 +195,9 @@ export function PhaseEditor({
   total,
   moments,
   isLast,
+  open,
+  error,
+  onToggle,
   onChange,
   onMove,
   onDuplicate,
@@ -200,6 +208,10 @@ export function PhaseEditor({
   total: number;
   moments: Moments;
   isLast: boolean;
+  open: boolean;
+  /** Problema de esta fase que impide guardar. */
+  error?: string;
+  onToggle: () => void;
   onChange: (p: Phase) => void;
   onMove: (dir: -1 | 1) => void;
   onDuplicate: () => void;
@@ -236,26 +248,250 @@ export function PhaseEditor({
   const adjacentDays = weekdays.some((d) => weekdays.includes(d === 7 ? 1 : d + 1)) && weekdays.length < 7;
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-surface-2/40 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-text">Fase {index + 1}</span>
-        <div className="flex items-center">
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Subir fase" disabled={index === 0} onClick={() => onMove(-1)}>
-            <ArrowUp className="h-3.5 w-3.5" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Bajar fase" disabled={index === total - 1} onClick={() => onMove(1)}>
-            <ArrowDown className="h-3.5 w-3.5" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Duplicar fase" onClick={onDuplicate}>
-            <Copy className="h-3.5 w-3.5" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Quitar fase" disabled={total === 1} onClick={onRemove}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+    <div className={cn("rounded-lg border bg-surface-2/40", error ? "border-danger" : "border-border")}>
+      <div className="flex items-center gap-1 pr-1">
+        <button
+          type="button"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          aria-expanded={open}
+          onClick={onToggle}
+        >
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-text-3 transition-transform", !open && "-rotate-90")} aria-hidden />
+          <span className="min-w-0">
+            <span className="block break-words text-sm text-text">
+              Fase {index + 1}
+              {phase.label ? ` · ${phase.label}` : ""}
+            </span>
+            <span className="block break-words text-xs text-text-3">{phaseSummary(normalizePhase(phase, moments), { moments })}</span>
+            {error && <span className="block text-xs text-danger">{error}</span>}
+          </span>
+        </button>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Opciones de la fase ${index + 1}`}>
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem disabled={index === 0} onSelect={() => onMove(-1)}>
+              <ArrowUp />
+              Subir fase
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={index === total - 1} onSelect={() => onMove(1)}>
+              <ArrowDown />
+              Bajar fase
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onDuplicate}>
+              <Copy />
+              Duplicar fase
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={total === 1} onSelect={onRemove}>
+              <Trash2 />
+              Quitar fase
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      {open && (
+        <div className="space-y-3 border-t border-border p-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>Duración</Label>
+            <div className="flex items-center gap-2">
+              {unit !== "control" && phase.days !== null && (
+                <NumInput
+                  className="w-20 shrink-0"
+                  min={1}
+                  max={unit === "weeks" ? 520 : 3650}
+                  value={durationValue}
+                  aria-label="Duración"
+                  onCommit={(n) => set({ days: unit === "weeks" ? n * 7 : n })}
+                />
+              )}
+              <Select value={phase.days === null ? "never" : unit} onValueChange={setUnit}>
+                <SelectTrigger className="min-w-0 flex-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="days">días</SelectItem>
+                  <SelectItem value="weeks">semanas</SelectItem>
+                  <SelectItem value="control">hasta el control</SelectItem>
+                  {isLast && <SelectItem value="never">sin fin</SelectItem>}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          {unit === "control" && phase.days !== null && (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Fecha del control</Label>
+              <Input
+                type="date"
+                value={phase.controlDate ?? ""}
+                onChange={(e) => set({ controlDate: e.target.value || null })}
+              />
+              <p className="text-xs text-text-3">
+                La fase dura hasta el día anterior al control y se ajusta sola según cuándo empiece.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label>Frecuencia</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={mode} onValueChange={(v) => setMode(v as FreqMode)}>
+              <SelectTrigger className="w-full sm:w-auto sm:min-w-56">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">Todos los días</SelectItem>
+                <SelectItem value="2">Un día sí, uno no</SelectItem>
+                <SelectItem value="3">Cada 3 días</SelectItem>
+                <SelectItem value="7">Cada semana</SelectItem>
+                <SelectItem value="custom">Cada cierto número de días…</SelectItem>
+                <SelectItem value="weekdays">Días de la semana</SelectItem>
+                <SelectItem value="perWeek">Veces por semana, sin días seguidos</SelectItem>
+              </SelectContent>
+            </Select>
+            {mode === "custom" && freq.kind === "interval" && (
+              <span className="flex items-center gap-2 text-sm text-text-2">
+                cada
+                <NumInput
+                  min={1}
+                  max={365}
+                  className="w-20"
+                  value={freq.every}
+                  aria-label="Cada cuántos días"
+                  onCommit={(n) => set({ every: n, freq: null })}
+                />
+                días
+              </span>
+            )}
+            {mode === "perWeek" && freq.kind === "perWeek" && (
+              <span className="flex items-center gap-2 text-sm text-text-2">
+                <Select value={String(freq.n)} onValueChange={(v) => set({ freq: { kind: "perWeek", n: Number(v) } })}>
+                  <SelectTrigger className="h-9 w-20">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: MAX_PER_WEEK }, (_, i) => i + 1).map((n) => (
+                      <SelectItem key={n} value={String(n)}>
+                        {n}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {freq.n === 1 ? "vez" : "veces"} por semana
+              </span>
+            )}
+          </div>
+          {mode === "perWeek" && freq.kind === "perWeek" && (
+            <p className="text-xs text-text-3">
+              Quedan los {(PER_WEEK_DAYS[freq.n] ?? []).map((d) => WEEKDAYS[d - 1].label).join(", ")}, siempre con un día
+              libre entre toma y toma (máximo {MAX_PER_WEEK} por semana). Si quieres otros días, usa “Días de la semana”.
+            </p>
+          )}
+          {mode === "weekdays" && (
+            <div className="space-y-1.5">
+              <div className="grid max-w-xs grid-cols-7 gap-1">
+                {WEEKDAYS.map((d) => {
+                  const on = weekdays.includes(d.n);
+                  return (
+                    <button
+                      key={d.n}
+                      type="button"
+                      title={d.label}
+                      aria-label={d.label}
+                      aria-pressed={on}
+                      onClick={() => {
+                        const next = on ? weekdays.filter((x) => x !== d.n) : [...weekdays, d.n];
+                        set({ freq: { kind: "weekdays", days: next.sort((a, b) => a - b) } });
+                      }}
+                      className={cn(
+                        "h-10 rounded-md border text-sm transition-colors",
+                        on ? "border-accent bg-accent text-accent-fg" : "border-border text-text-2 hover:border-accent/40"
+                      )}
+                    >
+                      {d.short}
+                    </button>
+                  );
+                })}
+              </div>
+              {weekdays.length === 0 && <p className="text-xs text-danger">Elige al menos un día.</p>}
+              {adjacentDays && (
+                <p className="text-xs text-text-3">Ojo: hay días seguidos. Si no quieres eso, deja un día libre entre cada uno.</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <Label>Horas de toma</Label>
+            <label className="flex items-center gap-2 text-xs text-text-2">
+              <Switch
+                checked={rest}
+                onCheckedChange={(v) => setSlots(v ? [] : [{ kind: "fixed", time: "08:00" }])}
+                aria-label="Descanso"
+              />
+              Descanso (no tomar)
+            </label>
+          </div>
+          {!rest && (
+            <div className="space-y-2">
+              {slots.map((s, i) => (
+                <SlotRow
+                  key={i}
+                  slot={s}
+                  index={i}
+                  total={slots.length}
+                  moments={moments}
+                  onChange={(ns) => setSlots(slots.map((x, j) => (j === i ? ns : x)))}
+                  onRemove={() => {
+                    // Las tomas que dependían de la quitada se convierten en hora fija.
+                    const next = slots
+                      .filter((_, j) => j !== i)
+                      .map((x) => {
+                        if (x.kind !== "after") return x;
+                        if (x.ref === i) return { kind: "fixed", time: resolveSlots([x], moments)[0] ?? "08:00" } as Slot;
+                        return x.ref > i ? { ...x, ref: x.ref - 1 } : x;
+                      });
+                    setSlots(next);
+                  }}
+                />
+              ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={slots.length >= 12}
+                  onClick={() => setSlots([...slots, { kind: "fixed", time: "20:00" }])}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Agregar hora
+                </Button>
+                {resolved.length > 0 && (
+                  <span className="text-xs text-text-3">Quedará a las {resolved.join(", ")}</span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {!rest && (
+          <div className="space-y-1.5">
+            <Label>Dosis en esta fase (opcional)</Label>
+            <Input
+              placeholder="Si es distinta a la general, ej: 2 pastillas"
+              maxLength={100}
+              value={phase.dose ?? ""}
+              onChange={(e) => set({ dose: e.target.value })}
+            />
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <Label>Nombre (opcional)</Label>
           <Input
@@ -265,199 +501,6 @@ export function PhaseEditor({
             onChange={(e) => set({ label: e.target.value })}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label>Duración</Label>
-          <div className="flex items-center gap-2">
-            {unit !== "control" && phase.days !== null && (
-              <NumInput
-                className="w-20 shrink-0"
-                min={1}
-                max={unit === "weeks" ? 520 : 3650}
-                value={durationValue}
-                aria-label="Duración"
-                onCommit={(n) => set({ days: unit === "weeks" ? n * 7 : n })}
-              />
-            )}
-            <Select value={phase.days === null ? "never" : unit} onValueChange={setUnit}>
-              <SelectTrigger className="min-w-0 flex-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="days">días</SelectItem>
-                <SelectItem value="weeks">semanas</SelectItem>
-                <SelectItem value="control">hasta el control</SelectItem>
-                {isLast && <SelectItem value="never">sin fin</SelectItem>}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        {unit === "control" && phase.days !== null && (
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>Fecha del control</Label>
-            <Input
-              type="date"
-              value={phase.controlDate ?? ""}
-              onChange={(e) => set({ controlDate: e.target.value || null })}
-            />
-            <p className="text-xs text-text-3">
-              La fase dura hasta el día anterior al control y se ajusta sola según cuándo empiece.
-            </p>
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>Frecuencia</Label>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={mode} onValueChange={(v) => setMode(v as FreqMode)}>
-            <SelectTrigger className="w-auto min-w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="1">Todos los días</SelectItem>
-              <SelectItem value="2">Un día sí, uno no</SelectItem>
-              <SelectItem value="3">Cada 3 días</SelectItem>
-              <SelectItem value="7">Cada semana</SelectItem>
-              <SelectItem value="custom">Cada N días…</SelectItem>
-              <SelectItem value="weekdays">Días de la semana</SelectItem>
-              <SelectItem value="perWeek">N veces por semana, sin días seguidos</SelectItem>
-            </SelectContent>
-          </Select>
-          {mode === "custom" && freq.kind === "interval" && (
-            <span className="flex items-center gap-2 text-sm text-text-2">
-              cada
-              <NumInput
-                min={1}
-                max={365}
-                className="w-20"
-                value={freq.every}
-                aria-label="Cada cuántos días"
-                onCommit={(n) => set({ every: n, freq: null })}
-              />
-              días
-            </span>
-          )}
-          {mode === "perWeek" && freq.kind === "perWeek" && (
-            <span className="flex items-center gap-2 text-sm text-text-2">
-              <Select value={String(freq.n)} onValueChange={(v) => set({ freq: { kind: "perWeek", n: Number(v) } })}>
-                <SelectTrigger className="h-9 w-20">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Array.from({ length: MAX_PER_WEEK }, (_, i) => i + 1).map((n) => (
-                    <SelectItem key={n} value={String(n)}>
-                      {n}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {freq.n === 1 ? "vez" : "veces"} por semana
-            </span>
-          )}
-        </div>
-        {mode === "perWeek" && freq.kind === "perWeek" && (
-          <p className="text-xs text-text-3">
-            Quedan los {(PER_WEEK_DAYS[freq.n] ?? []).map((d) => WEEKDAYS[d - 1].label).join(", ")}, siempre con un día
-            libre entre toma y toma (máximo {MAX_PER_WEEK} por semana). Si quieres otros días, usa “Días de la semana”.
-          </p>
-        )}
-        {mode === "weekdays" && (
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap gap-1.5">
-              {WEEKDAYS.map((d) => {
-                const on = weekdays.includes(d.n);
-                return (
-                  <button
-                    key={d.n}
-                    type="button"
-                    title={d.label}
-                    aria-label={d.label}
-                    aria-pressed={on}
-                    onClick={() => {
-                      const next = on ? weekdays.filter((x) => x !== d.n) : [...weekdays, d.n];
-                      set({ freq: { kind: "weekdays", days: next.sort((a, b) => a - b) } });
-                    }}
-                    className={cn(
-                      "h-9 w-9 rounded-full border text-sm transition-colors",
-                      on ? "border-accent bg-accent text-accent-fg" : "border-border text-text-2 hover:border-accent/40"
-                    )}
-                  >
-                    {d.short}
-                  </button>
-                );
-              })}
-            </div>
-            {weekdays.length === 0 && <p className="text-xs text-danger">Elige al menos un día.</p>}
-            {adjacentDays && (
-              <p className="text-xs text-text-3">Ojo: hay días seguidos. Si no quieres eso, deja un día libre entre cada uno.</p>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <Label>Horas de toma</Label>
-          <label className="flex items-center gap-2 text-xs text-text-2">
-            <Switch
-              checked={rest}
-              onCheckedChange={(v) => setSlots(v ? [] : [{ kind: "fixed", time: "08:00" }])}
-              aria-label="Descanso"
-            />
-            Descanso (no tomar)
-          </label>
-        </div>
-        {!rest && (
-          <div className="space-y-2">
-            {slots.map((s, i) => (
-              <SlotRow
-                key={i}
-                slot={s}
-                index={i}
-                total={slots.length}
-                moments={moments}
-                onChange={(ns) => setSlots(slots.map((x, j) => (j === i ? ns : x)))}
-                onRemove={() => {
-                  // Las tomas que dependían de la quitada se convierten en hora fija.
-                  const next = slots
-                    .filter((_, j) => j !== i)
-                    .map((x) => {
-                      if (x.kind !== "after") return x;
-                      if (x.ref === i) return { kind: "fixed", time: resolveSlots([x], moments)[0] ?? "08:00" } as Slot;
-                      return x.ref > i ? { ...x, ref: x.ref - 1 } : x;
-                    });
-                  setSlots(next);
-                }}
-              />
-            ))}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={slots.length >= 12}
-                onClick={() => setSlots([...slots, { kind: "fixed", time: "20:00" }])}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Hora
-              </Button>
-              {resolved.length > 0 && (
-                <span className="text-xs text-text-3">Quedará a las {resolved.join(", ")}</span>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {!rest && (
-        <div className="space-y-1.5">
-          <Label>Dosis en esta fase (opcional)</Label>
-          <Input
-            placeholder="Si es distinta a la general, ej: 2 pastillas"
-            maxLength={100}
-            value={phase.dose ?? ""}
-            onChange={(e) => set({ dose: e.target.value })}
-          />
         </div>
       )}
     </div>

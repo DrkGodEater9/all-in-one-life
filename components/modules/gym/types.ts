@@ -143,6 +143,18 @@ export function formatDateShort(key: string) {
   return `${day} ${MONTHS[month - 1]}`;
 }
 
+const MONTHS_LONG = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+
+/** 'YYYY-MM' -> 'Octubre 2026' */
+export function formatMonth(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  if (!year || !month) return key;
+  return `${MONTHS_LONG[month - 1]} ${year}`;
+}
+
 /** Segundos -> '12:04' o '1:12:04'. Para el cronómetro. */
 export function formatClock(totalSeconds: number) {
   const secs = Math.max(0, Math.floor(totalSeconds));

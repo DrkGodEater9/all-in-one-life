@@ -25,7 +25,7 @@ describe("AddSetForm", () => {
     expect(screen.getByLabelText("kg")).toBeInTheDocument();
     expect(screen.getByLabelText("reps")).toBeInTheDocument();
     expect(screen.queryByLabelText("min")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("km")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^km/)).not.toBeInTheDocument();
   });
 
   it("un ejercicio 'bodyweight' muestra solo reps", () => {
@@ -50,7 +50,7 @@ describe("AddSetForm", () => {
 
     expect(screen.getByLabelText("min")).toBeInTheDocument();
     expect(screen.getByLabelText("seg")).toBeInTheDocument();
-    expect(screen.getByLabelText("km")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^km/)).toBeInTheDocument();
     expect(screen.queryByLabelText("kg")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("reps")).not.toBeInTheDocument();
   });
@@ -97,7 +97,7 @@ describe("AddSetForm", () => {
 
     await user.type(screen.getByLabelText("min"), "2");
     await user.type(screen.getByLabelText("seg"), "30");
-    await user.type(screen.getByLabelText("km"), "0.5");
+    await user.type(screen.getByLabelText(/^km/), "0.5");
     await user.click(screen.getByRole("button", { name: /serie/i }));
 
     expect(api.post).toHaveBeenCalledWith("/gym/workouts/5/sets", {

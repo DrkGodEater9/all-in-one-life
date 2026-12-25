@@ -23,8 +23,10 @@ import {
   isQuadrantKey,
   type QuadrantKey,
   type TaskDTO,
+  type TaskStatus,
 } from "./constants";
 import { QUADRANT_ICONS } from "./icons";
+import { byDue } from "./format";
 import { DraggableTaskCard, TaskCard } from "./TaskCard";
 
 type MatrixProps = {
@@ -34,6 +36,7 @@ type MatrixProps = {
   onCreate: (quadrant: QuadrantKey) => void;
   onOpen: (task: TaskDTO) => void;
   onAdvanceStatus: (task: TaskDTO) => void;
+  onSetStatus: (task: TaskDTO, status: TaskStatus) => void;
   onDelete: (task: TaskDTO) => void;
 };
 
@@ -55,6 +58,7 @@ export function EisenhowerMatrix({
   onCreate,
   onOpen,
   onAdvanceStatus,
+  onSetStatus,
   onDelete,
 }: MatrixProps) {
   const [activeId, setActiveId] = React.useState<number | null>(null);
@@ -79,7 +83,7 @@ export function EisenhowerMatrix({
       delegate: [],
       eliminate: [],
     };
-    for (const task of tasks) out[task.quadrant].push(task);
+    for (const task of [...tasks].sort(byDue)) out[task.quadrant].push(task);
     return out;
   }, [tasks]);
 
@@ -120,6 +124,8 @@ export function EisenhowerMatrix({
             tasks={grouped[key]}
             className={CROSS_BORDERS[key]}
             dragging={activeTask !== null}
+            onMove={onMove}
+            onSetStatus={onSetStatus}
             onCreate={onCreate}
             onOpen={onOpen}
             onAdvanceStatus={onAdvanceStatus}
@@ -140,6 +146,8 @@ type QuadrantProps = {
   tasks: TaskDTO[];
   className?: string;
   dragging: boolean;
+  onMove: MatrixProps["onMove"];
+  onSetStatus: MatrixProps["onSetStatus"];
   onCreate: (quadrant: QuadrantKey) => void;
   onOpen: (task: TaskDTO) => void;
   onAdvanceStatus: (task: TaskDTO) => void;
@@ -151,6 +159,8 @@ function Quadrant({
   tasks,
   className,
   dragging,
+  onMove,
+  onSetStatus,
   onCreate,
   onOpen,
   onAdvanceStatus,
@@ -164,7 +174,7 @@ function Quadrant({
     <section
       ref={setNodeRef}
       aria-label={`${meta.title} — ${meta.hint}`}
-      className={cn("flex min-h-[15rem] flex-col p-4 transition-colors", className)}
+      className={cn("flex flex-col p-3 transition-colors sm:p-4 lg:min-h-[15rem]", className)}
       style={
         isOver
           ? { backgroundColor: `color-mix(in srgb, ${meta.cssVar} 7%, transparent)` }
@@ -224,12 +234,12 @@ function Quadrant({
             type="button"
             onClick={() => onCreate(quadrant)}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-sm px-3 py-6 text-xs text-text-3",
+              "flex flex-1 items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs text-text-3 lg:py-6",
               "transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             )}
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
-            {isOver ? "Soltar aquí" : "Sin tareas — agregar una"}
+            {isOver ? "Soltar aquí" : "Añadir tarea"}
           </button>
         ) : (
           tasks.map((task) => (
@@ -238,7 +248,15 @@ function Quadrant({
               task={task}
               onOpen={onOpen}
               onAdvanceStatus={onAdvanceStatus}
+              onSetStatus={onSetStatus}
               onDelete={onDelete}
+              moveTargets={QUADRANT_GRID_ORDER.filter((key) => key !== quadrant).map(
+                (key) => ({
+                  key,
+                  label: QUADRANT_META[key].title,
+                  onSelect: () => onMove(task, key),
+                })
+              )}
             />
           ))
         )}

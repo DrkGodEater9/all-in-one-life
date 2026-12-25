@@ -8,7 +8,7 @@ export default function GymPage() {
     <>
       <PageHeader
         title="Gym"
-        description="Rutinas, entrenos, progreso y medidas."
+        description="Rutinas, historial, progreso y medidas."
       />
       <GymClient />
     </>

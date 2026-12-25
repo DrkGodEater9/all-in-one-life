@@ -7,7 +7,6 @@ import { z } from "zod";
 import { api, ApiClientError } from "@/lib/api";
 import { formatMoney, toDateKey } from "@/lib/utils";
 import {
-  Badge,
   Button,
   Dialog,
   DialogBody,
@@ -16,14 +15,14 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Label,
   Progress,
-  Separator,
   Skeleton,
+  Stat,
   toast,
 } from "@/components/ui";
 import { decimalField, numberText } from "./form-fields";
-import { DIRECTION_LABELS } from "./constants";
+import { Field, fieldProps } from "./field";
+import { ErrorState } from "@/components/ui/error-state";
 import { debtProgress, formatDateLabel, pendingOf, sourceLabel } from "./finance-utils";
 import type { Debt, DebtPayment } from "./types";
 
@@ -43,6 +42,8 @@ export interface DebtDetailDialogProps {
 export function DebtDetailDialog({ debt, onOpenChange, onPaid }: DebtDetailDialogProps) {
   const [payments, setPayments] = React.useState<DebtPayment[]>([]);
   const [loading, setLoading] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -58,7 +59,8 @@ export function DebtDetailDialog({ debt, onOpenChange, onPaid }: DebtDetailDialo
     if (debtId === null) return;
     let cancelled = false;
     setLoading(true);
-    form.reset({ amount: "", date: toDateKey() });
+    setFailed(false);
+    setPayments([]);
 
     api
       .get<DebtPayment[]>(`/finance/debts/${debtId}/payments`)
@@ -67,6 +69,7 @@ export function DebtDetailDialog({ debt, onOpenChange, onPaid }: DebtDetailDialo
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudo cargar el historial",
@@ -81,11 +84,19 @@ export function DebtDetailDialog({ debt, onOpenChange, onPaid }: DebtDetailDialo
     return () => {
       cancelled = true;
     };
+  }, [debtId, attempt]);
+
+  React.useEffect(() => {
+    if (debtId !== null) form.reset({ amount: "", date: toDateKey() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debtId]);
 
   async function onSubmit(values: Values) {
     if (!debt) return;
+    if (Number(values.amount) > pending) {
+      form.setError("amount", { message: `No puede superar lo pendiente (${formatMoney(pending)})` });
+      return;
+    }
     try {
       await api.post(`/finance/debts/${debt.id}/pay`, {
         amount: Number(values.amount),
@@ -110,61 +121,79 @@ export function DebtDetailDialog({ debt, onOpenChange, onPaid }: DebtDetailDialo
         {debt ? (
           <>
             <DialogHeader>
-              <DialogTitle>{debt.person}</DialogTitle>
-              <DialogDescription>{debt.reason}</DialogDescription>
+              <DialogTitle className="break-words">{debt.person}</DialogTitle>
+              <DialogDescription>
+                {debt.direction === "i_owe" ? "Le debes" : "Te debe"} · {debt.reason}
+              </DialogDescription>
             </DialogHeader>
 
             <DialogBody className="space-y-5">
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant={debt.direction === "i_owe" ? "danger" : "success"}>
-                    {DIRECTION_LABELS[debt.direction]}
-                  </Badge>
-                  <Badge variant="neutral">{sourceLabel(debt.source.name)}</Badge>
-                  <span className="text-[11px] text-text-3">
-                    {formatDateLabel(debt.date)}
-                  </span>
-                  {debt.isSettled ? <Badge variant="success">Saldada</Badge> : null}
-                </div>
-
+                <Stat
+                  label={debt.isSettled ? "Saldada" : "Pendiente"}
+                  value={formatMoney(debt.isSettled ? debt.amount : pending)}
+                  valueClassName="break-words"
+                />
                 <Progress
                   value={progress}
+                  aria-label="Parte ya pagada"
                   indicatorClassName={debt.isSettled ? "bg-success" : undefined}
                 />
-
-                <div className="flex items-baseline justify-between text-xs">
-                  <span className="font-mono tabular-nums text-text-2">
-                    {formatMoney(debt.amountPaid)} / {formatMoney(debt.amount)}
+                <p className="text-xs text-text-2">
+                  <span className="font-mono tabular-nums">
+                    {formatMoney(debt.amountPaid)} pagado de {formatMoney(debt.amount)}
                   </span>
-                  <span className="font-mono tabular-nums text-text">
-                    Pendiente {formatMoney(pending)}
-                  </span>
-                </div>
+                  {" · "}
+                  {sourceLabel(debt.source.name)} · {formatDateLabel(debt.date)}
+                </p>
               </div>
 
-              <Separator />
+              {debt.isSettled ? null : (
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3" noValidate>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field id="pay-amount" label="Monto del pago" error={errors.amount?.message}>
+                      <Input
+                        {...fieldProps("pay-amount", errors.amount?.message)}
+                        placeholder="0"
+                        className="font-mono tabular-nums"
+                        {...decimalField(form.register("amount"))}
+                      />
+                    </Field>
+                    <Field id="pay-date" label="Fecha" error={errors.date?.message}>
+                      <Input
+                        {...fieldProps("pay-date", errors.date?.message)}
+                        type="date"
+                        {...form.register("date")}
+                      />
+                    </Field>
+                  </div>
+                  <Button type="submit" disabled={isSubmitting} className="w-full">
+                    {isSubmitting ? "Guardando…" : "Registrar pago"}
+                  </Button>
+                  <p className="text-xs text-text-3">No cambia el saldo de tus billeteras.</p>
+                </form>
+              )}
 
-              <div className="space-y-2">
-                <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-                  Historial de pagos
-                </p>
-                {loading ? (
+              <div className="space-y-1 border-t border-border pt-3">
+                <h3 className="text-sm font-medium text-text">Pagos</h3>
+                {failed ? (
+                  <ErrorState
+                    compact
+                    title="No se pudo cargar el historial"
+                    onRetry={() => setAttempt((n) => n + 1)}
+                  />
+                ) : loading ? (
                   <div className="space-y-2">
                     <Skeleton className="h-8 w-full" />
                     <Skeleton className="h-8 w-full" />
                   </div>
                 ) : payments.length === 0 ? (
-                  <p className="text-xs text-text-3">Todavía no hay pagos registrados.</p>
+                  <p className="py-2 text-xs text-text-3">Todavía no hay pagos registrados.</p>
                 ) : (
                   <ul className="divide-y divide-border">
                     {payments.map((payment) => (
-                      <li
-                        key={payment.id}
-                        className="flex items-center justify-between py-2 text-xs"
-                      >
-                        <span className="text-text-2">
-                          {formatDateLabel(payment.date)}
-                        </span>
+                      <li key={payment.id} className="flex items-center justify-between py-2 text-sm">
+                        <span className="text-text-2">{formatDateLabel(payment.date)}</span>
                         <span className="font-mono tabular-nums text-text">
                           {formatMoney(payment.amount)}
                         </span>
@@ -173,43 +202,6 @@ export function DebtDetailDialog({ debt, onOpenChange, onPaid }: DebtDetailDialo
                   </ul>
                 )}
               </div>
-
-              {debt.isSettled ? null : (
-                <>
-                  <Separator />
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
-                    <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-                      Registrar pago
-                    </p>
-
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                      <div className="flex-1 space-y-1.5">
-                        <Label htmlFor="pay-amount">Monto</Label>
-                        <Input
-                          id="pay-amount"
-                          placeholder="0.00"
-                          className="font-mono tabular-nums"
-                          {...decimalField(form.register("amount"))}
-                        />
-                      </div>
-                      <div className="flex-1 space-y-1.5">
-                        <Label htmlFor="pay-date">Fecha</Label>
-                        <Input id="pay-date" type="date" {...form.register("date")} />
-                      </div>
-                      <Button type="submit" disabled={isSubmitting}>
-                        {isSubmitting ? "Guardando…" : "Pagar"}
-                      </Button>
-                    </div>
-
-                    {errors.amount ? (
-                      <p role="alert" className="text-xs text-danger">{errors.amount.message}</p>
-                    ) : null}
-                    {errors.date ? (
-                      <p role="alert" className="text-xs text-danger">{errors.date.message}</p>
-                    ) : null}
-                  </form>
-                </>
-              )}
             </DialogBody>
           </>
         ) : null}

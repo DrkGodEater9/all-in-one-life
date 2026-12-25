@@ -4,9 +4,9 @@ import * as React from "react";
 import { CircleCheck } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/components/ui";
+import { formatDateKeyRelative, isOverdue } from "@/components/modules/tasks/format";
 import { QUADRANT_META, type MatrixDTO, type TaskDTO } from "@/components/modules/tasks/constants";
-import { WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
+import { WidgetEmpty, WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
 
 const MAX_VISIBLE = 4;
 
@@ -44,18 +44,24 @@ export function UrgentTasksWidget() {
   }, []);
 
   return (
-    <WidgetShell href="/tasks" title={`Tareas urgentes · ${DO.title}`} icon={CircleCheck}>
+    <WidgetShell href="/tasks" title="Tareas urgentes" icon={CircleCheck}>
       {state.status === "loading" && <WidgetSkeleton />}
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" &&
         (state.data.length === 0 ? (
-          <EmptyState title="No hay tareas urgentes" className="py-4" />
+          <WidgetEmpty title="No hay tareas urgentes" href="/tasks" action="Abrir tareas" />
         ) : (
           <ul className="space-y-2">
             {state.data.slice(0, MAX_VISIBLE).map((task) => (
-              <li key={task.id} className="flex items-center gap-2">
-                <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", DO.dotClass)} aria-hidden />
-                <span className="truncate text-sm text-text">{task.title}</span>
+              <li key={task.id} className="flex items-baseline gap-2">
+                <span className={cn("h-1.5 w-1.5 shrink-0 self-center rounded-full", DO.dotClass)} aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-sm text-text">{task.title}</span>
+                {task.date ? (
+                  <span className={cn("shrink-0 text-xs", isOverdue(task.date) ? "font-medium text-danger" : "text-text-3")}>
+                    {isOverdue(task.date) ? "Vencida · " : ""}
+                    {formatDateKeyRelative(task.date)}
+                  </span>
+                ) : null}
               </li>
             ))}
             {state.data.length > MAX_VISIBLE ? (

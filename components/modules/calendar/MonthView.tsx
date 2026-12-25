@@ -19,12 +19,10 @@ import { labelColorVar, QUADRANT_META, quadrantOf } from "@/components/modules/t
 import { dateKeyOf, type CalendarEventDTO, type TaskDayDTO } from "./types";
 
 const WEEK_OPTS = { weekStartsOn: 1 as const, locale: es };
-const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
+const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
-/** Columnas de ancho fijo: las celdas no cambian de tamaño con el contenido. */
-// En móvil las 7 columnas se ajustan al ancho (solo puntos); desde sm, columnas anchas con scroll.
-const GRID_COLS = "grid-cols-7 sm:grid-cols-[repeat(7,9.5rem)]";
-const MAX_ITEMS = 4;
+const MAX_CHIPS = 4;
+const MAX_DOTS = 3;
 
 interface DayItem {
   id: string;
@@ -41,12 +39,14 @@ interface MonthViewProps {
   cursor: Date;
   events: CalendarEventDTO[];
   tasks?: TaskDayDTO[];
+  /** Día marcado cuando su agenda se muestra debajo (pantallas angostas). */
+  selectedKey?: string;
   onSelectDay: (date: Date) => void;
 }
 
 /**
- * Grid del mes. A 375px las celdas siguen siendo usables porque no muestran
- * texto de los eventos, solo un punto por categoría presente.
+ * Grid del mes, siempre al ancho disponible. Bajo `lg` las celdas solo muestran
+ * puntos (la agenda del día va debajo); desde `lg`, los títulos.
  */
 /** Color del punto de una tarea: el de su etiqueta; sin etiqueta, el de su cuadrante. */
 function taskColor(task: TaskDayDTO): string {
@@ -59,7 +59,7 @@ function taskColor(task: TaskDayDTO): string {
 /** Color del punto de una tarea (compartido con la vista de semana). */
 export { taskColor };
 
-export function MonthView({ cursor, events, tasks = [], onSelectDay }: MonthViewProps) {
+export function MonthView({ cursor, events, tasks = [], selectedKey, onSelectDay }: MonthViewProps) {
   const days = React.useMemo(
     () =>
       eachDayOfInterval({
@@ -95,70 +95,66 @@ export function MonthView({ cursor, events, tasks = [], onSelectDay }: MonthView
     return map;
   }, [events, tasks]);
 
-  /** dateKey → cuántos eventos/tareas, para el aria-label. */
-  const byDay = React.useMemo(() => {
-    const map = new Map<string, { count: number }>();
-    for (const [key, list] of itemsByDay) map.set(key, { count: list.length });
-    return map;
-  }, [itemsByDay]);
-
   return (
-    <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border bg-surface sm:w-fit">
-     <div className="w-full sm:w-max">
-      <div className={cn("grid border-b border-border", GRID_COLS)}>
-        {WEEKDAYS.map((d, i) => (
-          <div
-            key={`${d}-${i}`}
-            className="py-2 text-center text-[11px] font-medium uppercase tracking-wide text-text-3"
-          >
+    <div className="w-full overflow-hidden rounded-lg border border-border bg-surface">
+      <div className="grid grid-cols-7 border-b border-border" aria-hidden>
+        {WEEKDAYS.map((d) => (
+          <div key={d} className="py-2 text-center text-[11px] font-medium text-text-3">
             {d}
           </div>
         ))}
       </div>
 
-      <div className={cn("grid", GRID_COLS)}>
+      <div className="grid grid-cols-7">
         {days.map((day) => {
           const key = toDateKey(day);
-          const entry = byDay.get(key);
+          const items = itemsByDay.get(key) ?? [];
           const outside = !isSameMonth(day, cursor);
           const today = isToday(day);
+          const selected = key === selectedKey;
+          // Si solo sobraría uno, cabe en el sitio del "+1 más".
+          const chips = items.length > MAX_CHIPS ? items.slice(0, MAX_CHIPS - 1) : items;
 
           return (
             <button
               key={key}
               type="button"
               onClick={() => onSelectDay(day)}
-              aria-label={`${format(day, "d 'de' LLLL", { locale: es })}${
-                entry ? `, ${entry.count} evento(s) o tarea(s)` : ""
+              aria-pressed={selectedKey ? selected : undefined}
+              aria-current={today ? "date" : undefined}
+              aria-label={`${format(day, "EEEE d 'de' LLLL", { locale: es })}${
+                items.length ? `, ${items.length} ${items.length === 1 ? "evento o tarea" : "eventos o tareas"}` : ""
               }`}
               className={cn(
-                "flex h-[4.5rem] min-w-0 flex-col items-center gap-1 overflow-hidden border-b border-r border-border p-1 transition-colors sm:h-[8.5rem] sm:items-start sm:p-1.5",
-                "hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/40",
-                outside && "text-text-3"
+                "flex h-12 min-w-0 flex-col items-center gap-1 overflow-hidden border-b border-r border-border p-1 transition-colors [&:nth-child(7n)]:border-r-0 sm:h-16 lg:h-[8.5rem] lg:items-start lg:p-1.5",
+                "hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60",
+                outside && "text-text-3",
+                selected && "bg-surface-2 ring-2 ring-inset ring-accent"
               )}
             >
               <span
                 className={cn(
-                  "flex h-6 w-6 items-center justify-center rounded-sm text-xs tabular-nums",
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-xs tabular-nums",
                   today ? "bg-accent font-medium text-on-accent" : outside ? "text-text-3" : "text-text"
                 )}
               >
                 {format(day, "d")}
               </span>
 
-              {/* Móvil: puntos de colores, uno por evento/tarea. */}
-              <span className="flex max-w-full flex-wrap justify-center gap-0.5 sm:hidden">
-                {(itemsByDay.get(key) ?? []).slice(0, MAX_ITEMS).map((item) => (
+              {/* Angosto: un punto por evento/tarea. */}
+              <span className="flex max-w-full items-center justify-center gap-0.5 lg:hidden">
+                {items.slice(0, MAX_DOTS).map((item) => (
                   <span
                     key={item.id}
                     className={cn("h-1.5 w-1.5 rounded-full", item.dotClass, item.done && "opacity-40")}
                     style={item.color ? { backgroundColor: item.color } : undefined}
                   />
                 ))}
+                {items.length > MAX_DOTS ? <span className="text-[10px] leading-none text-text-3">+</span> : null}
               </span>
 
-              <span className="hidden w-full min-w-0 flex-col gap-0.5 sm:flex">
-                {(itemsByDay.get(key) ?? []).slice(0, MAX_ITEMS).map((item) => (
+              <span className="hidden w-full min-w-0 flex-col gap-0.5 lg:flex">
+                {chips.map((item) => (
                   <span
                     key={item.id}
                     title={item.title}
@@ -173,12 +169,14 @@ export function MonthView({ cursor, events, tasks = [], onSelectDay }: MonthView
                     </span>
                   </span>
                 ))}
+                {items.length > chips.length ? (
+                  <span className="px-1 text-left text-[11px] text-text-3">+{items.length - chips.length} más</span>
+                ) : null}
               </span>
             </button>
           );
         })}
       </div>
-     </div>
     </div>
   );
 }

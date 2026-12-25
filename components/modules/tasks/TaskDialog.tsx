@@ -4,14 +4,13 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Check, Loader2, Plus } from "lucide-react";
+import { Check, ChevronDown, Loader2, Plus } from "lucide-react";
 import { cn, toDateKey } from "@/lib/utils";
 import {
   Button,
   Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -32,7 +31,6 @@ import {
   QUADRANT_GRID_ORDER,
   QUADRANT_META,
   RECURRENCE_FREQUENCIES,
-  RECURRENCE_LABELS,
   TASK_STATUSES,
   TASK_STATUS_LABELS,
   TASK_STATUS_STEPS,
@@ -66,6 +64,20 @@ export type TaskFormPayload = {
   } | null;
 };
 
+const FREQUENCY_UNITS: Record<RecurrenceFrequency, string> = {
+  daily: "días",
+  weekly: "semanas",
+  monthly: "meses",
+};
+
+const COLOR_NAMES: Record<LabelColor, string> = {
+  accent: "Color del tema",
+  green: "Verde",
+  yellow: "Amarillo",
+  red: "Rojo",
+  neutral: "Gris",
+};
+
 // ─────────────────────────────────────────
 // Formulario
 // ─────────────────────────────────────────
@@ -74,7 +86,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const formSchema = z
   .object({
-    title: z.string().min(1, "El título es obligatorio").max(200, "Máximo 200 caracteres"),
+    title: z.string().trim().min(1, "Escribe un título").max(200, "Máximo 200 caracteres"),
     description: z.string().max(2000, "Máximo 2000 caracteres"),
     quadrant: z.enum(QUADRANTS),
     status: z.enum(TASK_STATUSES),
@@ -167,12 +179,20 @@ export function TaskDialog({
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
+    mode: "onTouched",
     defaultValues: buildDefaults(task, defaultQuadrant),
   });
 
+  // Al crear, lo opcional va plegado; al editar se ve todo.
+  const [more, setMore] = React.useState(false);
+
   React.useEffect(() => {
-    if (open) reset(buildDefaults(task, defaultQuadrant));
+    if (!open) return;
+    reset(buildDefaults(task, defaultQuadrant));
+    setMore(Boolean(task));
   }, [open, task, defaultQuadrant, reset]);
+
+  const showMore = more || Boolean(errors.description);
 
   const quadrant = watch("quadrant");
   const status = watch("status");
@@ -232,40 +252,57 @@ export function TaskDialog({
     if (success) onOpenChange(false);
   });
 
+  const statusField = (
+    <fieldset>
+      <legend className="mb-2 text-xs font-medium text-text-2">Estado</legend>
+      <div className="grid grid-cols-3 gap-1">
+        {TASK_STATUS_STEPS.map((step) => {
+          const Icon = STATUS_ICONS[step];
+          return (
+            <button
+              key={step}
+              type="button"
+              aria-pressed={status === step}
+              onClick={() => setValue("status", step, { shouldDirty: true })}
+              className={cn(
+                "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-1.5 text-xs transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                status === step
+                  ? "border-accent bg-accent-soft text-text"
+                  : "border-border bg-surface-2 text-text-2 hover:text-text"
+              )}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              {TASK_STATUS_LABELS[step]}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{task ? "Editar tarea" : "Nueva tarea"}</DialogTitle>
-          <DialogDescription>
-            El cuadrante define la urgencia y la importancia de la tarea.
-          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogBody className="space-y-5">
-            {/* Título y descripción */}
             <div className="space-y-2">
               <Label htmlFor="task-title">Título</Label>
               <Input
                 id="task-title"
                 placeholder="Qué hay que hacer"
                 autoComplete="off"
+                aria-invalid={Boolean(errors.title)}
                 {...register("title")}
               />
               <FieldError message={errors.title?.message} />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="task-description">Descripción</Label>
-              <Textarea
-                id="task-description"
-                rows={3}
-                placeholder="Detalles, contexto, enlaces…"
-                {...register("description")}
-              />
-              <FieldError message={errors.description?.message} />
-            </div>
+            {task ? statusField : null}
 
             {/* Selector visual de cuadrante */}
             <fieldset className="space-y-2">
@@ -312,9 +349,153 @@ export function TaskDialog({
               </div>
             </fieldset>
 
+            {/* Fecha y hora */}
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="task-has-date" className="cursor-pointer">
+                  Con fecha
+                </Label>
+                <Switch
+                  id="task-has-date"
+                  checked={hasDate}
+                  onCheckedChange={(checked) => {
+                    setValue("hasDate", checked, { shouldDirty: true });
+                    if (!checked) {
+                      setValue("time", "");
+                      setValue("recurring", false);
+                    }
+                  }}
+                />
+              </div>
+              <FieldError message={errors.hasDate?.message} />
+
+              {hasDate ? (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="task-date" className="text-[11px] text-text-3">
+                      Fecha
+                    </Label>
+                    <Input
+                      id="task-date"
+                      type="date"
+                      aria-invalid={Boolean(errors.date)}
+                      {...register("date")}
+                    />
+                    <FieldError message={errors.date?.message} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="task-time" className="text-[11px] text-text-3">
+                      Hora (opcional)
+                    </Label>
+                    <Input id="task-time" type="time" {...register("time")} />
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Recurrencia */}
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <Label htmlFor="task-recurring" className="cursor-pointer">
+                    Repetir
+                  </Label>
+                  <p className="mt-0.5 text-[11px] text-text-3">
+                    Al marcarla como hecha se crea la siguiente.
+                  </p>
+                </div>
+                <Switch
+                  id="task-recurring"
+                  checked={recurring}
+                  onCheckedChange={(checked) => {
+                    setValue("recurring", checked, { shouldDirty: true });
+                    if (checked && !hasDate) setValue("hasDate", true);
+                  }}
+                />
+              </div>
+
+              {recurring ? (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="task-interval"
+                      className="text-[11px] text-text-3"
+                    >
+                      Cada
+                    </Label>
+                    <Input
+                      id="task-interval"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={3}
+                      className="num"
+                      {...register("intervalN", {
+                        setValueAs: (v) => {
+                          const digits = String(v ?? "").replace(/\D/g, "");
+                          return digits === "" ? Number.NaN : Number(digits);
+                        },
+                        onChange: (e) => {
+                          e.target.value = e.target.value.replace(/\D/g, "");
+                        },
+                      })}
+                    />
+                    <FieldError message={errors.intervalN?.message} />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="task-frequency" className="text-[11px] text-text-3">
+                      Unidad
+                    </Label>
+                    <Select
+                      value={frequency}
+                      onValueChange={(value) =>
+                        setValue("frequency", value as RecurrenceFrequency, {
+                          shouldDirty: true,
+                        })
+                      }
+                    >
+                      <SelectTrigger id="task-frequency">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {RECURRENCE_FREQUENCIES.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {FREQUENCY_UNITS[value]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="col-span-2 space-y-1.5">
+                    <Label htmlFor="task-ends-on" className="text-[11px] text-text-3">
+                      Termina el (opcional)
+                    </Label>
+                    <Input id="task-ends-on" type="date" {...register("endsOn")} />
+                    <FieldError message={errors.endsOn?.message} />
+                  </div>
+                </div>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              aria-expanded={showMore}
+              aria-controls="task-more"
+              onClick={() => setMore(!showMore)}
+              className="flex min-h-10 w-full items-center gap-2 rounded-sm text-left text-xs font-medium text-text-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              <ChevronDown
+                aria-hidden
+                className={cn("h-4 w-4 shrink-0 transition-transform", !showMore && "-rotate-90")}
+              />
+              {task ? "Etiquetas y descripción" : "Etiquetas, descripción y estado"}
+            </button>
+
+            <div id="task-more" className={cn("space-y-5", !showMore && "hidden")}>
             {/* Etiquetas */}
             <div className="space-y-2">
-              <Label>Etiquetas</Label>
+              <p className="text-xs font-medium text-text-2">Etiquetas (opcional)</p>
               {labels.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {labels.map((label) => {
@@ -346,21 +527,22 @@ export function TaskDialog({
                 </div>
               ) : (
                 <p className="text-xs text-text-3">
-                  Todavía no hay etiquetas. Crea la primera abajo.
+                  Todavía no hay etiquetas. Escribe un nombre y créala.
                 </p>
               )}
 
-              <div className="flex items-center gap-1.5 pt-1">
-                <div className="flex shrink-0 items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <div className="flex w-full items-center gap-1 sm:w-auto">
                   {LABEL_COLORS.map((color) => (
                     <button
                       key={color}
                       type="button"
-                      aria-label={`Color ${color}`}
+                      aria-label={COLOR_NAMES[color]}
+                      title={COLOR_NAMES[color]}
                       aria-pressed={newLabelColor === color}
                       onClick={() => setNewLabelColor(color)}
                       className={cn(
-                        "h-5 w-5 rounded-sm border transition-colors",
+                        "h-8 w-8 rounded-sm border transition-colors",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
                         newLabelColor === color ? "border-text" : "border-border"
                       )}
@@ -382,9 +564,10 @@ export function TaskDialog({
                       void handleCreateLabel();
                     }
                   }}
+                  aria-label="Nombre de la etiqueta nueva"
                   placeholder="Nueva etiqueta"
                   maxLength={40}
-                  className="h-8 flex-1 text-xs"
+                  className="h-8 min-w-0 flex-1 text-xs"
                 />
                 <Button
                   type="button"
@@ -398,174 +581,23 @@ export function TaskDialog({
                   ) : (
                     <Plus className="h-3.5 w-3.5" />
                   )}
-                  Crear
+                  Crear etiqueta
                 </Button>
               </div>
             </div>
 
-            {/* Stepper de estado */}
-            <fieldset>
-              <legend className="mb-2 text-xs font-medium text-text-2">Estado</legend>
-              <div className="flex items-center gap-1">
-                {TASK_STATUS_STEPS.map((step, index) => {
-                  const Icon = STATUS_ICONS[step];
-                  const currentIndex = TASK_STATUS_STEPS.indexOf(status);
-                  const reached = index <= currentIndex;
-                  return (
-                    <React.Fragment key={step}>
-                      {index > 0 ? (
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "h-px flex-1 transition-colors",
-                            reached ? "bg-accent" : "bg-border"
-                          )}
-                        />
-                      ) : null}
-                      <button
-                        type="button"
-                        aria-pressed={status === step}
-                        onClick={() => setValue("status", step, { shouldDirty: true })}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-                          status === step
-                            ? "border-accent bg-accent-soft text-text"
-                            : reached
-                              ? "border-border bg-surface-2 text-text-2"
-                              : "border-border bg-transparent text-text-3 hover:text-text-2"
-                        )}
-                      >
-                        <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        {TASK_STATUS_LABELS[step]}
-                      </button>
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            {/* Fecha y hora */}
-            <div className="space-y-2 rounded-md border border-border p-3">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="task-has-date" className="cursor-pointer">
-                  Con fecha
-                </Label>
-                <Switch
-                  id="task-has-date"
-                  checked={hasDate}
-                  onCheckedChange={(checked) => {
-                    setValue("hasDate", checked, { shouldDirty: true });
-                    if (!checked) {
-                      setValue("time", "");
-                      setValue("recurring", false);
-                    }
-                  }}
-                />
-              </div>
-              <FieldError message={errors.hasDate?.message} />
-
-              {hasDate ? (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="task-date" className="text-[11px] text-text-3">
-                      Fecha
-                    </Label>
-                    <Input id="task-date" type="date" {...register("date")} />
-                    <FieldError message={errors.date?.message} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="task-time" className="text-[11px] text-text-3">
-                      Hora (opcional)
-                    </Label>
-                    <Input id="task-time" type="time" {...register("time")} />
-                  </div>
-                </div>
-              ) : null}
+            <div className="space-y-2">
+              <Label htmlFor="task-description">Descripción (opcional)</Label>
+              <Textarea
+                id="task-description"
+                rows={3}
+                placeholder="Detalles, contexto, enlaces…"
+                {...register("description")}
+              />
+              <FieldError message={errors.description?.message} />
             </div>
 
-            {/* Recurrencia */}
-            <div className="space-y-2 rounded-md border border-border p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <Label htmlFor="task-recurring" className="cursor-pointer">
-                    Recurrente
-                  </Label>
-                  <p className="mt-0.5 text-[11px] text-text-3">
-                    Al completarla se crea la siguiente ocurrencia.
-                  </p>
-                </div>
-                <Switch
-                  id="task-recurring"
-                  checked={recurring}
-                  onCheckedChange={(checked) => {
-                    setValue("recurring", checked, { shouldDirty: true });
-                    if (checked && !hasDate) setValue("hasDate", true);
-                  }}
-                />
-              </div>
-
-              {recurring ? (
-                <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-[11px] text-text-3">Frecuencia</Label>
-                    <Select
-                      value={frequency}
-                      onValueChange={(value) =>
-                        setValue("frequency", value as RecurrenceFrequency, {
-                          shouldDirty: true,
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {RECURRENCE_FREQUENCIES.map((value) => (
-                          <SelectItem key={value} value={value}>
-                            {RECURRENCE_LABELS[value]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="task-interval"
-                      className="text-[11px] text-text-3"
-                    >
-                      Cada
-                    </Label>
-                    <Input
-                      id="task-interval"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={3}
-                      className="num"
-                      {...register("intervalN", {
-                        setValueAs: (v) => {
-                          const digits = String(v ?? "").replace(/\D/g, "");
-                          return digits === "" ? Number.NaN : Number(digits);
-                        },
-                        onChange: (e) => {
-                          e.target.value = e.target.value.replace(/\D/g, "");
-                        },
-                      })}
-                    />
-                    <FieldError message={errors.intervalN?.message} />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="task-ends-on" className="text-[11px] text-text-3">
-                      Termina el
-                    </Label>
-                    <Input id="task-ends-on" type="date" {...register("endsOn")} />
-                    <FieldError message={errors.endsOn?.message} />
-                  </div>
-                </div>
-              ) : null}
+              {task ? null : statusField}
             </div>
           </DialogBody>
 
@@ -591,5 +623,9 @@ export function TaskDialog({
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="text-[11px] leading-4 text-red">{message}</p>;
+  return (
+    <p role="alert" className="text-[11px] leading-4 text-red">
+      {message}
+    </p>
+  );
 }

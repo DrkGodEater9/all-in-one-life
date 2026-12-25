@@ -4,7 +4,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Bell, Plus, X } from "lucide-react";
+import { Bell, Check, ChevronDown, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -37,12 +37,15 @@ import {
   FREQUENCY_LABEL,
   RECURRENCE_FREQUENCIES,
   REMINDER_PRESETS,
-  REMIND_TYPE_LABEL,
+  reminderText,
   type RemindType,
 } from "./constants";
 import type { CreateEventResponse, EditableEvent } from "./types";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Mismo tope que valida la API al crear. */
+const MAX_REMINDERS = 10;
+const INTERVAL_UNIT = { daily: "días", weekly: "semanas", monthly: "meses" } as const;
 
 const formSchema = z
   .object({
@@ -108,6 +111,19 @@ interface EventFormDialogProps {
   onSaved: () => void;
 }
 
+/** Error junto a su campo; `id` para enlazarlo con `aria-describedby`. */
+function FieldError({ id, message }: { id: string; message?: string }) {
+  return message ? (
+    <p id={id} role="alert" className="text-xs text-danger">
+      {message}
+    </p>
+  ) : null;
+}
+
+function invalid(id: string, message?: string) {
+  return message ? { "aria-invalid": true, "aria-describedby": id } : {};
+}
+
 function emptyValues(date: string): FormValues {
   return {
     title: "",
@@ -136,6 +152,9 @@ export function EventFormDialog({
   const [removedReminderIds, setRemovedReminderIds] = React.useState<number[]>([]);
   const [customTime, setCustomTime] = React.useState("08:00");
   const [customDaysBefore, setCustomDaysBefore] = React.useState("0");
+  const [customOpen, setCustomOpen] = React.useState(false);
+  const [customError, setCustomError] = React.useState("");
+  const [detailsOpen, setDetailsOpen] = React.useState(false);
 
   const {
     register,
@@ -172,10 +191,16 @@ export function EventFormDialog({
       setReminders([]);
     }
     setRemovedReminderIds([]);
+    setCustomOpen(false);
+    setCustomError("");
+    setDetailsOpen(Boolean(event?.location || event?.meetingLink || event?.notes));
   }, [open, event, defaultDate, reset]);
 
   const recurring = watch("recurring");
   const category = watch("category");
+  const frequency = watch("frequency");
+  const showDetails = detailsOpen || Boolean(errors.location || errors.meetingLink || errors.notes);
+  const full = reminders.length >= MAX_REMINDERS;
 
   function addReminder(draft: ReminderDraft) {
     setReminders((current) => {
@@ -192,6 +217,16 @@ export function EventFormDialog({
       if (target?.id) setRemovedReminderIds((ids) => [...ids, target.id as number]);
       return current.filter((_, i) => i !== index);
     });
+  }
+
+  function addCustomReminder() {
+    const days = customDaysBefore === "" ? Number.NaN : Number(customDaysBefore);
+    if (!TIME_RE.test(customTime) || !Number.isInteger(days) || days < 0 || days > 365) {
+      setCustomError("Elige una hora y entre 0 y 365 días antes.");
+      return;
+    }
+    setCustomError("");
+    addReminder({ remindType: "custom", remindTime: customTime, daysBefore: days });
   }
 
   const onSubmit = handleSubmit(async (values) => {
@@ -243,7 +278,7 @@ export function EventFormDialog({
         toast({
           title: "Evento creado",
           description:
-            result.occurrences > 1 ? `Se agendaron ${result.occurrences} ocurrencias.` : undefined,
+            result.occurrences > 1 ? `Se agendaron ${result.occurrences} eventos de la serie.` : undefined,
         });
       }
 
@@ -260,91 +295,56 @@ export function EventFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" {...(event?.recurrenceId ? {} : { "aria-describedby": undefined })}>
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar evento" : "Nuevo evento"}</DialogTitle>
-          <DialogDescription>
-            {isEdit
-              ? "Los cambios aplican solo a esta ocurrencia."
-              : "Agenda un evento, con recurrencia y recordatorios si los necesitas."}
-          </DialogDescription>
+          {event?.recurrenceId ? (
+            <DialogDescription>
+              Se repite: los cambios aplican solo a este día. Para cambiar la repetición, elimina la serie
+              y créala de nuevo.
+            </DialogDescription>
+          ) : null}
         </DialogHeader>
 
-        <form onSubmit={onSubmit}>
+        {/* Columna flexible: el cuerpo se desplaza y los botones quedan siempre a mano. */}
+        <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           <DialogBody className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="event-title">Título</Label>
-              <Input id="event-title" placeholder="Cita con el cardiólogo" {...register("title")} />
-              {errors.title ? <p role="alert" className="text-xs text-danger">{errors.title.message}</p> : null}
+              <Input
+                id="event-title"
+                placeholder="Cita con el cardiólogo"
+                {...invalid("event-title-error", errors.title?.message)}
+                {...register("title")}
+              />
+              <FieldError id="event-title-error" message={errors.title?.message} />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="event-date">Fecha</Label>
-                <Input id="event-date" type="date" {...register("date")} />
-                {errors.date ? <p role="alert" className="text-xs text-danger">{errors.date.message}</p> : null}
+                <Input
+                  id="event-date"
+                  type="date"
+                  {...invalid("event-date-error", errors.date?.message)}
+                  {...register("date")}
+                />
+                <FieldError id="event-date-error" message={errors.date?.message} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="event-time">Hora</Label>
-                <Input id="event-time" type="time" {...register("time")} />
-                {errors.time ? <p role="alert" className="text-xs text-danger">{errors.time.message}</p> : null}
+                <Input
+                  id="event-time"
+                  type="time"
+                  {...invalid("event-time-error", errors.time?.message)}
+                  {...register("time")}
+                />
+                <FieldError id="event-time-error" message={errors.time?.message} />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Categoría</Label>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {CATEGORY_LIST.map((meta) => {
-                  const active = category === meta.value;
-                  return (
-                    <button
-                      key={meta.value}
-                      type="button"
-                      onClick={() => setValue("category", meta.value, { shouldDirty: true })}
-                      aria-pressed={active}
-                      className={cn(
-                        "flex items-center justify-center gap-1.5 rounded-md border px-2 py-2 text-xs transition-colors",
-                        active
-                          ? cn(meta.bg, meta.border, meta.text)
-                          : "border-border bg-surface-2 text-text-2 hover:text-text"
-                      )}
-                    >
-                      <span aria-hidden>{meta.icon}</span>
-                      {meta.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="event-location">Lugar (opcional)</Label>
-              <Input id="event-location" placeholder="Clínica del Country" {...register("location")} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="event-link">Link de reunión (opcional)</Label>
-              <Input id="event-link" placeholder="https://meet.google.com/..." {...register("meetingLink")} />
-              {errors.meetingLink ? (
-                <p role="alert" className="text-xs text-danger">{errors.meetingLink.message}</p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="event-notes">Notas (opcional)</Label>
-              <Textarea id="event-notes" rows={3} {...register("notes")} />
-            </div>
-
-            {/* ── Recurrencia ─────────────────────────────── */}
-            {isEdit ? (
-              event?.recurrenceId ? (
-                <p className="rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-text-2">
-                  Este evento pertenece a una serie recurrente. Para cambiar la recurrencia, elimina
-                  la serie y créala de nuevo.
-                </p>
-              ) : null
-            ) : (
-              <div className="space-y-3 rounded-md border border-border p-3">
+            {isEdit ? null : (
+              <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="event-recurring" className="cursor-pointer">
                     Repetir evento
@@ -357,14 +357,12 @@ export function EventFormDialog({
                 </div>
 
                 {recurring ? (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-3 rounded-md border border-border p-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="event-frequency">Frecuencia</Label>
                       <Select
-                        value={watch("frequency")}
-                        onValueChange={(value) =>
-                          setValue("frequency", value as FormValues["frequency"])
-                        }
+                        value={frequency}
+                        onValueChange={(value) => setValue("frequency", value as FormValues["frequency"])}
                       >
                         <SelectTrigger id="event-frequency">
                           <SelectValue />
@@ -381,142 +379,229 @@ export function EventFormDialog({
 
                     <div className="space-y-1.5">
                       <Label htmlFor="event-interval">Cada</Label>
-                      <Input
-                        id="event-interval"
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={2}
-                        {...register("intervalN", {
-                          onChange: (e) => {
-                            e.target.value = e.target.value.replace(/\D/g, "");
-                          },
-                        })}
-                      />
-                      {errors.intervalN ? (
-                        <p role="alert" className="text-xs text-danger">{errors.intervalN.message}</p>
-                      ) : null}
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="event-interval"
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={2}
+                          className="w-16"
+                          {...invalid("event-interval-error", errors.intervalN?.message)}
+                          {...register("intervalN", {
+                            onChange: (e) => {
+                              e.target.value = e.target.value.replace(/\D/g, "");
+                            },
+                          })}
+                        />
+                        <span className="text-sm text-text-2">{INTERVAL_UNIT[frequency]}</span>
+                      </div>
+                      <FieldError id="event-interval-error" message={errors.intervalN?.message} />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="col-span-2 space-y-1.5">
                       <Label htmlFor="event-ends">Hasta (opcional)</Label>
-                      <Input id="event-ends" type="date" {...register("endsOn")} />
-                      {errors.endsOn ? (
-                        <p role="alert" className="text-xs text-danger">{errors.endsOn.message}</p>
-                      ) : null}
+                      <Input
+                        id="event-ends"
+                        type="date"
+                        {...invalid("event-ends-error", errors.endsOn?.message)}
+                        {...register("endsOn")}
+                      />
+                      <FieldError id="event-ends-error" message={errors.endsOn?.message} />
+                      <p className="text-xs text-text-3">Sin fecha, se repite durante 2 años (el máximo).</p>
                     </div>
-
-                    <p className="text-xs text-text-3 sm:col-span-3">
-                      Se agendan ocurrencias hasta la fecha fin, con un tope de 2 años.
-                    </p>
                   </div>
                 ) : null}
               </div>
             )}
 
-            {/* ── Recordatorios ───────────────────────────── */}
-            <div className="space-y-3 rounded-md border border-border p-3">
-              <div className="flex items-center gap-2">
-                <Bell className="h-3.5 w-3.5 text-text-2" />
-                <Label>Recordatorios</Label>
+            <div className="space-y-1.5">
+              <Label id="event-category">Categoría</Label>
+              <div role="group" aria-labelledby="event-category" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {CATEGORY_LIST.map((meta) => {
+                  const active = category === meta.value;
+                  return (
+                    <button
+                      key={meta.value}
+                      type="button"
+                      onClick={() => setValue("category", meta.value, { shouldDirty: true })}
+                      aria-pressed={active}
+                      className={cn(
+                        "flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                        active
+                          ? cn(meta.bg, meta.border, meta.text, "font-medium")
+                          : "border-border bg-surface-2 text-text-2 hover:text-text"
+                      )}
+                    >
+                      {active ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                      ) : (
+                        <span className={cn("h-2 w-2 rounded-full", meta.dot)} aria-hidden />
+                      )}
+                      {meta.label}
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
-              <div className="flex flex-wrap gap-2">
-                {REMINDER_PRESETS.map((preset) => (
-                  <Button
-                    key={preset.key}
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      addReminder({
-                        remindType: preset.remindType,
-                        remindTime: preset.remindTime,
-                        daysBefore: preset.daysBefore,
-                      })
-                    }
-                  >
-                    <Plus className="h-3 w-3" />
-                    <span className="ml-1">{preset.label}</span>
-                  </Button>
-                ))}
-              </div>
+            <div className="space-y-2">
+              <Label id="event-reminders" className="flex items-center gap-1.5">
+                <Bell className="h-3.5 w-3.5" aria-hidden />
+                Recordatorios (opcional)
+              </Label>
 
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="reminder-days" className="text-xs text-text-2">
-                    Días antes
-                  </Label>
-                  <Input
-                    id="reminder-days"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={3}
-                    className="w-20"
-                    value={customDaysBefore}
-                    onChange={(e) => setCustomDaysBefore(e.target.value.replace(/\D/g, ""))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="reminder-time" className="text-xs text-text-2">
-                    Hora
-                  </Label>
-                  <Input
-                    id="reminder-time"
-                    type="time"
-                    className="w-28"
-                    value={customTime}
-                    onChange={(e) => setCustomTime(e.target.value)}
-                  />
-                </div>
+              <div role="group" aria-labelledby="event-reminders" className="flex flex-wrap gap-2">
+                {REMINDER_PRESETS.map((preset) => {
+                  const index = reminders.findIndex(
+                    (r) =>
+                      r.remindType === preset.remindType &&
+                      r.remindTime === preset.remindTime &&
+                      r.daysBefore === preset.daysBefore
+                  );
+                  const active = index >= 0;
+                  return (
+                    <Button
+                      key={preset.key}
+                      type="button"
+                      variant={active ? "secondary" : "outline"}
+                      size="sm"
+                      aria-pressed={active}
+                      disabled={!active && full}
+                      onClick={() =>
+                        active
+                          ? removeReminder(index)
+                          : addReminder({
+                              remindType: preset.remindType,
+                              remindTime: preset.remindTime,
+                              daysBefore: preset.daysBefore,
+                            })
+                      }
+                    >
+                      {active ? <Check /> : <Plus />}
+                      {preset.label}
+                    </Button>
+                  );
+                })}
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    const days = customDaysBefore === "" ? Number.NaN : Number(customDaysBefore);
-                    if (!TIME_RE.test(customTime) || !Number.isInteger(days) || days < 0 || days > 365) {
-                      toast({
-                        variant: "destructive",
-                        title: "Recordatorio inválido",
-                        description: "Revisa la hora (HH:mm) y los días antes (0–365).",
-                      });
-                      return;
-                    }
-                    addReminder({ remindType: "custom", remindTime: customTime, daysBefore: days });
-                  }}
+                  aria-expanded={customOpen}
+                  onClick={() => setCustomOpen((v) => !v)}
                 >
-                  Añadir personalizado
+                  Otro horario
                 </Button>
               </div>
 
+              {customOpen ? (
+                <div className="space-y-1.5 rounded-md border border-border p-3">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="reminder-days" className="text-xs text-text-2">
+                        Días antes
+                      </Label>
+                      <Input
+                        id="reminder-days"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={3}
+                        className="w-24"
+                        value={customDaysBefore}
+                        onChange={(e) => {
+                          setCustomDaysBefore(e.target.value.replace(/\D/g, ""));
+                          setCustomError("");
+                        }}
+                        {...invalid("reminder-error", customError)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="reminder-time" className="text-xs text-text-2">
+                        Hora del aviso
+                      </Label>
+                      <Input
+                        id="reminder-time"
+                        type="time"
+                        className="w-32"
+                        value={customTime}
+                        onChange={(e) => {
+                          setCustomTime(e.target.value);
+                          setCustomError("");
+                        }}
+                        {...invalid("reminder-error", customError)}
+                      />
+                    </div>
+                    <Button type="button" variant="outline" size="sm" disabled={full} onClick={addCustomReminder}>
+                      Añadir recordatorio
+                    </Button>
+                  </div>
+                  <FieldError id="reminder-error" message={customError} />
+                </div>
+              ) : null}
+
               {reminders.length > 0 ? (
-                <ul className="flex flex-wrap gap-2">
+                <ul className="flex flex-wrap gap-2" aria-label="Recordatorios añadidos">
                   {reminders.map((reminder, index) => (
                     <li
                       key={reminder.id ?? `new-${index}`}
-                      className="flex items-center gap-1.5 rounded-sm border border-border bg-surface-2 px-2 py-1 text-xs text-text-2"
+                      className="flex min-h-8 items-center gap-2 rounded-sm border border-border bg-surface-2 py-1 pl-2 pr-1 text-xs text-text-2"
                     >
-                      <span>
-                        {REMIND_TYPE_LABEL[reminder.remindType]}
-                        {reminder.remindType === "custom" ? ` (${reminder.daysBefore}d antes)` : ""} ·{" "}
-                        <span className="font-mono">{reminder.remindTime}</span>
-                      </span>
+                      <span>{reminderText(reminder)}</span>
                       <button
                         type="button"
                         onClick={() => removeReminder(index)}
-                        aria-label="Quitar recordatorio"
-                        className="tap-target text-text-3 transition-colors hover:text-danger"
+                        aria-label={`Quitar recordatorio ${reminderText(reminder)}`}
+                        className="tap-target flex h-6 w-6 items-center justify-center rounded-sm text-text-3 transition-colors hover:text-danger"
                       >
-                        <X className="h-3 w-3" />
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-text-3">Sin recordatorios.</p>
+                <p className="text-xs text-text-3">No se te avisará de este evento.</p>
               )}
+              {full ? <p className="text-xs text-text-3">Máximo {MAX_REMINDERS} recordatorios.</p> : null}
+            </div>
+
+            <div className="border-t border-border pt-2">
+              <button
+                type="button"
+                onClick={() => setDetailsOpen(!showDetails)}
+                aria-expanded={showDetails}
+                aria-controls="event-details"
+                className="flex min-h-10 w-full items-center justify-between gap-2 rounded-sm text-left text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+              >
+                <span>
+                  Lugar, link y notas <span className="text-text-3">(opcional)</span>
+                </span>
+                <ChevronDown className={cn("h-4 w-4 shrink-0", showDetails && "rotate-180")} aria-hidden />
+              </button>
+
+              <div id="event-details" hidden={!showDetails} className="space-y-4 pt-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="event-location">Lugar (opcional)</Label>
+                  <Input id="event-location" placeholder="Clínica del Country" {...register("location")} />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="event-link">Link de reunión (opcional)</Label>
+                  <Input
+                    id="event-link"
+                    type="url"
+                    placeholder="https://meet.google.com/..."
+                    {...invalid("event-link-error", errors.meetingLink?.message)}
+                    {...register("meetingLink")}
+                  />
+                  <FieldError id="event-link-error" message={errors.meetingLink?.message} />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="event-notes">Notas (opcional)</Label>
+                  <Textarea id="event-notes" rows={3} {...register("notes")} />
+                </div>
+              </div>
             </div>
           </DialogBody>
 

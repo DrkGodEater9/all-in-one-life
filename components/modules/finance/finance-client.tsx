@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Wallet } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import {
   Button,
   Card,
@@ -24,23 +24,22 @@ import { AssetDialog } from "./asset-dialog";
 import { AddCreditLineDialog } from "./add-credit-line-dialog";
 import { WalletDetailDialog, type WalletSource } from "./wallet-detail-dialog";
 import type { Balance } from "./types";
+import { TransactionDialog } from "./transaction-form";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { ErrorState } from "@/components/ui/error-state";
 
 type TabValue = "wallets" | "debts" | "assets";
 
 const ADD_LABEL: Record<TabValue, string> = {
-  wallets: "Nueva línea de crédito",
+  wallets: "Registrar movimiento",
   debts: "Nueva deuda",
   assets: "Nuevo activo",
 };
 
 /**
- * "Mi dinero" y "Créditos" comparten la misma lógica de interacción, a
- * pedido del usuario: todo lo que antes era la pestaña "Transacciones"
- * (filtros, gráficas, lista, agregar) vive ahora DENTRO del detalle de cada
- * billetera, no mezclado en una sola vista. Aquí solo se listan las
- * tarjetas; el contenido rico vive en WalletDetailDialog / CreditLinesTab.
+ * Aquí solo se listan las tarjetas; filtros, gráficas y movimientos viven en el
+ * detalle de cada billetera. Registrar un gasto, lo más frecuente, es la acción
+ * principal de la pantalla y no exige abrir ninguna.
  */
 const TABS = ["wallets", "debts", "assets"] as const;
 
@@ -52,6 +51,7 @@ export function FinanceClient() {
   const [reloadKey, setReloadKey] = React.useState(0);
   const [selectedSource, setSelectedSource] = React.useState<WalletSource | null>(null);
 
+  const [transactionDialog, setTransactionDialog] = React.useState(false);
   const [debtDialog, setDebtDialog] = React.useState(false);
   const [assetDialog, setAssetDialog] = React.useState(false);
   const [creditLineDialog, setCreditLineDialog] = React.useState(false);
@@ -98,25 +98,39 @@ export function FinanceClient() {
   function openAddForActiveTab() {
     if (tab === "debts") setDebtDialog(true);
     else if (tab === "assets") setAssetDialog(true);
-    else setCreditLineDialog(true);
+    else setTransactionDialog(true);
   }
+
+  // Sin las billeteras cargadas no hay dónde registrar un movimiento.
+  const addDisabled = tab === "wallets" && !balance;
 
   const daily = balance?.sources.find((s) => s.name === "daily");
   const savings = balance?.sources.find((s) => s.name === "savings");
 
   return (
-    <div className="space-y-6 pb-24 md:pb-8">
-      {/* ── Tabs ───────────────────────────────────── */}
+    <div className="pb-24 md:pb-8">
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="wallets">Billeteras</TabsTrigger>
-          <TabsTrigger value="debts">Deudas</TabsTrigger>
-          <TabsTrigger value="assets">Activos</TabsTrigger>
-        </TabsList>
+        <div className="flex items-center justify-between gap-3">
+          <TabsList className="w-full [&>button]:flex-1 sm:w-auto sm:[&>button]:flex-none">
+            <TabsTrigger value="wallets">Billeteras</TabsTrigger>
+            <TabsTrigger value="debts">Deudas</TabsTrigger>
+            <TabsTrigger value="assets">Activos</TabsTrigger>
+          </TabsList>
+          <Button
+            onClick={openAddForActiveTab}
+            disabled={addDisabled}
+            className="hidden md:inline-flex"
+          >
+            <Plus /> {ADD_LABEL[tab]}
+          </Button>
+        </div>
 
         <TabsContent value="wallets" className="space-y-8">
           <div className="space-y-3">
-            <SectionHeader title="Mi dinero" />
+            <SectionHeader
+              title="Mi dinero"
+              description={balance ? `${formatMoney(balance.total)} en total` : undefined}
+            />
             {balanceFailed && !balance ? (
               <ErrorState title="No se pudo cargar tu saldo" onRetry={() => void loadBalance()} />
             ) : loadingBalance && !balance ? (
@@ -130,18 +144,26 @@ export function FinanceClient() {
                   { source: daily, label: "Diario" },
                   { source: savings, label: "Ahorros" },
                 ].map(({ source, label }) => (
-                  <Card key={label} className="p-4">
+                  <Card key={label}>
                     <button
                       type="button"
                       disabled={!source}
                       onClick={() => source && setSelectedSource(source)}
-                      className="w-full space-y-3 text-left disabled:opacity-50"
+                      className="w-full space-y-2 rounded-lg p-4 text-left disabled:opacity-50"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium text-text">{label}</p>
-                        <Wallet className="h-4 w-4 shrink-0 text-text-3" />
-                      </div>
-                      <Stat value={formatMoney(source?.balance ?? 0)} />
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-text">{label}</span>
+                        <span className="flex items-center gap-1 text-xs text-text-3">
+                          Ver movimientos <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+                        </span>
+                      </span>
+                      <Stat
+                        value={formatMoney(source?.balance ?? 0)}
+                        valueClassName={cn(
+                          "break-words text-3xl",
+                          (source?.balance ?? 0) < 0 && "text-danger"
+                        )}
+                      />
                     </button>
                   </Card>
                 ))}
@@ -149,41 +171,43 @@ export function FinanceClient() {
             )}
           </div>
 
-          <div className="space-y-3">
-            <SectionHeader title="Créditos" />
-            <CreditLinesTab reloadKey={reloadKey} onChanged={reload} />
-          </div>
+          <CreditLinesTab
+            reloadKey={reloadKey}
+            onChanged={reload}
+            onAdd={() => setCreditLineDialog(true)}
+          />
         </TabsContent>
 
         <TabsContent value="debts">
-          <DebtsTab reloadKey={reloadKey} onChanged={reload} />
+          <DebtsTab reloadKey={reloadKey} onChanged={reload} onAdd={() => setDebtDialog(true)} />
         </TabsContent>
 
         <TabsContent value="assets">
-          <AssetsTab reloadKey={reloadKey} onChanged={reload} />
+          <AssetsTab reloadKey={reloadKey} onChanged={reload} onAdd={() => setAssetDialog(true)} />
         </TabsContent>
       </Tabs>
 
-      {/* ── FAB contextual ─────────────────────────── */}
+      {/* En celular, la acción de la pestaña queda al alcance del pulgar. */}
       <Button
-        size="icon"
-        aria-label={ADD_LABEL[tab]}
-        title={ADD_LABEL[tab]}
         onClick={openAddForActiveTab}
-        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 h-12 w-12 rounded-full md:bottom-8 md:right-8"
+        disabled={addDisabled}
+        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 h-12 rounded-full px-5 md:hidden"
       >
-        <Plus className="h-5 w-5" />
+        <Plus className="h-5 w-5" /> {ADD_LABEL[tab]}
       </Button>
 
+      <TransactionDialog
+        open={transactionDialog}
+        onOpenChange={setTransactionDialog}
+        sources={balance?.sources ?? []}
+        onSaved={reload}
+      />
       <WalletDetailDialog
         source={selectedSource}
         onOpenChange={(open) => {
           if (!open) setSelectedSource(null);
         }}
-        onChanged={() => {
-          loadBalance();
-          reload();
-        }}
+        onChanged={reload}
       />
       <AddDebtDialog
         open={debtDialog}

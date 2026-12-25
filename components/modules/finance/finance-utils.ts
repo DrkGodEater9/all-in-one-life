@@ -31,6 +31,15 @@ export function formatDateLabel(iso: string, now = new Date()): string {
   return year === now.getFullYear() ? label : `${label} ${year}`;
 }
 
+/** Encabezado de un grupo de movimientos: 'Hoy', 'Ayer' o la fecha corta. */
+export function dayHeading(key: string, now = new Date()): string {
+  const local = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  if (key === local(now)) return "Hoy";
+  if (key === local(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return "Ayer";
+  return formatDateLabel(key, now);
+}
+
 /** 'YYYY-MM' → 'septiembre 2024'. */
 export function formatMonthLabel(month: string): string {
   const [year, m] = month.split("-").map(Number);

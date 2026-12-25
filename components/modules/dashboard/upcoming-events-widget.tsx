@@ -4,10 +4,10 @@ import * as React from "react";
 import { Calendar } from "lucide-react";
 import { api, ApiClientError, qs } from "@/lib/api";
 import { cn, toDateKey } from "@/lib/utils";
-import { Badge, EmptyState } from "@/components/ui";
+import { formatDateKeyRelative } from "@/components/modules/tasks/format";
 import { categoryMeta } from "@/components/modules/calendar/constants";
 import { dateKeyOf, timeOf, type CalendarEventDTO } from "@/components/modules/calendar/types";
-import { WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
+import { WidgetEmpty, WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
 
 const MAX_EVENTS = 3;
 
@@ -21,7 +21,7 @@ function nowTimeKey(date: Date) {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-/** Widget 3: los 3 próximos eventos, con hora y categoría (badge de color). */
+/** Los 3 próximos eventos: cuándo (día y hora), qué y de qué categoría. */
 export function UpcomingEventsWidget() {
   const [state, setState] = React.useState<State>({ status: "loading" });
 
@@ -66,22 +66,32 @@ export function UpcomingEventsWidget() {
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" &&
         (state.data.length === 0 ? (
-          <EmptyState title="Sin eventos próximos" className="py-4" />
+          <WidgetEmpty title="Sin eventos próximos" href="/calendar" action="Abrir el calendario" />
         ) : (
           <ul className="space-y-2.5">
             {state.data.map((event) => {
               const meta = categoryMeta(event.category);
+              const day = dateKeyOf(event.date);
               return (
-                <li key={event.id} className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="shrink-0 font-mono text-xs text-text-2">
-                      {timeOf(event.time)}
+                <li key={event.id} className="flex items-start gap-3">
+                  <span className="w-16 shrink-0">
+                    <span
+                      className={cn(
+                        "block truncate text-xs font-medium",
+                        day === toDateKey() ? "text-accent" : "text-text-2"
+                      )}
+                    >
+                      {formatDateKeyRelative(day)}
                     </span>
-                    <span className="truncate text-sm text-text">{event.title}</span>
-                  </div>
-                  <Badge variant="outline" className={cn(meta.text, meta.border, meta.bg, "shrink-0")}>
-                    <span aria-hidden>{meta.icon}</span> {meta.label}
-                  </Badge>
+                    <span className="block font-mono text-xs text-text-3">{timeOf(event.time)}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm text-text">{event.title}</span>
+                    <span className="flex items-center gap-1.5 text-xs text-text-3">
+                      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} aria-hidden />
+                      {meta.label}
+                    </span>
+                  </span>
                 </li>
               );
             })}

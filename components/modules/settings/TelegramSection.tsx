@@ -13,6 +13,7 @@ import {
   CardTitle,
   Input,
   Label,
+  Skeleton,
   toast,
 } from "@/components/ui";
 import { confirmAction } from "@/components/ui/confirm";
@@ -47,6 +48,8 @@ export function TelegramSection() {
   const [token, setToken] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [link, setLink] = React.useState<LinkInfo | null>(null);
+  const [expired, setExpired] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     const s = await api.get<BotStatus>("/telegram/bot");
@@ -72,6 +75,7 @@ export function TelegramSection() {
     const id = window.setInterval(() => {
       if (Date.now() > expires) {
         setLink(null);
+        setExpired(true);
         return;
       }
       load()
@@ -83,11 +87,12 @@ export function TelegramSection() {
 
   async function run<T>(fn: () => Promise<T>, done?: (r: T) => void) {
     setBusy(true);
+    setError(null);
     try {
       const r = await fn();
       done?.(r);
     } catch (e) {
-      toast({ variant: "destructive", title: "No se pudo completar", description: errorMessage(e) });
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -107,7 +112,10 @@ export function TelegramSection() {
     );
   };
 
-  const createLink = () => run(() => api.post<LinkInfo>("/telegram/bot/link"), setLink);
+  const createLink = () => {
+    setExpired(false);
+    run(() => api.post<LinkInfo>("/telegram/bot/link"), setLink);
+  };
   const unlinkChat = () => run(() => api.delete<BotStatus>("/telegram/bot/link"), setStatus);
   const disconnect = async () => {
     if (!(await confirmAction({ title: "¿Desconectar tu bot?", description: "Dejará de responder y de mandarte recordatorios.", confirmLabel: "Desconectar bot" }))) return;
@@ -123,19 +131,19 @@ export function TelegramSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle role="heading" aria-level={2} className="flex items-center gap-2">
           <Bot className="h-4 w-4" /> Bot de Telegram
         </CardTitle>
         <CardDescription>
-          Conecta tu propio bot para hablarle a tu asistente y recibir los recordatorios del
-          calendario. Solo responde a tu chat y solo ve tus datos.
+          Háblale a tu asistente y recibe los recordatorios del calendario. Solo responde a tu chat y solo ve tus datos.
+          Para que conteste, configura también el modelo de IA.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {failed ? (
           <ErrorState compact title="No se pudo consultar tu bot" onRetry={loadFirst} />
         ) : status === null ? (
-          <p className="text-sm text-text-3">Cargando…</p>
+          <Skeleton className="h-16 w-full" />
         ) : !status.connected ? (
           <form onSubmit={connect} className="space-y-3">
             <ol className="list-decimal space-y-1 pl-5 text-sm text-text-2">
@@ -143,8 +151,8 @@ export function TelegramSection() {
                 En Telegram abre <span className="font-mono">@BotFather</span>, envía{" "}
                 <span className="font-mono">/newbot</span> y sigue los pasos.
               </li>
-              <li>Copia el token que te da (algo como 123456789:AA…).</li>
-              <li>Pégalo aquí y conecta. Se guarda cifrado y no se vuelve a mostrar.</li>
+              <li>Copia el token que te da.</li>
+              <li>Pégalo aquí abajo y conecta.</li>
             </ol>
             <div className="space-y-1.5">
               <Label htmlFor="tg-token">Token del bot</Label>
@@ -154,21 +162,31 @@ export function TelegramSection() {
                 autoComplete="off"
                 spellCheck={false}
                 value={token}
-                onChange={(e) => setToken(e.target.value)}
+                onChange={(e) => {
+                  setToken(e.target.value);
+                  setError(null);
+                }}
                 placeholder="123456789:AA…"
+                aria-describedby="tg-token-help"
                 className="font-mono"
               />
+              <p id="tg-token-help" className="text-xs text-text-3">Se guarda cifrado y no se vuelve a mostrar.</p>
+              {error ? (
+                <p role="alert" className="text-xs text-danger">
+                  No se pudo conectar: {error}
+                </p>
+              ) : null}
             </div>
-            <Button type="submit" disabled={busy || !token.trim()}>
-              Conectar bot
+            <Button type="submit" className="w-full sm:w-auto" disabled={busy || !token.trim()}>
+              {busy ? "Conectando…" : "Conectar bot"}
             </Button>
           </form>
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-mono text-text">@{status.username}</span>
+              <span className="min-w-0 break-all font-mono text-text">@{status.username}</span>
               <Badge variant={status.chatLinked ? "success" : "warning"}>
-                {status.chatLinked ? "Chat vinculado" : "Sin chat vinculado"}
+                {status.chatLinked ? "Chat vinculado" : "Falta vincular tu chat"}
               </Badge>
             </div>
 
@@ -176,37 +194,52 @@ export function TelegramSection() {
               (link ? (
                 <div className="space-y-2 rounded-md border border-border bg-surface-2 p-3 text-sm">
                   <p className="text-text-2">
-                    Abre el enlace en tu Telegram y toca <span className="font-mono">Iniciar</span>.
-                    Vence en 10 minutos.
+                    Abre el enlace en tu Telegram y toca <span className="font-mono">Iniciar</span>. Vence en 10 minutos.
                   </p>
-                  <Button asChild size="sm">
+                  <Button asChild className="w-full sm:w-auto">
                     <a href={link.url} target="_blank" rel="noopener noreferrer">
                       <ExternalLink /> Abrir @{status.username}
                     </a>
                   </Button>
-                  <p className="text-xs text-text-3">
-                    O envíale al bot: <span className="font-mono">/start {link.code}</span>
+                  <p className="break-all text-xs text-text-3">
+                    O envíale al bot: <span className="select-all font-mono">/start {link.code}</span>
+                  </p>
+                  <p role="status" className="text-xs text-text-3">
+                    Esperando a que se vincule…
                   </p>
                 </div>
               ) : (
-                <Button size="sm" onClick={createLink} disabled={busy}>
-                  <Link2 /> Vincular mi chat
-                </Button>
+                <div className="space-y-2">
+                  {expired ? (
+                    <p role="status" className="text-xs text-warning">
+                      El enlace venció sin vincularse. Genera uno nuevo.
+                    </p>
+                  ) : null}
+                  <Button className="w-full sm:w-auto" onClick={createLink} disabled={busy}>
+                    <Link2 /> Vincular mi chat
+                  </Button>
+                </div>
               ))}
 
-            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-              {status.chatLinked && (
-                <Button size="sm" variant="outline" onClick={unlinkChat} disabled={busy}>
-                  <Unlink /> Desvincular chat
+            {error ? (
+              <p role="alert" className="text-xs text-danger">
+                No se pudo completar: {error}
+              </p>
+            ) : null}
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {status.chatLinked && (
+                  <Button size="sm" variant="outline" onClick={unlinkChat} disabled={busy}>
+                    <Unlink /> Desvincular chat
+                  </Button>
+                )}
+                <Button size="sm" variant="danger" onClick={disconnect} disabled={busy}>
+                  Desconectar bot
                 </Button>
-              )}
-              <Button size="sm" variant="danger" onClick={disconnect} disabled={busy}>
-                Desconectar bot
-              </Button>
+              </div>
+              <p className="text-xs text-text-3">Para cambiar de bot, desconéctalo y conecta el token del nuevo.</p>
             </div>
-            <p className="text-xs text-text-3">
-              Para cambiar de bot, desconéctalo y conecta el nuevo token.
-            </p>
           </div>
         )}
       </CardContent>

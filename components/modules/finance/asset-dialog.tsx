@@ -14,15 +14,15 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Label,
   Textarea,
   toast,
 } from "@/components/ui";
 import { MAX_QUANTITY, decimalField, numberText } from "./form-fields";
 import type { Asset } from "./types";
+import { DIALOG_FORM, Field, fieldProps } from "./field";
 
 const schema = z.object({
-  title: z.string().trim().min(1, "Indica un título").max(160),
+  title: z.string().trim().min(1, "Ponle un nombre").max(160),
   quantity: numberText({ label: "la cantidad", decimals: 4, max: MAX_QUANTITY }),
   unit: z.string().max(32).optional(),
   priceEach: numberText({ label: "el precio", required: false, positive: false }),
@@ -90,70 +90,58 @@ export function AssetDialog({ open, onOpenChange, asset, onSaved }: AssetDialogP
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{asset ? "Editar activo" : "Nuevo activo"}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className={DIALOG_FORM} noValidate>
           <DialogBody className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="asset-title">Título</Label>
+            <Field id="asset-title" label="Nombre" error={errors.title?.message}>
               <Input
-                id="asset-title"
-                placeholder="Ej. Bicicleta"
+                {...fieldProps("asset-title", errors.title?.message)}
+                placeholder="Ej: Bicicleta"
                 {...form.register("title")}
               />
-              {errors.title ? (
-                <p role="alert" className="text-xs text-danger">{errors.title.message}</p>
-              ) : null}
-            </div>
+            </Field>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="asset-quantity">Cantidad</Label>
+              <Field id="asset-quantity" label="Cantidad" error={errors.quantity?.message}>
                 <Input
-                  id="asset-quantity"
+                  {...fieldProps("asset-quantity", errors.quantity?.message)}
+                  placeholder="1"
                   className="font-mono tabular-nums"
                   {...decimalField(form.register("quantity"), 4, 8)}
                 />
-                {errors.quantity ? (
-                  <p role="alert" className="text-xs text-danger">{errors.quantity.message}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="asset-unit">Unidad</Label>
+              </Field>
+              <Field id="asset-unit" label="Unidad" optional>
                 <Input
                   id="asset-unit"
+                  maxLength={32}
                   placeholder="g, u, m²…"
                   {...form.register("unit")}
                 />
-              </div>
+              </Field>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="asset-price">Precio estimado por unidad</Label>
+            <Field
+              id="asset-price"
+              label="Precio por unidad"
+              optional
+              error={errors.priceEach?.message}
+              hint="Un estimado; sirve para calcular cuánto vale."
+            >
               <Input
-                id="asset-price"
-                placeholder="Opcional"
+                {...fieldProps("asset-price", errors.priceEach?.message, true)}
+                placeholder="0"
                 className="font-mono tabular-nums"
                 {...decimalField(form.register("priceEach"))}
               />
-              {errors.priceEach ? (
-                <p role="alert" className="text-xs text-danger">{errors.priceEach.message}</p>
-              ) : null}
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="asset-notes">Notas</Label>
-              <Textarea
-                id="asset-notes"
-                rows={2}
-                placeholder="Opcional"
-                {...form.register("notes")}
-              />
-            </div>
+            <Field id="asset-notes" label="Notas" optional>
+              <Textarea id="asset-notes" rows={2} maxLength={500} {...form.register("notes")} />
+            </Field>
           </DialogBody>
 
           <DialogFooter>
@@ -166,7 +154,7 @@ export function AssetDialog({ open, onOpenChange, asset, onSaved }: AssetDialogP
               Cancelar
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Guardando…" : "Guardar"}
+              {isSubmitting ? "Guardando…" : asset ? "Guardar cambios" : "Agregar activo"}
             </Button>
           </DialogFooter>
         </form>

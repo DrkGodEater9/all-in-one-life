@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Search, Star, Trash2 } from "lucide-react";
+import { Loader2, Plus, Search, Star, Trash2 } from "lucide-react";
 import {
   Button,
   Dialog,
@@ -20,9 +20,8 @@ import {
 import { api, qs } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
 import { sanitizeDecimal } from "./numeric";
+import { MEAL_OPTIONS, Segmented } from "./parts";
 import {
-  MEAL_LABELS,
-  MEAL_TYPES,
   type Favorite,
   type FoodResult,
   type MealType,
@@ -114,6 +113,9 @@ export function RecipeDialog({
   const [stepsText, setStepsText] = React.useState("");
   const [storage, setStorage] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  /** Se intentó guardar: a partir de ahí se marcan los campos que faltan. */
+  const [submitted, setSubmitted] = React.useState(false);
+  const [detailsOpen, setDetailsOpen] = React.useState(false);
 
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<FoodResult[]>([]);
@@ -134,6 +136,8 @@ export function RecipeDialog({
     setStorage(recipe?.storage ?? "");
     setQuery("");
     setResults([]);
+    setSubmitted(false);
+    setDetailsOpen(recipe !== null);
     setLoadingFavorites(true);
     api
       .get<Favorite[]>("/nutrition/favorites")
@@ -211,16 +215,14 @@ export function RecipeDialog({
 
   async function save() {
     const cleanName = name.trim();
-    if (!cleanName) {
-      toast({ title: "Ponle un nombre a la receta", variant: "destructive" });
-      return;
-    }
-    if (rows.length === 0) {
-      toast({ title: "Añade al menos un ingrediente", variant: "destructive" });
-      return;
-    }
-    if (rows.some((r) => amountOf(r) <= 0)) {
-      toast({ title: "Revisa los gramos de cada ingrediente", variant: "destructive" });
+    setSubmitted(true);
+    const invalid = !cleanName
+      ? "recipe-name"
+      : rows.length === 0
+        ? "recipe-search"
+        : (rows.find((r) => amountOf(r) <= 0)?.key ?? null);
+    if (invalid) {
+      document.getElementById(invalid)?.focus();
       return;
     }
 
@@ -288,18 +290,25 @@ export function RecipeDialog({
   }
 
   const showFavorites = query.trim().length < 2;
+  const nameError = submitted && !name.trim();
+  const rowsError =
+    submitted && rows.length === 0
+      ? "Añade al menos un ingrediente."
+      : submitted && rows.some((r) => amountOf(r) <= 0)
+        ? "Escribe los gramos (más de 0) de cada ingrediente."
+        : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl max-sm:h-[calc(100dvh-2rem)]">
         <DialogHeader>
           <DialogTitle>{recipe ? "Editar receta" : "Nueva receta"}</DialogTitle>
           <DialogDescription>
-            Añade los ingredientes con sus gramos; las kcal y macros se calculan solas.
+            Ponle nombre y añade los ingredientes; las calorías se calculan solas.
           </DialogDescription>
         </DialogHeader>
 
-        <DialogBody className="space-y-4">
+        <DialogBody className="space-y-5">
           <div className="space-y-1.5">
             <Label htmlFor="recipe-name">Nombre</Label>
             <Input
@@ -309,69 +318,17 @@ export function RecipeDialog({
               onChange={(e) => setName(e.target.value)}
               placeholder="Bowl de pollo con arroz"
               autoComplete="off"
+              aria-invalid={nameError || undefined}
             />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>Comida habitual (opcional)</Label>
-            <div className="grid grid-cols-4 gap-1 rounded-md border border-border bg-surface p-1">
-              {MEAL_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={mealType === t}
-                  onClick={() => setMealType(mealType === t ? null : t)}
-                  className={
-                    "rounded-sm px-1 py-1.5 text-xs font-medium transition-colors " +
-                    (mealType === t
-                      ? "bg-surface-2 text-text"
-                      : "text-text-2 hover:text-text")
-                  }
-                >
-                  {MEAL_LABELS[t]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="recipe-group">Grupo (opcional)</Label>
-              <Input
-                id="recipe-group"
-                value={groupName}
-                maxLength={80}
-                onChange={(e) => setGroupName(e.target.value)}
-                placeholder="Desayunos con avena"
-                autoComplete="off"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="recipe-prep">Tiempo (min)</Label>
-              <Input
-                id="recipe-prep"
-                inputMode="numeric"
-                className="font-mono"
-                value={prepMinutes}
-                onChange={(e) => setPrepMinutes(e.target.value.replace(/\D/g, "").slice(0, 3))}
-                autoComplete="off"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="recipe-desc">Descripción (opcional)</Label>
-            <Input
-              id="recipe-desc"
-              value={description}
-              maxLength={500}
-              onChange={(e) => setDescription(e.target.value)}
-              autoComplete="off"
-            />
+            {nameError ? (
+              <p role="alert" className="text-xs text-danger">
+                Ponle un nombre a la receta.
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-2">
-            <Label>Ingredientes</Label>
+            <p className="text-sm text-text">Ingredientes</p>
             {rows.length > 0 ? (
               <ul className="rounded-md border border-border">
                 {rows.map((r) => {
@@ -382,20 +339,20 @@ export function RecipeDialog({
                       className="flex items-center gap-2 border-t border-border px-2.5 py-2 first:border-t-0"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-text">{r.foodName}</p>
+                        <p className="line-clamp-2 break-words text-sm text-text">{r.foodName}</p>
                         <p className="font-mono text-xs text-text-3">
-                          {formatNumber(Math.round(r.kcal100g * f))} kcal · P{" "}
-                          {formatNumber(Math.round(r.protein100g * f))} · C{" "}
-                          {formatNumber(Math.round(r.carbs100g * f))} · G{" "}
-                          {formatNumber(Math.round(r.fat100g * f))}
+                          {formatNumber(Math.round(r.kcal100g * f))} kcal
                         </p>
                       </div>
                       <Input
+                        id={r.key}
                         aria-label={`Gramos de ${r.foodName}`}
+                        aria-invalid={(submitted && f <= 0) || undefined}
                         inputMode="decimal"
                         autoComplete="off"
-                        className="w-20 font-mono"
+                        className={"w-20 text-right font-mono " + (submitted && f <= 0 ? "border-danger" : "")}
                         value={r.amount}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => setAmount(r.key, sanitizeDecimal(e.target.value, 1, 5))}
                       />
                       <span className="text-xs text-text-3">g</span>
@@ -412,71 +369,28 @@ export function RecipeDialog({
                   );
                 })}
               </ul>
-            ) : (
-              <p className="rounded-md border border-dashed border-border p-3 text-center text-xs text-text-3">
-                Aún no hay ingredientes. Búscalos abajo.
-              </p>
-            )}
-
-            {rows.length > 0 ? (
-              <div className="grid grid-cols-4 gap-2 rounded-md border border-border p-3 text-center">
-                <div>
-                  <p className="font-mono text-sm text-text">{formatNumber(Math.round(totals.kcal))}</p>
-                  <p className="text-[11px] text-text-3">kcal</p>
-                </div>
-                <div>
-                  <p className="font-mono text-sm text-green">{formatNumber(Math.round(totals.proteinG))}</p>
-                  <p className="text-[11px] text-text-3">prot. g</p>
-                </div>
-                <div>
-                  <p className="font-mono text-sm text-yellow">{formatNumber(Math.round(totals.carbsG))}</p>
-                  <p className="text-[11px] text-text-3">carb. g</p>
-                </div>
-                <div>
-                  <p className="font-mono text-sm text-accent">{formatNumber(Math.round(totals.fatG))}</p>
-                  <p className="text-[11px] text-text-3">grasa g</p>
-                </div>
-              </div>
             ) : null}
-          </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="recipe-steps">Pasos (uno por línea)</Label>
-            <Textarea
-              id="recipe-steps"
-              rows={4}
-              value={stepsText}
-              onChange={(e) => setStepsText(e.target.value)}
-              placeholder={"Pica el tomate y la cebolla.\nSofríe con el aceite."}
-            />
-          </div>
+            {rowsError ? (
+              <p role="alert" className="text-xs text-danger">
+                {rowsError}
+              </p>
+            ) : null}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="recipe-storage">Cómo guardarla (opcional)</Label>
-            <Input
-              id="recipe-storage"
-              value={storage}
-              maxLength={300}
-              onChange={(e) => setStorage(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="recipe-search">Añadir ingrediente</Label>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
               <Input
                 id="recipe-search"
+                aria-label="Añadir ingrediente"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Pollo, arroz, aguacate…"
+                placeholder="Añadir ingrediente: pollo, arroz…"
                 className="pl-9"
                 autoComplete="off"
               />
             </div>
 
-            <div className="max-h-48 overflow-y-auto">
+            <div className="max-h-44 overflow-y-auto">
               {searching || (showFavorites && loadingFavorites) ? (
                 <div className="space-y-2 py-1">
                   <Skeleton className="h-10 w-full" />
@@ -497,21 +411,126 @@ export function RecipeDialog({
                       </span>
                     </span>
                     {food.source === "favorite" ? (
-                      <Star className="h-3.5 w-3.5 shrink-0 fill-current text-accent" />
-                    ) : null}
+                      <Star className="h-3.5 w-3.5 shrink-0 fill-current text-accent" aria-label="Favorito" />
+                    ) : (
+                      <Plus className="h-4 w-4 shrink-0 text-text-3" aria-hidden />
+                    )}
                   </button>
                 ))
               )}
               {showFavorites && !loadingFavorites && favorites.length === 0 ? (
-                <p className="py-2 text-xs text-text-3">
-                  Escribe al menos 2 letras para buscar un alimento.
+                <p className="py-1 text-xs text-text-3">Escribe al menos 2 letras para buscar un alimento.</p>
+              ) : null}
+              {!showFavorites && !searching && results.length === 0 ? (
+                <p role="status" className="py-1 text-xs text-text-3">
+                  Sin resultados para «{query.trim()}». Prueba con un nombre más corto.
                 </p>
               ) : null}
             </div>
           </div>
+
+          <div className="space-y-1.5">
+            <p className="text-sm text-text">
+              ¿Para qué comida? <span className="text-text-3">(opcional)</span>
+            </p>
+            <Segmented
+              label="Comida habitual"
+              options={MEAL_OPTIONS}
+              value={mealType}
+              onChange={(t) => setMealType(mealType === t ? null : t)}
+            />
+          </div>
+
+          <details
+            open={detailsOpen}
+            onToggle={(e) => setDetailsOpen(e.currentTarget.open)}
+            className="rounded-md border border-border"
+          >
+            <summary className="cursor-pointer select-none px-3 py-2.5 text-sm text-text">
+              Preparación y detalles <span className="text-text-3">(opcional)</span>
+            </summary>
+            <div className="space-y-4 border-t border-border p-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="recipe-steps">Pasos (uno por línea)</Label>
+                <Textarea
+                  id="recipe-steps"
+                  rows={4}
+                  value={stepsText}
+                  onChange={(e) => setStepsText(e.target.value)}
+                  placeholder={"Pica el tomate y la cebolla.\nSofríe con el aceite."}
+                />
+              </div>
+
+              <div className="grid grid-cols-[1fr_6rem] gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="recipe-group">Grupo</Label>
+                  <Input
+                    id="recipe-group"
+                    value={groupName}
+                    maxLength={80}
+                    onChange={(e) => setGroupName(e.target.value)}
+                    placeholder="Desayunos con avena"
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="recipe-prep">Minutos</Label>
+                  <Input
+                    id="recipe-prep"
+                    inputMode="numeric"
+                    className="font-mono"
+                    value={prepMinutes}
+                    onChange={(e) => setPrepMinutes(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="recipe-desc">Descripción</Label>
+                <Input
+                  id="recipe-desc"
+                  value={description}
+                  maxLength={500}
+                  onChange={(e) => setDescription(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="recipe-storage">Cómo guardarla</Label>
+                <Input
+                  id="recipe-storage"
+                  value={storage}
+                  maxLength={300}
+                  onChange={(e) => setStorage(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+          </details>
         </DialogBody>
 
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
+          {/* El total queda a la vista mientras se ajustan los gramos. */}
+          {rows.length > 0 ? (
+            <div className="order-last text-center sm:order-none sm:mr-auto sm:text-left">
+              <p className="font-mono text-sm text-text">
+                {formatNumber(Math.round(totals.kcal))} kcal
+                <span className="text-xs text-text-3">
+                  {" "}
+                  · P {formatNumber(Math.round(totals.proteinG))} · C {formatNumber(Math.round(totals.carbsG))} · G{" "}
+                  {formatNumber(Math.round(totals.fatG))}
+                </span>
+              </p>
+              {recipe?.macrosDeclared ? (
+                <p className="text-[11px] text-text-3">Valores fijos: no cambian con los gramos.</p>
+              ) : null}
+            </div>
+          ) : null}
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
           <Button type="button" onClick={() => void save()} disabled={saving}>
             {saving ? <Loader2 className="animate-spin" /> : null}
             {recipe ? "Guardar cambios" : "Guardar receta"}

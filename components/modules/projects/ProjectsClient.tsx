@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Lightbulb, Plus, Search } from "lucide-react";
+import { Lightbulb, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { api, ApiClientError, qs } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,25 +16,30 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/use-toast";
-import { ALL, STATUS_COLUMNS, STATUS_LABEL } from "./constants";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { cn } from "@/lib/utils";
+import { ALL, STATUS_COLUMNS, STATUS_LABEL, isProjectStatus } from "./constants";
 import { ProjectFormDialog } from "./ProjectFormDialog";
-import { ProjectListCard } from "./ProjectCard";
+import { ProjectList } from "./ProjectList";
 import { ProjectsKanban } from "./ProjectsKanban";
 import type { Project, ProjectCategory, ProjectStatus, ProjectTag } from "./types";
 import { ErrorState } from "@/components/ui/error-state";
+import { useUrlParam } from "./useUrlParam";
+
+const VIEWS = ["lista", "kanban"] as const;
+
+/** Minúsculas y sin tildes, para que "diseno" encuentre "Diseño". */
+function normalize(text: string) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
 
 function ListSkeleton() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="rounded-lg border border-border bg-surface p-4">
-          <Skeleton className="h-5 w-2/3" />
-          <Skeleton className="mt-2 h-3 w-full" />
-          <Skeleton className="mt-1.5 h-3 w-4/5" />
-          <div className="mt-3 flex gap-1.5">
-            <Skeleton className="h-4 w-16" />
-            <Skeleton className="h-4 w-12" />
-          </div>
+    <div className="divide-y divide-border rounded-lg border border-border bg-surface">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="px-4 py-3">
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="mt-2 h-3 w-4/5" />
         </div>
       ))}
     </div>
@@ -49,14 +54,17 @@ export function ProjectsClient() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  const [tab, setTab] = useState("lista");
-  const [status, setStatus] = useState<string>(ALL);
-  const [category, setCategory] = useState<string>(ALL);
-  const [tag, setTag] = useState<string>(ALL);
-  const [search, setSearch] = useState("");
+  const [tab, setTab] = useUrlTab(VIEWS, "lista");
+  const [storedStatus, setStatus] = useUrlParam("estado", ALL);
+  const [category, setCategory] = useUrlParam("categoria", ALL);
+  const [tag, setTag] = useUrlParam("etiqueta", ALL);
+  const [search, setSearch] = useUrlParam("q", "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // El tablero ya separa por estado: ahí ese filtro no se aplica.
+  const status = tab === "lista" && isProjectStatus(storedStatus) ? storedStatus : ALL;
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  // Catálogos: se cargan una vez.
+  // Catálogos: se cargan al entrar y al reintentar.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -75,7 +83,7 @@ export function ProjectsClient() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   // Los filtros de status / categoría / tag se resuelven en el servidor.
   useEffect(() => {
@@ -111,7 +119,7 @@ export function ProjectsClient() {
 
   // La búsqueda se aplica en cliente para que escribir sea instantáneo.
   const visible = useMemo(() => {
-    const term = search.trim().toLowerCase();
+    const term = normalize(search.trim());
     if (!term) return projects;
     return projects.filter((p) => {
       const haystack = [
@@ -120,9 +128,8 @@ export function ProjectsClient() {
         p.category?.name ?? "",
         ...p.tags.map((t) => t.tag.name),
       ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(term);
+        .join(" ");
+      return normalize(haystack).includes(term);
     });
   }, [projects, search]);
 
@@ -138,8 +145,8 @@ export function ProjectsClient() {
       const updated = await api.patch<Project>(`/projects/${id}`, { status: next });
       setProjects((prev) => prev.map((p) => (p.id === id ? updated : p)));
       toast({
-        title: "Proyecto movido",
-        description: `${target.title} → ${STATUS_LABEL[next]}`,
+        title: `Movido a «${STATUS_LABEL[next]}»`,
+        description: target.title,
       });
     } catch (e) {
       // Reversión.
@@ -173,37 +180,85 @@ export function ProjectsClient() {
     }
   }
 
-  const hasFilters =
-    status !== ALL || category !== ALL || tag !== ALL || search.trim() !== "";
+  const chips = [
+    status !== ALL
+      ? { key: "estado", label: STATUS_LABEL[status as ProjectStatus], clear: () => setStatus(ALL) }
+      : null,
+    category !== ALL
+      ? {
+          key: "categoria",
+          label: categories.find((c) => String(c.id) === category)?.name ?? "Categoría",
+          clear: () => setCategory(ALL),
+        }
+      : null,
+    tag !== ALL
+      ? {
+          key: "etiqueta",
+          label: tags.find((t) => String(t.id) === tag)?.name ?? "Etiqueta",
+          clear: () => setTag(ALL),
+        }
+      : null,
+  ].filter((chip) => chip !== null);
+
+  const hasFilters = chips.length > 0 || search.trim() !== "";
+
+  function clearFilters() {
+    setStatus(ALL);
+    setCategory(ALL);
+    setTag(ALL);
+    setSearch("");
+  }
+
+  const emptyState = hasFilters ? (
+    <EmptyState
+      icon={Search}
+      title={
+        search.trim()
+          ? `Nada coincide con «${search.trim()}»`
+          : "Ningún proyecto con esos filtros"
+      }
+      description="Prueba con menos palabras o quita algún filtro."
+      action={
+        <Button variant="secondary" size="sm" onClick={clearFilters}>
+          Limpiar filtros
+        </Button>
+      }
+    />
+  ) : (
+    <EmptyState
+      icon={Lightbulb}
+      title="Sin proyectos todavía"
+      description="Anota esa idea que llevas dando vueltas. Con el título basta."
+      action={
+        <Button size="sm" onClick={() => setDialogOpen(true)}>
+          <Plus className="h-4 w-4" />
+          Nuevo proyecto
+        </Button>
+      }
+    />
+  );
 
   return (
     <div className="space-y-5">
-      <Tabs
-        value={tab}
-        onValueChange={(next) => {
-          setTab(next);
-          // El kanban muestra las 5 columnas: filtrar por estado no tiene sentido.
-          if (next === "kanban") setStatus(ALL);
-        }}
-      >
+      <Tabs value={tab} onValueChange={setTab}>
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <TabsList>
               <TabsTrigger value="lista">Lista</TabsTrigger>
-              <TabsTrigger value="kanban">Kanban</TabsTrigger>
+              <TabsTrigger value="kanban">Tablero</TabsTrigger>
             </TabsList>
 
             <Button size="sm" onClick={() => setDialogOpen(true)}>
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Nuevo proyecto</span>
-              <span className="sr-only sm:hidden">Nuevo proyecto</span>
+              Nuevo proyecto
             </Button>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="relative sm:w-64">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
               <Input
+                type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 maxLength={200}
@@ -213,68 +268,93 @@ export function ProjectsClient() {
               />
             </div>
 
-            {tab === "lista" ? (
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="sm:w-44" aria-label="Filtrar por estado">
-                  <SelectValue placeholder="Estado" />
+            <Button
+              variant="outline"
+              className="h-10 sm:hidden"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              Filtros{chips.length ? ` (${chips.length})` : ""}
+            </Button>
+
+            <div
+              className={cn(
+                "w-full flex-col gap-2 sm:flex sm:w-auto sm:flex-row sm:flex-wrap",
+                filtersOpen ? "flex" : "hidden"
+              )}
+            >
+              {tab === "lista" ? (
+                <Select value={status} onValueChange={setStatus}>
+                  <SelectTrigger className="sm:w-44" aria-label="Filtrar por estado">
+                    <SelectValue placeholder="Estado" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>Todos los estados</SelectItem>
+                    {STATUS_COLUMNS.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {STATUS_LABEL[s]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+
+              <Select value={category} onValueChange={setCategory}>
+                <SelectTrigger className="sm:w-48" aria-label="Filtrar por categoría">
+                  <SelectValue placeholder="Categoría" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL}>Todos los estados</SelectItem>
-                  {STATUS_COLUMNS.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {STATUS_LABEL[s]}
+                  <SelectItem value={ALL}>Todas las categorías</SelectItem>
+                  {categories.map((c) => (
+                    <SelectItem key={c.id} value={String(c.id)}>
+                      {c.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            ) : null}
 
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="sm:w-44" aria-label="Filtrar por categoría">
-                <SelectValue placeholder="Categoría" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>Todas las categorías</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={tag} onValueChange={setTag}>
-              <SelectTrigger className="sm:w-44" aria-label="Filtrar por etiqueta">
-                <SelectValue placeholder="Etiqueta" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>Todas las etiquetas</SelectItem>
-                {tags.map((t) => (
-                  <SelectItem key={t.id} value={String(t.id)}>
-                    {t.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {hasFilters ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setStatus(ALL);
-                  setCategory(ALL);
-                  setTag(ALL);
-                  setSearch("");
-                }}
-              >
-                Limpiar
-              </Button>
-            ) : null}
+              <Select value={tag} onValueChange={setTag}>
+                <SelectTrigger className="sm:w-48" aria-label="Filtrar por etiqueta">
+                  <SelectValue placeholder="Etiqueta" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>Todas las etiquetas</SelectItem>
+                  {tags.map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
+
+          {hasFilters && !loading && !loadError ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="status" className="text-xs text-text-2">
+                {visible.length === 1 ? "1 proyecto" : `${visible.length} proyectos`}
+              </p>
+              {chips.map((chip) => (
+                <Button
+                  key={chip.key}
+                  variant="secondary"
+                  size="sm"
+                  aria-label={`Quitar filtro ${chip.label}`}
+                  onClick={chip.clear}
+                >
+                  {chip.label}
+                  <X aria-hidden />
+                </Button>
+              ))}
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                Limpiar filtros
+              </Button>
+            </div>
+          ) : null}
         </div>
 
-        <div className="mt-5">
+        <div className="mt-4">
           {loading ? (
             <ListSkeleton />
           ) : loadError ? (
@@ -283,39 +363,18 @@ export function ProjectsClient() {
             <>
               <TabsContent value="lista" className="mt-0">
                 {visible.length === 0 ? (
-                  <EmptyState
-                    icon={Lightbulb}
-                    title={
-                      hasFilters ? "Ningún proyecto coincide" : "Sin proyectos todavía"
-                    }
-                    description={
-                      hasFilters
-                        ? "Prueba con otros filtros o limpia la búsqueda."
-                        : "Anota esa idea que llevas dando vueltas."
-                    }
-                    action={
-                      hasFilters ? null : (
-                        <Button size="sm" onClick={() => setDialogOpen(true)}>
-                          <Plus className="h-4 w-4" />
-                          Nuevo proyecto
-                        </Button>
-                      )
-                    }
-                  />
+                  emptyState
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {visible.map((project) => (
-                      <ProjectListCard key={project.id} project={project} />
-                    ))}
-                  </div>
+                  <ProjectList projects={visible} filtering={hasFilters} />
                 )}
               </TabsContent>
 
               <TabsContent value="kanban" className="mt-0">
-                <ProjectsKanban
-                  projects={visible}
-                  onStatusChange={handleStatusChange}
-                />
+                {visible.length === 0 ? (
+                  emptyState
+                ) : (
+                  <ProjectsKanban projects={visible} onStatusChange={handleStatusChange} />
+                )}
               </TabsContent>
             </>
           )}

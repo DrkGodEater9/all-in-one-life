@@ -1,15 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { Boxes, Pencil, Trash2 } from "lucide-react";
+import { Boxes, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { formatMoney, formatNumber } from "@/lib/utils";
 import {
   Button,
   Card,
-  CardContent,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Skeleton,
+  Stat,
   toast,
 } from "@/components/ui";
 import { AssetDialog } from "./asset-dialog";
@@ -20,6 +25,8 @@ import { ErrorState } from "@/components/ui/error-state";
 export interface AssetsTabProps {
   reloadKey: number;
   onChanged: () => void;
+  /** Abre el formulario de un activo nuevo. */
+  onAdd?: () => void;
 }
 
 /** Formatea la cantidad quitando decimales inútiles (Decimal(12,4)). */
@@ -29,7 +36,7 @@ function quantityLabel(asset: Asset) {
   return asset.unit ? `${value} ${asset.unit}` : value;
 }
 
-export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
+export function AssetsTab({ reloadKey, onChanged, onAdd }: AssetsTabProps) {
   const [assets, setAssets] = React.useState<Asset[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [failed, setFailed] = React.useState(false);
@@ -67,7 +74,7 @@ export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
   }, [reloadKey, attempt]);
 
   async function handleDelete(asset: Asset) {
-    if (!(await confirmAction({ title: `¿Eliminar «${asset.title}»?`, description: "Se quita de tus activos.", confirmLabel: "Eliminar activo" }))) return;
+    if (!(await confirmAction({ title: `¿Eliminar «${asset.title}»?`, description: "Se quita de tus activos. No se puede deshacer.", confirmLabel: "Eliminar activo" }))) return;
     setDeletingId(asset.id);
     try {
       await api.delete(`/finance/assets/${asset.id}`);
@@ -86,14 +93,15 @@ export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
   }
 
   // El total estimado solo se muestra si TODOS los activos tienen precio.
-  const allPriced = assets.length > 0 && assets.every((a) => a.priceEach != null);
+  const unpriced = assets.filter((a) => a.priceEach == null).length;
+  const allPriced = assets.length > 0 && unpriced === 0;
   const estimatedTotal = allPriced
     ? Math.round(
         assets.reduce((acc, a) => acc + a.quantity * (a.priceEach ?? 0), 0) * 100
       ) / 100
     : null;
 
-  if (loading) {
+  if (loading && assets.length === 0) {
     return (
       <div className="space-y-2">
         {[0, 1, 2].map((i) => (
@@ -112,82 +120,86 @@ export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
       <EmptyState
         icon={Boxes}
         title="Aún no hay activos"
-        description="Usa el botón + para registrar algo que poseas."
+        description="Anota lo que tienes y cuánto vale."
+        action={
+          onAdd ? (
+            <Button variant="outline" size="sm" onClick={onAdd}>
+              <Plus /> Nuevo activo
+            </Button>
+          ) : undefined
+        }
       />
     );
   }
 
   return (
-    <>
+    <div className="space-y-3">
+      {estimatedTotal !== null ? (
+        <Stat
+          label="Valor estimado de tus activos"
+          value={formatMoney(estimatedTotal)}
+          valueClassName="break-words text-3xl"
+        />
+      ) : (
+        <p className="text-xs text-text-2">
+          Falta el precio de {unpriced === 1 ? "1 activo" : `${unpriced} activos`} para ver el valor
+          total.
+        </p>
+      )}
+
       <Card>
-        <CardContent className="p-0">
-          <ul className="divide-y divide-border">
-            {assets.map((asset) => (
-              <li
-                key={asset.id}
-                className="flex items-start justify-between gap-3 px-4 py-3"
+        <ul className="divide-y divide-border">
+          {assets.map((asset) => (
+            <li key={asset.id} className="flex items-center gap-1 pr-2">
+              <button
+                type="button"
+                onClick={() => setEditing(asset)}
+                className="flex min-w-0 flex-1 items-start justify-between gap-3 py-3 pl-4 text-left"
               >
-                <div className="min-w-0 space-y-0.5">
-                  <p className="truncate text-sm text-text">{asset.title}</p>
-                  <p className="font-mono text-xs tabular-nums text-text-2">
+                <span className="min-w-0">
+                  <span className="line-clamp-2 break-words text-sm text-text">{asset.title}</span>
+                  <span className="block font-mono text-xs tabular-nums text-text-2">
                     {quantityLabel(asset)}
-                  </p>
+                    {asset.priceEach != null ? ` · ${formatMoney(asset.priceEach)} c/u` : null}
+                  </span>
                   {asset.notes ? (
-                    <p className="truncate text-xs text-text-3">{asset.notes}</p>
+                    <span className="block truncate text-xs text-text-3">{asset.notes}</span>
                   ) : null}
-                </div>
+                </span>
+                {asset.priceEach != null ? (
+                  <span className="shrink-0 font-mono text-sm tabular-nums text-text">
+                    {formatMoney(asset.quantity * asset.priceEach)}
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-xs text-text-3">Sin precio</span>
+                )}
+              </button>
 
-                <div className="flex shrink-0 items-center gap-1">
-                  {asset.priceEach != null ? (
-                    <div className="text-right">
-                      <p className="font-mono text-sm tabular-nums text-text">
-                        {formatMoney(asset.quantity * asset.priceEach)}
-                      </p>
-                      <p className="font-mono text-[11px] tabular-nums text-text-3">
-                        {formatMoney(asset.priceEach)} c/u
-                      </p>
-                    </div>
-                  ) : (
-                    <span className="text-[11px] text-text-3">sin precio</span>
-                  )}
-
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Editar activo"
-                    onClick={() => setEditing(asset)}
-                  >
-                    <Pencil />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Eliminar activo"
+                    className="shrink-0"
+                    aria-label={`Opciones de ${asset.title}`}
                     disabled={deletingId === asset.id}
-                    onClick={() => handleDelete(asset)}
                   >
-                    <Trash2 />
+                    <MoreVertical />
                   </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          {estimatedTotal !== null ? (
-            <div className="flex items-center justify-between border-t border-border px-4 py-3">
-              <span className="text-xs uppercase tracking-wide text-text-3">
-                Total estimado
-              </span>
-              <span className="font-mono text-sm tabular-nums text-text">
-                {formatMoney(estimatedTotal)}
-              </span>
-            </div>
-          ) : (
-            <div className="border-t border-border px-4 py-3 text-[11px] text-text-3">
-              El total estimado aparece cuando todos los activos tienen precio.
-            </div>
-          )}
-        </CardContent>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setEditing(asset)}>
+                    <Pencil /> Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => handleDelete(asset)} className="text-danger">
+                    <Trash2 /> Eliminar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </li>
+          ))}
+        </ul>
       </Card>
 
       <AssetDialog
@@ -201,6 +213,6 @@ export function AssetsTab({ reloadKey, onChanged }: AssetsTabProps) {
           onChanged();
         }}
       />
-    </>
+    </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   Skeleton,
   toast,
 } from "@/components/ui";
+import { confirmAction } from "@/components/ui/confirm";
 import { api, ApiClientError } from "@/lib/api";
 import { AddSetForm } from "@/components/modules/gym/AddSetForm";
 import {
@@ -72,6 +73,12 @@ export function ActiveWorkout({ workoutId }: ActiveWorkoutProps) {
   }
 
   async function handleDeleteSet(set: WorkoutSet) {
+    const ok = await confirmAction({
+      title: `¿Borrar la serie ${set.setNumber} de ${set.exerciseName}?`,
+      description: "Esta acción no se puede deshacer.",
+      confirmLabel: "Borrar serie",
+    });
+    if (!ok) return;
     const previous = workout;
     setWorkout((current) =>
       current
@@ -94,6 +101,18 @@ export function ActiveWorkout({ workoutId }: ActiveWorkoutProps) {
   }
 
   async function handleFinish() {
+    const count = workout?.sets.length ?? 0;
+    const ok = await confirmAction({
+      title: "¿Terminar el entreno?",
+      description: `${
+        count === 0
+          ? "No registraste ninguna serie."
+          : `Llevas ${count} ${count === 1 ? "serie" : "series"}.`
+      } Después no podrás agregar ni borrar series.`,
+      confirmLabel: "Terminar entreno",
+      tone: "default",
+    });
+    if (!ok) return;
     setFinishing(true);
     try {
       const finished = await api.put<WorkoutDetail>(
@@ -175,59 +194,51 @@ export function ActiveWorkout({ workoutId }: ActiveWorkoutProps) {
   ];
 
   const finished = workout.finishedAt !== null;
+  // Se suma desde las series para que la cabecera cambie al registrar cada una.
+  const volume = workout.sets.reduce((acc, set) => acc + set.volume, 0);
+  const startedCount = blocks.filter((block) =>
+    workout.sets.some((set) => set.exerciseName === block.name)
+  ).length;
 
   return (
     <div className="space-y-4 pb-24">
-      <div className="rounded-lg border border-border bg-surface p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="-ml-3 mb-1 h-7 px-2 text-xs"
-            >
-              <Link href="/gym">
-                <ArrowLeft />
-                Gym
-              </Link>
-            </Button>
-            <h2 className="truncate text-2xl leading-tight text-text">
-              {workout.routineName}
-            </h2>
-            <p className="mt-0.5 text-xs text-text-2">{formatDate(workout.date)}</p>
+      <div>
+        <Button asChild variant="ghost" size="sm" className="-ml-3 mb-1">
+          <Link href="/gym">
+            <ArrowLeft />
+            Gym
+          </Link>
+        </Button>
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="break-words text-2xl leading-tight text-text">
+                {workout.routineName}
+              </h1>
+              <p className="mt-0.5 text-xs text-text-2">{formatDate(workout.date)}</p>
+              {finished ? (
+                <Badge variant="success" className="mt-2">
+                  <CheckCircle2 />
+                  Terminado
+                </Badge>
+              ) : null}
+            </div>
+
+            <div className="shrink-0 text-right">
+              <WorkoutTimer startedAt={workout.startedAt} finishedAt={workout.finishedAt} />
+              <p className="text-[11px] text-text-3">{finished ? "duración" : "en curso"}</p>
+            </div>
           </div>
 
-          <div className="shrink-0 text-right">
-            <WorkoutTimer
-              startedAt={workout.startedAt}
-              finishedAt={workout.finishedAt}
-            />
-            <p className="text-[11px] uppercase tracking-wide text-text-3">
-              {finished ? "duración" : "en curso"}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center gap-4 border-t border-border pt-3 text-xs text-text-2">
-          <span>
-            <span className="font-mono tabular-nums text-text">
-              {formatAmount(workout.totalVolume)}
-            </span>{" "}
-            kg de volumen
-          </span>
-          <span>
-            <span className="font-mono tabular-nums text-text">
-              {workout.sets.length}
-            </span>{" "}
-            {workout.sets.length === 1 ? "serie" : "series"}
-          </span>
-          {finished ? (
-            <Badge variant="success" className="ml-auto">
-              <CheckCircle2 />
-              Terminado
-            </Badge>
-          ) : null}
+          <p className="mt-3 border-t border-border pt-3 text-xs text-text-2">
+            {!finished && blocks.length > 0
+              ? `${startedCount} de ${blocks.length} ${
+                  blocks.length === 1 ? "ejercicio" : "ejercicios"
+                } · `
+              : null}
+            {workout.sets.length} {workout.sets.length === 1 ? "serie" : "series"}
+            {volume > 0 ? ` · ${formatAmount(volume)} kg de volumen` : null}
+          </p>
         </div>
       </div>
 
@@ -235,29 +246,37 @@ export function ActiveWorkout({ workoutId }: ActiveWorkoutProps) {
         <EmptyState
           icon={Dumbbell}
           title="La rutina no tiene ejercicios"
-          description="Edita la rutina para agregarlos."
+          description="Agrégalos editando la rutina desde el menú de su tarjeta."
+          action={
+            <Button asChild size="sm" variant="secondary">
+              <Link href="/gym">Ir a rutinas</Link>
+            </Button>
+          }
         />
       ) : (
-        blocks.map((block) => (
-          <ExerciseBlock
-            key={block.name}
-            workoutId={workout.id}
-            name={block.name}
-            type={block.type}
-            sets={workout.sets
-              .filter((set) => set.exerciseName === block.name)
-              .sort((a, b) => a.setNumber - b.setNumber)}
-            readOnly={finished}
-            onAdded={handleSetAdded}
-            onDelete={handleDeleteSet}
-          />
-        ))
+        <div className="grid items-start gap-3 lg:grid-cols-2">
+          {blocks.map((block) => (
+            <ExerciseBlock
+              key={block.name}
+              workoutId={workout.id}
+              name={block.name}
+              type={block.type}
+              sets={workout.sets
+                .filter((set) => set.exerciseName === block.name)
+                .sort((a, b) => a.setNumber - b.setNumber)}
+              readOnly={finished}
+              onAdded={handleSetAdded}
+              onDelete={handleDeleteSet}
+            />
+          ))}
+        </div>
       )}
 
       {!finished ? (
         <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-border bg-bg/90 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-lg md:border">
           <Button
             size="lg"
+            variant="secondary"
             className="w-full"
             onClick={handleFinish}
             disabled={finishing}
@@ -324,21 +343,26 @@ function ExerciseBlock({
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between gap-3">
-        <CardTitle className="truncate">{name}</CardTitle>
-        <Badge variant="neutral" className="shrink-0">
+      <CardHeader className="p-4 pb-3">
+        <CardTitle className="break-words text-base">{name}</CardTitle>
+        <p className="text-xs text-text-3">
           {EXERCISE_TYPE_LABEL[type]}
-        </Badge>
+          {sets.length > 0
+            ? ` · ${sets.length} ${sets.length === 1 ? "serie" : "series"}`
+            : null}
+        </p>
       </CardHeader>
 
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 p-4 pt-0">
         {sets.length === 0 ? (
-          <p className="text-xs text-text-3">Sin series registradas.</p>
+          <p className="text-xs text-text-3">
+            {readOnly ? "Sin series registradas." : "Anota tu primera serie."}
+          </p>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-[11px] uppercase tracking-wide text-text-3">
-                <th className="w-10 pb-1 font-medium">Set</th>
+                <th className="w-12 pb-1 font-medium">Serie</th>
                 {type === "cardio" ? (
                   <>
                     <th className="pb-1 text-right font-medium">Tiempo</th>
@@ -352,7 +376,11 @@ function ExerciseBlock({
                     <th className="pb-1 text-right font-medium">Reps</th>
                   </>
                 )}
-                {!readOnly ? <th className="w-9 pb-1" /> : null}
+                {!readOnly ? (
+                  <th className="w-10 pb-1">
+                    <span className="sr-only">Borrar</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

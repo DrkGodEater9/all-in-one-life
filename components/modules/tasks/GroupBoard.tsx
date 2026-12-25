@@ -23,23 +23,27 @@ import {
   type LabelColor,
   type TaskDTO,
   type TaskLabelDTO,
+  type TaskStatus,
 } from "./constants";
+import { byDue } from "./format";
+import { Button } from "@/components/ui/button";
 import { DraggableTaskCard, TaskCard } from "./TaskCard";
 
-/** Id de la columna "Sin grupo" (las demás usan `label-<id>`). */
+/** Id de la columna "Sin etiqueta" (las demás usan `label-<id>`). */
 const NO_GROUP = "none";
 
 type GroupBoardProps = {
   tasks: TaskDTO[];
   labels: TaskLabelDTO[];
   loading?: boolean;
-  /** Mueve la tarea a un grupo (`null` = sin grupo). */
+  /** Mueve la tarea a una columna (`null` = sin etiqueta). */
   onMoveToGroup: (task: TaskDTO, labelId: number | null) => void;
   onCreateGroup: (name: string, color: LabelColor) => Promise<unknown>;
   /** Alta rápida de una tarea dentro de un grupo. */
   onQuickAdd: (title: string, labelId: number | null) => Promise<boolean>;
   onOpen: (task: TaskDTO) => void;
   onAdvanceStatus: (task: TaskDTO) => void;
+  onSetStatus: (task: TaskDTO, status: TaskStatus) => void;
   onDelete: (task: TaskDTO) => void;
 };
 
@@ -64,9 +68,12 @@ export function GroupBoard({
   onQuickAdd,
   onOpen,
   onAdvanceStatus,
+  onSetStatus,
   onDelete,
 }: GroupBoardProps) {
   const [activeId, setActiveId] = React.useState<number | null>(null);
+  // En celular se ve una columna a la vez.
+  const [selected, setSelected] = React.useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -78,7 +85,7 @@ export function GroupBoard({
   // etiquetas siguen visibles como chips en la card.
   const groups = React.useMemo<Group[]>(() => {
     const byColumn = new Map<string, TaskDTO[]>();
-    for (const task of tasks) {
+    for (const task of [...tasks].sort(byDue)) {
       const key = columnIdOf(task);
       const list = byColumn.get(key);
       if (list) list.push(task);
@@ -88,7 +95,7 @@ export function GroupBoard({
       {
         id: NO_GROUP,
         labelId: null,
-        name: "Sin grupo",
+        name: "Sin etiqueta",
         color: "var(--color-text-3)",
         tasks: byColumn.get(NO_GROUP) ?? [],
       },
@@ -106,6 +113,11 @@ export function GroupBoard({
     () => (activeId === null ? null : tasks.find((t) => t.id === activeId) ?? null),
     [activeId, tasks]
   );
+
+  const current =
+    groups.find((g) => g.id === selected) ??
+    groups.find((g) => g.tasks.length > 0) ??
+    groups[0];
 
   function handleDragStart(event: DragStartEvent) {
     setActiveId(Number(event.active.id));
@@ -146,12 +158,42 @@ export function GroupBoard({
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
-      <div className="flex items-start gap-4 overflow-x-auto pb-3">
+      <div className="mb-3 flex flex-wrap gap-1.5 md:hidden" role="group" aria-label="Columna visible">
+        {groups.map((group) => (
+          <button
+            key={group.id}
+            type="button"
+            aria-pressed={group.id === current.id}
+            onClick={() => setSelected(group.id)}
+            className={cn(
+              "inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-md border px-3 text-xs",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+              group.id === current.id
+                ? "border-accent bg-accent-soft text-text"
+                : "border-border bg-surface text-text-2"
+            )}
+          >
+            <span
+              aria-hidden
+              className="h-1.5 w-1.5 shrink-0 rounded-full"
+              style={{ backgroundColor: group.color }}
+            />
+            <span className="truncate">{group.name}</span>
+            <span className="num text-text-3">{group.tasks.length}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4 md:overflow-x-auto md:pb-3">
         {groups.map((group) => (
           <Column
             key={group.id}
             group={group}
+            groups={groups}
+            visibleOnPhone={group.id === current.id}
             dragging={activeTask !== null}
+            onMoveToGroup={onMoveToGroup}
+            onSetStatus={onSetStatus}
             onQuickAdd={onQuickAdd}
             onOpen={onOpen}
             onAdvanceStatus={onAdvanceStatus}
@@ -174,7 +216,11 @@ export function GroupBoard({
 
 type ColumnProps = {
   group: Group;
+  groups: Group[];
+  visibleOnPhone: boolean;
   dragging: boolean;
+  onMoveToGroup: GroupBoardProps["onMoveToGroup"];
+  onSetStatus: GroupBoardProps["onSetStatus"];
   onQuickAdd: (title: string, labelId: number | null) => Promise<boolean>;
   onOpen: (task: TaskDTO) => void;
   onAdvanceStatus: (task: TaskDTO) => void;
@@ -183,7 +229,11 @@ type ColumnProps = {
 
 function Column({
   group,
+  groups,
+  visibleOnPhone,
   dragging,
+  onMoveToGroup,
+  onSetStatus,
   onQuickAdd,
   onOpen,
   onAdvanceStatus,
@@ -203,11 +253,19 @@ function Column({
     if (ok) setTitle("");
   }
 
+  function cancel() {
+    setAdding(false);
+    setTitle("");
+  }
+
   return (
     <section
       ref={setNodeRef}
       aria-label={group.name}
-      className="flex w-72 shrink-0 flex-col rounded-lg border border-border bg-surface p-4 transition-colors"
+      className={cn(
+        "flex-col rounded-lg border border-border bg-surface p-3 transition-colors md:flex md:w-72 md:shrink-0 md:p-4",
+        visibleOnPhone ? "flex" : "hidden"
+      )}
       style={
         isOver
           ? { backgroundColor: `color-mix(in srgb, ${group.color} 7%, transparent)` }
@@ -234,7 +292,7 @@ function Column({
       >
         {group.tasks.length === 0 ? (
           <p className="flex flex-1 items-center justify-center px-3 py-4 text-xs text-text-3">
-            {isOver ? "Soltar aquí" : "Sin tareas"}
+            {isOver ? "Soltar aquí" : "Sin tareas abiertas"}
           </p>
         ) : (
           group.tasks.map((task) => (
@@ -243,36 +301,59 @@ function Column({
               task={task}
               onOpen={onOpen}
               onAdvanceStatus={onAdvanceStatus}
+              onSetStatus={onSetStatus}
               onDelete={onDelete}
+              hideLabelId={group.labelId}
+              moveTargets={groups
+                .filter((g) => g.id !== group.id)
+                .map((g) => ({
+                  key: g.id,
+                  label:
+                    g.labelId === null && task.labels.length > 1
+                      ? "Sin etiqueta (quita todas)"
+                      : g.name,
+                  onSelect: () => onMoveToGroup(task, g.labelId),
+                }))}
             />
           ))
         )}
       </div>
 
       {adding ? (
-        <input
-          autoFocus
-          value={title}
-          disabled={busy}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void submit();
-            if (e.key === "Escape") {
-              setAdding(false);
-              setTitle("");
-            }
+        <form
+          className="mt-3 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
           }}
-          onBlur={() => {
-            if (!title.trim()) setAdding(false);
-          }}
-          placeholder="Título y Enter…"
-          className="mt-3 w-full rounded-md border border-border bg-bg px-2.5 py-2 text-sm text-text outline-none placeholder:text-text-3 focus:border-accent"
-        />
+        >
+          <input
+            autoFocus
+            aria-label={`Título de la tarea nueva en ${group.name}`}
+            value={title}
+            readOnly={busy}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") cancel();
+            }}
+            placeholder="Qué hay que hacer"
+            className="w-full rounded-md border border-border bg-bg px-2.5 py-2 text-base text-text outline-none placeholder:text-text-3 focus:border-accent md:text-sm"
+          />
+          <p className="text-[11px] text-text-3">Se guarda en el cuadrante Agendar.</p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={cancel}>
+              Cancelar
+            </Button>
+            <Button type="submit" size="sm" variant="secondary" disabled={busy || !title.trim()}>
+              {busy ? "Añadiendo…" : "Añadir"}
+            </Button>
+          </div>
+        </form>
       ) : (
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="mt-3 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-text-3 transition-colors hover:bg-surface-2 hover:text-text"
+          className="mt-3 flex min-h-10 items-center gap-2 rounded-md px-2 py-1.5 text-sm text-text-3 transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <Plus className="h-4 w-4" />
           Añadir tarea
@@ -287,47 +368,63 @@ function NewGroup({ onCreate }: { onCreate: (name: string) => Promise<unknown> }
   const [name, setName] = React.useState("");
   const [busy, setBusy] = React.useState(false);
 
+  function cancel() {
+    setOpen(false);
+    setName("");
+  }
+
   async function submit() {
     const value = name.trim();
     if (!value || busy) return;
     setBusy(true);
-    await onCreate(value);
+    const created = await onCreate(value);
     setBusy(false);
-    setName("");
-    setOpen(false);
+    // Si falla, lo escrito se conserva para corregirlo.
+    if (created !== null) cancel();
   }
 
   return (
-    <div className="w-72 shrink-0">
+    <div className="md:w-72 md:shrink-0">
       {open ? (
-        <input
-          autoFocus
-          value={name}
-          disabled={busy}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void submit();
-            if (e.key === "Escape") {
-              setOpen(false);
-              setName("");
-            }
+        <form
+          className="space-y-2 rounded-lg border border-border bg-surface p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
           }}
-          onBlur={() => {
-            if (!name.trim()) setOpen(false);
-          }}
-          placeholder="Nombre del grupo y Enter…"
-          className="w-full rounded-lg border border-border bg-surface px-3 py-3 text-sm text-text outline-none placeholder:text-text-3 focus:border-accent"
-        />
+        >
+          <label htmlFor="task-new-column" className="text-xs font-medium text-text-2">
+            Nombre de la etiqueta
+          </label>
+          <input
+            id="task-new-column"
+            autoFocus
+            value={name}
+            maxLength={40}
+            readOnly={busy}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") cancel();
+            }}
+            className="w-full rounded-md border border-border bg-bg px-2.5 py-2 text-base text-text outline-none focus:border-accent md:text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={cancel}>
+              Cancelar
+            </Button>
+            <Button type="submit" size="sm" variant="secondary" disabled={busy || !name.trim()}>
+              {busy ? "Creando…" : "Crear etiqueta"}
+            </Button>
+          </div>
+        </form>
       ) : (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={cn(
-            "flex w-full items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-sm text-text-3 transition-colors hover:border-accent hover:text-text"
-          )}
+          className="flex w-full items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-sm text-text-3 transition-colors hover:border-accent hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <Plus className="h-4 w-4" />
-          Nuevo grupo
+          Nueva etiqueta
         </button>
       )}
     </div>

@@ -2,68 +2,90 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Link2, NotebookPen, Pin, Plus, Search } from "lucide-react";
+import { ChevronRight, NotebookPen, Pin, Plus, Search, X } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/components/modules/projects/utils";
 import { BlogFormDialog } from "./BlogFormDialog";
+import { listQuery } from "./list-query";
 import type { BlogPost } from "./types";
-import { ErrorState } from "@/components/ui/error-state";
+
+/** Sin tildes ni mayúsculas: "reunion" encuentra "Reunión". */
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+const MAX_ROW_TAGS = 3;
 
 function ListSkeleton() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="rounded-lg border border-border bg-surface p-4">
-          <Skeleton className="h-5 w-2/3" />
+    <div aria-busy="true" aria-label="Cargando entradas" className="divide-y divide-border rounded-lg border border-border bg-surface">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="p-4">
+          <Skeleton className="h-5 w-1/2" />
           <Skeleton className="mt-2 h-3 w-full" />
-          <Skeleton className="mt-1.5 h-3 w-4/5" />
+          <Skeleton className="mt-1.5 h-3 w-1/3" />
         </div>
       ))}
     </div>
   );
 }
 
-function PostCard({ post }: { post: BlogPost }) {
+function PostRow({ post }: { post: BlogPost }) {
+  const extraTags = post.tags.length - MAX_ROW_TAGS;
   return (
-    <Link
-      href={`/blog/${post.id}`}
-      className="block min-w-0 rounded-lg border border-border bg-surface p-4 transition-colors hover:border-accent/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:border-accent"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="min-w-0 break-words text-lg leading-tight text-text">{post.title}</h3>
-        {post.pinned ? <Pin className="mt-1 h-3.5 w-3.5 shrink-0 text-accent" /> : null}
-      </div>
-
-      {post.content ? (
-        <p className="mt-2 line-clamp-3 break-words text-xs leading-relaxed text-text-2">
-          {post.content}
-        </p>
-      ) : null}
-
-      {post.tags.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {post.tags.map((t) => (
-            <Badge key={t}>{t}</Badge>
-          ))}
+    <li>
+      <Link
+        href={`/blog/${post.id}`}
+        className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+      >
+        <div className="min-w-0 flex-1">
+          <h3 className="line-clamp-2 break-words text-base font-medium leading-snug text-text">
+            {post.title}
+          </h3>
+          {post.content ? (
+            <p className="mt-1 line-clamp-2 break-words text-sm text-text-2">{post.content}</p>
+          ) : null}
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-text-3">
+            <span>{formatDate(post.updatedAt)}</span>
+            {post.links.length > 0 ? (
+              <span>
+                · {post.links.length} {post.links.length === 1 ? "documento" : "documentos"}
+              </span>
+            ) : null}
+            {post.tags.length > 0 ? (
+              <span className="min-w-0 break-words">
+                · {post.tags.slice(0, MAX_ROW_TAGS).join(", ")}
+                {extraTags > 0 ? ` +${extraTags}` : ""}
+              </span>
+            ) : null}
+          </p>
         </div>
-      ) : null}
+        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-text-3 group-hover:text-accent" />
+      </Link>
+    </li>
+  );
+}
 
-      <div className="mt-3 flex items-center gap-3 text-[11px] text-text-3">
-        <span>{formatDate(post.updatedAt)}</span>
-        {post.links.length > 0 ? (
-          <span className="inline-flex items-center gap-1">
-            <Link2 className="h-3 w-3" />
-            {post.links.length}
-          </span>
-        ) : null}
-      </div>
-    </Link>
+function PostGroup({ title, pinned, posts }: { title: string | null; pinned?: boolean; posts: BlogPost[] }) {
+  if (posts.length === 0) return null;
+  return (
+    <section aria-label={title ?? "Entradas"}>
+      {title ? (
+        <h2 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-text-2">
+          {pinned ? <Pin aria-hidden className="h-3.5 w-3.5 text-accent" /> : null}
+          {title}
+        </h2>
+      ) : null}
+      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        {posts.map((post) => (
+          <PostRow key={post.id} post={post} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -76,6 +98,26 @@ export function BlogClient() {
   const [tag, setTag] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  // Se lee la URL después de montar, para no exigir Suspense.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setSearch(params.get("q") ?? "");
+    setTag(params.get("tag"));
+    listQuery.current = window.location.search;
+  }, []);
+
+  function applyFilters(nextSearch: string, nextTag: string | null) {
+    setSearch(nextSearch);
+    setTag(nextTag);
+    const url = new URL(window.location.href);
+    if (nextSearch) url.searchParams.set("q", nextSearch);
+    else url.searchParams.delete("q");
+    if (nextTag) url.searchParams.set("tag", nextTag);
+    else url.searchParams.delete("tag");
+    window.history.replaceState(window.history.state, "", url);
+    listQuery.current = url.search;
+  }
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -87,9 +129,7 @@ export function BlogClient() {
       })
       .catch((e: unknown) => {
         if (!cancelled)
-          setLoadError(
-            e instanceof ApiClientError ? e.message : "No se pudo cargar el blog"
-          );
+          setLoadError(e instanceof ApiClientError ? e.message : "No se pudo cargar el blog");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -106,94 +146,143 @@ export function BlogClient() {
   }, [posts]);
 
   const visible = useMemo(() => {
-    const term = search.trim().toLowerCase();
+    const term = fold(search.trim());
     return posts.filter((p) => {
       if (tag && !p.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) return false;
       if (!term) return true;
-      return `${p.title} ${p.content} ${p.tags.join(" ")}`.toLowerCase().includes(term);
+      return fold(`${p.title} ${p.content} ${p.tags.join(" ")}`).includes(term);
     });
   }, [posts, search, tag]);
 
-  const hasFilters = tag !== null || search.trim() !== "";
+  const term = search.trim();
+  const hasFilters = tag !== null || term !== "";
+  const ready = !loading && !loadError;
+  const pinned = visible.filter((p) => p.pinned);
+  const others = visible.filter((p) => !p.pinned);
+  const clearFilters = () => applyFilters("", null);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            maxLength={200}
-            placeholder="Buscar en el blog"
-            className="pl-9"
-            aria-label="Buscar en el blog"
-          />
-        </div>
-        <Button size="sm" onClick={() => setDialogOpen(true)} className="self-end sm:self-auto">
-          <Plus className="h-4 w-4" />
-          Nueva entrada
-        </Button>
-      </div>
+    // El margen inferior evita que el botón flotante del celular tape la última entrada.
+    <div className="max-w-3xl space-y-4 pb-16 md:pb-0">
+      {ready && posts.length > 0 ? (
+        <>
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
+              <Input
+                type="search"
+                value={search}
+                onChange={(e) => applyFilters(e.target.value, tag)}
+                maxLength={200}
+                placeholder="Buscar por título, texto o etiqueta"
+                className="pl-9"
+                aria-label="Buscar en el blog"
+              />
+            </div>
+            <Button onClick={() => setDialogOpen(true)} className="hidden shrink-0 md:inline-flex">
+              <Plus className="h-4 w-4" />
+              Nueva entrada
+            </Button>
+          </div>
 
-      {allTags.length > 0 ? (
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
-          {allTags.map((t) => {
-            const active = tag?.toLowerCase() === t.toLowerCase();
-            return (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTag(active ? null : t)}
-                className={cn(
-                  "shrink-0 rounded-sm border px-2.5 py-1 text-[11px] transition-colors",
-                  active
-                    ? "border-accent/50 bg-accent-soft text-accent"
-                    : "border-border text-text-2 hover:text-text"
-                )}
-              >
-                {t}
-              </button>
-            );
-          })}
-        </div>
+          {allTags.length > 0 ? (
+            <div
+              role="group"
+              aria-label="Filtrar por etiqueta"
+              className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+            >
+              {allTags.map((t) => {
+                const active = tag?.toLowerCase() === t.toLowerCase();
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => applyFilters(search, active ? null : t)}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1 rounded-sm border px-2.5 py-1 text-xs transition-colors [@media(pointer:coarse)]:min-h-9",
+                      active
+                        ? "border-accent/50 bg-accent-soft text-accent"
+                        : "border-border text-text-2 hover:text-text"
+                    )}
+                  >
+                    {t}
+                    {active ? <X aria-hidden className="h-3 w-3" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {hasFilters ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p role="status" className="text-xs text-text-2">
+                {visible.length} de {posts.length} {posts.length === 1 ? "entrada" : "entradas"}
+              </p>
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                Quitar filtros
+              </Button>
+            </div>
+          ) : null}
+        </>
       ) : null}
 
       {loading ? (
         <ListSkeleton />
       ) : loadError ? (
         <ErrorState title="No se pudo cargar el blog" description={loadError} onRetry={() => setAttempt((n) => n + 1)} />
-      ) : visible.length === 0 ? (
+      ) : posts.length === 0 ? (
         <EmptyState
           icon={NotebookPen}
-          title={hasFilters ? "Ninguna entrada coincide" : "Sin entradas todavía"}
-          description={
-            hasFilters
-              ? "Prueba con otra búsqueda o quita el filtro de etiqueta."
-              : "Guarda aquí las notas del grupo de investigación y lo que no quieras perder."
-          }
+          title="Aún no hay entradas"
+          description="Guarda aquí notas, actas, ideas y los documentos que no quieras perder."
           action={
-            hasFilters ? null : (
-              <Button size="sm" onClick={() => setDialogOpen(true)}>
-                <Plus className="h-4 w-4" />
-                Nueva entrada
-              </Button>
-            )
+            <Button onClick={() => setDialogOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Nueva entrada
+            </Button>
+          }
+        />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          icon={Search}
+          title={
+            term
+              ? `Nada coincide con «${term}»${tag ? ` en ${tag}` : ""}`
+              : `No hay entradas con la etiqueta ${tag}`
+          }
+          description="Prueba con menos palabras o quita los filtros."
+          action={
+            <Button variant="secondary" size="sm" onClick={clearFilters}>
+              Ver todas las entradas
+            </Button>
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((post) => (
-            <PostCard key={post.id} post={post} />
-          ))}
+        <div className="space-y-5">
+          <PostGroup title="Fijadas" pinned posts={pinned} />
+          <PostGroup title={pinned.length > 0 ? "Demás entradas" : null} posts={others} />
         </div>
       )}
+
+      {ready && posts.length > 0 ? (
+        <Button
+          onClick={() => setDialogOpen(true)}
+          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 rounded-full px-5 md:hidden"
+        >
+          <Plus className="h-4 w-4" />
+          Nueva entrada
+        </Button>
+      ) : null}
 
       <BlogFormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         tagSuggestions={allTags}
-        onCreated={(post) => setPosts((prev) => [post, ...prev])}
+        onCreated={(post) => {
+          setPosts((prev) => [post, ...prev]);
+          clearFilters(); // Que la entrada recién creada se vea.
+        }}
       />
     </div>
   );

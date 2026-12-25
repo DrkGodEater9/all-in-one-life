@@ -56,3 +56,14 @@ export const ALL = "__all__";
 
 /** Valor centinela para "sin categoría" en el select de categoría. */
 export const NONE = "__none__";
+
+/** Orden de lectura: lo que está en marcha primero, lo cerrado al final. */
+export const STATUS_BY_RELEVANCE: readonly ProjectStatus[] = [
+  "en_progreso",
+  "idea",
+  "pausado",
+  "completado",
+  "descartado",
+];
+
+export const CLOSED_STATUSES: readonly ProjectStatus[] = ["completado", "descartado"];

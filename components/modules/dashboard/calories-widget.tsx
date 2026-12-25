@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Salad } from "lucide-react";
 import { api, ApiClientError, qs } from "@/lib/api";
-import { formatNumber, toDateKey } from "@/lib/utils";
+import { cn, formatNumber, toDateKey } from "@/lib/utils";
 import { Progress } from "@/components/ui";
 import { MACRO_BAR, type Summary } from "@/components/modules/nutrition/types";
 import { WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
@@ -36,7 +36,7 @@ function MacroBar({
         indicatorClassName={meta.bar}
         aria-label={meta.label}
       />
-      <p className="text-[11px] uppercase tracking-wide text-text-3">{meta.label}</p>
+      <p className="text-[11px] text-text-3">{meta.label}</p>
       <p className="text-xs tabular-nums text-text-2">
         {formatNumber(value)} / {formatNumber(goal)} g
       </p>
@@ -44,7 +44,7 @@ function MacroBar({
   );
 }
 
-/** Widget 2: kcal consumidas / meta, con barra de progreso de macros. */
+/** Calorías: lo que queda hoy primero; consumo y macros como detalle. */
 export function CaloriesWidget() {
   const [state, setState] = React.useState<State>({ status: "loading" });
 
@@ -76,22 +76,33 @@ export function CaloriesWidget() {
   }, []);
 
   return (
-    <WidgetShell href="/nutrition" title="Calorías" icon={Salad}>
+    <WidgetShell href="/nutrition" title="Calorías de hoy" icon={Salad}>
       {state.status === "loading" && <WidgetSkeleton />}
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" && (
         <div className="space-y-3">
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-3xl text-text">
-              {formatNumber(state.data.totals.kcal)}
-            </span>
-            <span className="font-mono text-sm text-text-3">
-              / {formatNumber(state.data.goal.kcal)} kcal
-            </span>
+          <div>
+            <p className="flex items-baseline gap-2">
+              <span
+                className={cn(
+                  "font-mono text-3xl tabular-nums",
+                  state.data.remaining.kcal < 0 ? "text-danger" : "text-text"
+                )}
+              >
+                {formatNumber(Math.abs(state.data.remaining.kcal))}
+              </span>
+              <span className="text-sm text-text-2">
+                kcal {state.data.remaining.kcal < 0 ? "de más" : "restantes"}
+              </span>
+            </p>
+            <p className="text-xs tabular-nums text-text-3">
+              {formatNumber(state.data.totals.kcal)} consumidas de {formatNumber(state.data.goal.kcal)}
+            </p>
           </div>
           <Progress
             value={pct(state.data.totals.kcal, state.data.goal.kcal)}
             indicatorClassName={state.data.remaining.kcal < 0 ? "bg-danger" : "bg-accent"}
+            aria-label="Calorías consumidas"
           />
           <div className="grid grid-cols-3 gap-3 pt-1">
             <MacroBar

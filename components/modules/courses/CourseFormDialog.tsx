@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -39,9 +40,17 @@ export function CourseFormDialog({
 }) {
   const [values, setValues] = useState<CourseFormValues>(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [nameError, setNameError] = useState(false);
+  const [showPass, setShowPass] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const editing = Boolean(initial?.name);
 
   useEffect(() => {
-    if (open) setValues({ ...EMPTY, ...initial });
+    if (!open) return;
+    setValues({ ...EMPTY, ...initial });
+    setNameError(false);
+    setShowPass(false);
+    setMoreOpen(Boolean(initial?.description || initial?.imageUrl));
   }, [open, initial]);
 
   const set = (key: keyof CourseFormValues, value: string) =>
@@ -49,7 +58,11 @@ export function CourseFormDialog({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!values.name.trim()) return;
+    if (!values.name.trim()) {
+      setNameError(true);
+      document.getElementById("course-name")?.focus();
+      return;
+    }
     setSaving(true);
     try {
       await onSubmit({ ...values, name: values.name.trim() });
@@ -63,80 +76,87 @@ export function CourseFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+      <DialogContent {...(editing ? { "aria-describedby": undefined } : {})}>
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{initial?.name ? "Editar curso" : "Nuevo curso"}</DialogTitle>
-            <DialogDescription>
-              Los grupos y subgrupos se agregan dentro del curso.
-            </DialogDescription>
+            <DialogTitle>{editing ? "Editar curso" : "Nuevo curso"}</DialogTitle>
+            {editing ? null : (
+              <DialogDescription>Solo el nombre es obligatorio. El contenido se agrega después.</DialogDescription>
+            )}
           </DialogHeader>
-          <DialogBody className="space-y-4">
+          <DialogBody className="space-y-5">
             <div className="space-y-1.5">
               <Label htmlFor="course-name">Nombre</Label>
               <Input
                 id="course-name"
                 value={values.name}
                 maxLength={200}
-                onChange={(e) => set("name", e.target.value)}
+                onChange={(e) => {
+                  set("name", e.target.value);
+                  if (e.target.value.trim()) setNameError(false);
+                }}
                 placeholder="Ej. Beca de desarrollo web"
                 autoFocus
+                aria-invalid={nameError}
+                aria-describedby={nameError ? "course-name-error" : undefined}
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="course-desc">Descripción (opcional)</Label>
-              <Textarea
-                id="course-desc"
-                rows={2}
-                value={values.description ?? ""}
-                onChange={(e) => set("description", e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="course-img">Imagen (URL, opcional)</Label>
-              <Input
-                id="course-img"
-                value={values.imageUrl ?? ""}
-                onChange={(e) => set("imageUrl", e.target.value)}
-                placeholder="https://…"
-              />
+              {nameError ? (
+                <p id="course-name-error" role="alert" className="text-xs text-danger">
+                  Escribe el nombre del curso.
+                </p>
+              ) : null}
             </div>
 
-            <div className="space-y-3 rounded-md border border-border p-3">
-              <p className="text-xs text-text-2">
-                Credenciales para entrar a la plataforma (para que no se te olviden).
-              </p>
+            <fieldset className="space-y-3">
+              <legend className="mb-2 text-sm font-medium text-text">
+                Datos de acceso <span className="font-normal text-text-3">(opcional)</span>
+              </legend>
               <div className="space-y-1.5">
                 <Label htmlFor="course-url">Enlace de la plataforma</Label>
                 <Input
                   id="course-url"
                   value={values.platformUrl ?? ""}
                   onChange={(e) => set("platformUrl", e.target.value)}
+                  inputMode="url"
+                  autoCapitalize="none"
                   placeholder="https://…"
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="course-user">Usuario / correo</Label>
-                  <Input
-                    id="course-user"
-                    value={values.credUser ?? ""}
-                    onChange={(e) => set("credUser", e.target.value)}
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="course-pass">Contraseña</Label>
-                  <Input
-                    id="course-pass"
-                    value={values.credPassword ?? ""}
-                    onChange={(e) => set("credPassword", e.target.value)}
-                    autoComplete="off"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="course-user">Usuario o correo</Label>
+                <Input
+                  id="course-user"
+                  value={values.credUser ?? ""}
+                  onChange={(e) => set("credUser", e.target.value)}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="course-notes">Notas</Label>
+                <Label htmlFor="course-pass">Contraseña</Label>
+                <div className="flex gap-1">
+                  <Input
+                    id="course-pass"
+                    type={showPass ? "text" : "password"}
+                    value={values.credPassword ?? ""}
+                    onChange={(e) => set("credPassword", e.target.value)}
+                    autoComplete="new-password"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={showPass ? "Ocultar contraseña" : "Ver contraseña"}
+                    onClick={() => setShowPass((v) => !v)}
+                  >
+                    {showPass ? <EyeOff /> : <Eye />}
+                  </Button>
+                </div>
+              </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="course-notes">Notas de acceso</Label>
                 <Textarea
                   id="course-notes"
                   rows={2}
@@ -144,14 +164,42 @@ export function CourseFormDialog({
                   onChange={(e) => set("credNotes", e.target.value)}
                 />
               </div>
-            </div>
+            </fieldset>
+
+            <details open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+              <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium text-text">
+                Descripción e imagen (opcional)
+              </summary>
+              <div className="space-y-3 pt-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="course-desc">Descripción</Label>
+                  <Textarea
+                    id="course-desc"
+                    rows={2}
+                    value={values.description ?? ""}
+                    onChange={(e) => set("description", e.target.value)}
+                  />
+                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="course-img">Imagen de portada (enlace)</Label>
+                <Input
+                  id="course-img"
+                  value={values.imageUrl ?? ""}
+                  onChange={(e) => set("imageUrl", e.target.value)}
+                  inputMode="url"
+                  autoCapitalize="none"
+                  placeholder="https://…"
+                />
+              </div>
+              </div>
+            </details>
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={saving || !values.name.trim()}>
-              {saving ? "Guardando..." : "Guardar"}
+            <Button type="submit" disabled={saving}>
+              {saving ? "Guardando..." : editing ? "Guardar cambios" : "Crear curso"}
             </Button>
           </DialogFooter>
         </form>

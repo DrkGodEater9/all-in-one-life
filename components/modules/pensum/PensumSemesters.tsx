@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { DndContext, DragOverlay, useDraggable, useDroppable, type DragEndEvent } from "@dnd-kit/core";
+import { Button } from "@/components/ui";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { MAX_PERIOD, resolveSlot, type PensumSlot } from "./catalog";
 import { TYPE_COLOR } from "./PensumGrid";
@@ -65,7 +67,7 @@ function CourseCard({
       {...attributes}
       {...listeners}
       onClick={() => onOpen(row.slot)}
-      className={cn(CARD, "touch-none transition-colors hover:border-accent/60", isDragging && "opacity-40")}
+      className={cn(CARD, "touch-manipulation transition-colors hover:border-accent/60", isDragging && "opacity-40")}
     >
       <CardBody row={row} route={route} />
     </button>
@@ -93,19 +95,22 @@ function Column({
       ref={setNodeRef}
       aria-label={`Semestre ${period}`}
       className={cn(
-        "flex w-[260px] shrink-0 flex-col rounded-lg border bg-surface-2/40 p-2 transition-colors",
+        "flex w-full flex-col rounded-lg border bg-surface-2/40 p-2 transition-colors md:w-[260px] md:shrink-0",
+        // En el celular no se arrastra entre columnas: las vacías solo estorban.
+        rows.length === 0 && "hidden md:flex",
         isOver ? "border-accent bg-accent-soft/40" : "border-border"
       )}
     >
       <header className="mb-2 px-1">
         <div className="flex items-baseline justify-between">
           <h3 className="text-sm font-medium text-text">Semestre {period}</h3>
-          <span className={cn("font-mono text-sm tabular-nums", gradeTone(average))}>
-            {formatAvg(average)}
+          <span className="text-xs text-text-3">
+            Promedio{" "}
+            <span className={cn("font-mono text-sm tabular-nums", gradeTone(average))}>{formatAvg(average)}</span>
           </span>
         </div>
         <p className="text-xs text-text-3">
-          {rows.length} materias · {credits} cr
+          {rows.length} {rows.length === 1 ? "materia" : "materias"} · {credits} cr
         </p>
       </header>
       <div className="flex min-h-[80px] flex-1 flex-col gap-2">
@@ -124,16 +129,18 @@ function Column({
 
 /**
  * Vista por semestre en columnas (tipo kanban). Arrastrar una materia a otra
- * columna le cambia el semestre en que la viste.
+ * columna le cambia el semestre; en el celular se apilan y se cambia al editarla.
  */
 export function PensumSemesters({
   progress,
   onOpen,
   onMove,
+  onGoToMalla,
 }: {
   progress: PensumProgress;
   onOpen: (slot: PensumSlot) => void;
   onMove: (key: string, period: number) => void;
+  onGoToMalla: () => void;
 }) {
   const summary = React.useMemo(() => summarize(progress), [progress]);
   const [dragging, setDragging] = React.useState<TakenRow | null>(null);
@@ -141,9 +148,11 @@ export function PensumSemesters({
 
   if (summary.periods.length === 0) {
     return (
-      <p className="text-sm text-text-2">
-        Aún no has marcado materias vistas. Hazlo desde la pestaña Malla.
-      </p>
+      <EmptyState
+        title="Aún no tienes semestres"
+        description="Marca en la malla lo que ya viste o estás viendo y aquí aparecen con su promedio."
+        action={<Button onClick={onGoToMalla}>Ir a la malla</Button>}
+      />
     );
   }
 
@@ -169,9 +178,10 @@ export function PensumSemesters({
       onDragCancel={() => setDragging(null)}
     >
       <p className="mb-3 text-sm text-text-2">
-        Arrastra una materia a otra columna para cambiarle el semestre; tócala para editarla.
+        Toca una materia para editarla o cambiarle el semestre.
+        <span className="hidden md:inline"> También puedes arrastrarla a otra columna.</span>
       </p>
-      <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-3">
+      <div className="-mx-1 flex flex-col gap-3 px-1 pb-3 md:flex-row md:overflow-x-auto">
         {columns.map((period) => {
           const p = byPeriod.get(period);
           return (

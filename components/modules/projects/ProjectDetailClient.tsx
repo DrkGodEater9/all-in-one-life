@@ -3,18 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Lightbulb, Trash2 } from "lucide-react";
+import { ArrowLeft, Lightbulb, MoreHorizontal, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,7 +28,6 @@ import { NONE, STATUS_COLUMNS, STATUS_LABEL } from "./constants";
 import { InlineEdit } from "./InlineEdit";
 import { ProjectLinks } from "./ProjectLinks";
 import { ProjectNotes } from "./ProjectNotes";
-import { StatusBadge } from "./StatusBadge";
 import { TagPicker } from "./TagPicker";
 import { ViabilityDot } from "./ViabilityDot";
 import type {
@@ -42,8 +38,9 @@ import type {
   ProjectStatus,
   ProjectTag,
 } from "./types";
-import { formatDate } from "./utils";
+import { formatDate, formatRelative, hostnameOf } from "./utils";
 import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 
 const NEW_CATEGORY = "__new__";
 
@@ -73,7 +70,6 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
   const [attempt, setAttempt] = useState(0);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [newCategory, setNewCategory] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -255,18 +251,20 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
   }
 
   async function handleDeleteNote(noteId: number) {
-    if (!(await confirmAction({ title: "¿Eliminar esta nota?", description: "No se puede deshacer.", confirmLabel: "Eliminar nota" }))) return;
     if (!project) return;
+    const content = project.notes.find((n) => n.id === noteId)?.content ?? "";
+    const excerpt = content.length > 80 ? `${content.slice(0, 80)}…` : content;
+    if (!(await confirmAction({ title: "¿Eliminar esta nota?", description: `«${excerpt}» No se puede deshacer.`, confirmLabel: "Eliminar nota" }))) return;
     const snapshot = project;
     setProject({ ...project, notes: project.notes.filter((n) => n.id !== noteId) });
     try {
       await api.delete(`/projects/${projectId}/notes/${noteId}`);
-      toast({ title: "Nota borrada" });
+      toast({ title: "Nota eliminada" });
     } catch (e) {
       setProject(snapshot);
       toast({
         variant: "destructive",
-        title: "No se pudo borrar la nota",
+        title: "No se pudo eliminar la nota",
         description: e instanceof ApiClientError ? e.message : "Intenta de nuevo",
       });
     }
@@ -278,7 +276,7 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
       .catch((e: unknown) => {
         toast({
           variant: "destructive",
-          title: "No se pudo guardar el link",
+          title: "No se pudo guardar el enlace",
           description: e instanceof ApiClientError ? e.message : "Intenta de nuevo",
         });
         throw e;
@@ -287,122 +285,136 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
     setProject((current) =>
       current ? { ...current, links: [...current.links, link] } : current
     );
-    toast({ title: "Link agregado" });
+    toast({ title: "Enlace agregado" });
   }
 
   async function handleDeleteLink(linkId: number) {
-    if (!(await confirmAction({ title: "¿Eliminar este enlace?", description: "No se puede deshacer.", confirmLabel: "Eliminar enlace" }))) return;
-    if (!project) return;
+    const link = project?.links.find((l) => l.id === linkId);
+    if (!project || !link) return;
+    if (!(await confirmAction({ title: `¿Eliminar el enlace «${link.title || hostnameOf(link.url)}»?`, description: "No se puede deshacer.", confirmLabel: "Eliminar enlace" }))) return;
     const snapshot = project;
     setProject({ ...project, links: project.links.filter((l) => l.id !== linkId) });
     try {
       await api.delete(`/projects/${projectId}/links/${linkId}`);
-      toast({ title: "Link borrado" });
+      toast({ title: "Enlace eliminado" });
     } catch (e) {
       setProject(snapshot);
       toast({
         variant: "destructive",
-        title: "No se pudo borrar el link",
+        title: "No se pudo eliminar el enlace",
         description: e instanceof ApiClientError ? e.message : "Intenta de nuevo",
       });
     }
   }
 
   async function handleDeleteProject() {
+    if (!project) return;
+    const ok = await confirmAction({
+      title: `¿Eliminar el proyecto «${project.title}»?`,
+      description: `Se perderán sus notas (${project.notes.length}), enlaces (${project.links.length}) y etiquetas asignadas. No se puede deshacer.`,
+      confirmLabel: "Eliminar proyecto",
+    });
+    if (!ok) return;
     setDeleting(true);
     try {
       await api.delete(`/projects/${projectId}`);
-      toast({ title: "Proyecto borrado" });
+      toast({ title: "Proyecto eliminado" });
       router.push("/projects");
       router.refresh();
     } catch (e) {
       toast({
         variant: "destructive",
-        title: "No se pudo borrar el proyecto",
+        title: "No se pudo eliminar el proyecto",
         description: e instanceof ApiClientError ? e.message : "Intenta de nuevo",
       });
       setDeleting(false);
-      setConfirmDelete(false);
     }
   }
 
   if (loading) return <DetailSkeleton />;
 
-  if (loadError || !project) {
+  const backButton = (
+    <Button variant="ghost" size="sm" asChild>
+      <Link href="/projects">Volver a proyectos</Link>
+    </Button>
+  );
+
+  if (loadError) {
     return (
-      <EmptyState
-        icon={Lightbulb}
-        title="Proyecto no disponible"
-        description={loadError ?? "No encontramos este proyecto."}
-        action={
-          <div className="flex flex-wrap justify-center gap-2">
-            {loadError ? (
-              <Button size="sm" onClick={() => setAttempt((n) => n + 1)}>
-                Reintentar
-              </Button>
-            ) : null}
-            <Button variant="secondary" size="sm" asChild>
-              <Link href="/projects">Volver a proyectos</Link>
-            </Button>
-          </div>
-        }
-      />
+      <div className="flex flex-col items-center">
+        <ErrorState
+          title="No se pudo cargar el proyecto"
+          description={loadError}
+          onRetry={() => setAttempt((n) => n + 1)}
+          className="pb-2"
+        />
+        {backButton}
+      </div>
     );
+  }
+
+  if (!project) {
+    return <EmptyState icon={Lightbulb} title="No encontramos este proyecto" action={backButton} />;
   }
 
   return (
     <div className="space-y-5">
-      <Link
-        href="/projects"
-        className="inline-flex items-center gap-1.5 text-xs text-text-2 transition-colors hover:text-text"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Proyectos
-      </Link>
-
       <header className="space-y-3">
+        <Link
+          href="/projects"
+          className="tap-target inline-flex items-center gap-1.5 text-xs text-text-2 transition-colors hover:text-text"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Proyectos
+        </Link>
+
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <h1 className="min-w-0 flex-1">
             <InlineEdit
               label="título del proyecto"
               value={project.title}
               maxLength={200}
               placeholder="Sin título"
-              displayClassName="text-3xl leading-tight tracking-tight"
-              onSave={(next) =>
-                patchProject(
+              displayClassName="text-2xl leading-tight tracking-tight sm:text-3xl"
+              onSave={(next) => {
+                if (!next) {
+                  toast({ variant: "destructive", title: "El título no puede quedar vacío" });
+                  return Promise.reject(new Error("título vacío"));
+                }
+                return patchProject(
                   { title: next },
                   (current) => ({ ...current, title: next }),
                   "Título actualizado"
-                )
-              }
+                );
+              }}
             />
-            <p className="mt-1 px-0 text-[11px] text-text-3">
-              Creado el {formatDate(project.createdAt)}
-            </p>
-          </div>
+          </h1>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Borrar proyecto"
-            onClick={() => setConfirmDelete(true)}
-            className="shrink-0"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Más acciones del proyecto"
+                disabled={deleting}
+                className="shrink-0"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                className="text-danger"
+                onSelect={() => void handleDeleteProject()}
+              >
+                <Trash2 aria-hidden />
+                Eliminar proyecto
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={project.status} />
-          {/* El semáforo solo aparece cuando hay viabilidad (null en fase 1). */}
-          <ViabilityDot viability={project.viability} withLabel />
-        </div>
-      </header>
-
-      <section className="grid gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label>Estado</Label>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Select
             value={project.status}
             onValueChange={(value) =>
@@ -413,7 +425,7 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
               ).catch(() => undefined)
             }
           >
-            <SelectTrigger aria-label="Estado del proyecto">
+            <SelectTrigger aria-label="Estado del proyecto" className="w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -424,126 +436,129 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
               ))}
             </SelectContent>
           </Select>
+          {/* El semáforo solo aparece cuando hay viabilidad (null en fase 1). */}
+          <ViabilityDot viability={project.viability} withLabel />
+          <p className="text-[11px] text-text-3">
+            Creado el {formatDate(project.createdAt)} · actualizado{" "}
+            {formatRelative(project.updatedAt)}
+          </p>
         </div>
+      </header>
 
-        <div className="space-y-1.5">
-          <Label>Categoría</Label>
-          {creatingCategory ? (
-            <div className="flex gap-2">
-              <Input
-                autoFocus
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                maxLength={60}
-                placeholder="Nombre de la categoría"
-                aria-label="Nueva categoría"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void handleCreateCategory();
-                  }
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    setCreatingCategory(false);
-                    setNewCategory("");
-                  }
-                }}
-              />
-              <Button size="sm" onClick={() => void handleCreateCategory()}>
-                Crear
-              </Button>
-            </div>
-          ) : (
-            <Select
-              value={project.categoryId ? String(project.categoryId) : NONE}
-              onValueChange={(value) => void handleCategoryChange(value)}
-            >
-              <SelectTrigger aria-label="Categoría del proyecto">
-                <SelectValue placeholder="Sin categoría" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Sin categoría</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-                <SelectItem value={NEW_CATEGORY}>+ Nueva categoría</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
-        </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-4">
+          <section className="rounded-lg border border-border bg-surface p-4">
+            <h2 className="mb-2 text-sm font-medium tracking-tight text-text">Descripción</h2>
+            <InlineEdit
+              multiline
+              label="descripción del proyecto"
+              value={project.description ?? ""}
+              maxLength={5000}
+              placeholder="Añade una descripción"
+              displayClassName="text-sm leading-relaxed text-text-2 break-words"
+              onSave={(next) =>
+                patchProject(
+                  { description: next === "" ? null : next },
+                  (current) => ({ ...current, description: next === "" ? null : next }),
+                  "Descripción actualizada"
+                )
+              }
+            />
+          </section>
 
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label>Etiquetas</Label>
-          <TagPicker
-            value={tagNames}
-            onChange={(next) => void handleTagsChange(next)}
-            suggestions={tags}
+          <ProjectNotes
+            notes={project.notes}
+            onAdd={handleAddNote}
+            onDelete={handleDeleteNote}
           />
         </div>
-      </section>
 
-      <section className="rounded-lg border border-border bg-surface p-4">
-        <Label className="mb-2 block">Descripción</Label>
-        <InlineEdit
-          multiline
-          label="descripción del proyecto"
-          value={project.description ?? ""}
-          maxLength={5000}
-          placeholder="Añade una descripción"
-          displayClassName="text-sm leading-relaxed text-text-2"
-          onSave={(next) =>
-            patchProject(
-              { description: next === "" ? null : next },
-              (current) => ({ ...current, description: next === "" ? null : next }),
-              "Descripción actualizada"
-            )
-          }
-        />
-      </section>
+        <aside className="min-w-0 space-y-4">
+          <ProjectLinks
+            links={project.links}
+            onAdd={handleAddLink}
+            onDelete={handleDeleteLink}
+          />
 
-      <ProjectNotes
-        notes={project.notes}
-        onAdd={handleAddNote}
-        onDelete={handleDeleteNote}
-      />
+          <section className="space-y-4 rounded-lg border border-border bg-surface p-4">
+            <h2 className="text-sm font-medium tracking-tight text-text">Clasificación</h2>
 
-      <ProjectLinks
-        links={project.links}
-        onAdd={handleAddLink}
-        onDelete={handleDeleteLink}
-      />
+            <div className="space-y-1.5">
+              <Label>Categoría</Label>
+              {creatingCategory ? (
+                <div className="space-y-2">
+                  <Input
+                    autoFocus
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    maxLength={60}
+                    placeholder="Nombre de la categoría"
+                    aria-label="Nueva categoría"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void handleCreateCategory();
+                      }
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setCreatingCategory(false);
+                        setNewCategory("");
+                      }
+                    }}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!newCategory.trim()}
+                      onClick={() => void handleCreateCategory()}
+                    >
+                      Crear categoría
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setCreatingCategory(false);
+                        setNewCategory("");
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Select
+                  value={project.categoryId ? String(project.categoryId) : NONE}
+                  onValueChange={(value) => void handleCategoryChange(value)}
+                >
+                  <SelectTrigger aria-label="Categoría del proyecto">
+                    <SelectValue placeholder="Sin categoría" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Sin categoría</SelectItem>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value={NEW_CATEGORY}>+ Nueva categoría</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
 
-      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Borrar proyecto</DialogTitle>
-            <DialogDescription>
-              Se borrarán también sus notas, links y etiquetas asignadas.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <p className="text-sm text-text-2">{project.title}</p>
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              variant="secondary"
-              onClick={() => setConfirmDelete(false)}
-              disabled={deleting}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => void handleDeleteProject()}
-              disabled={deleting}
-            >
-              {deleting ? "Borrando..." : "Borrar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <div className="space-y-1.5">
+              <Label>Etiquetas</Label>
+              <TagPicker
+                value={tagNames}
+                onChange={(next) => void handleTagsChange(next)}
+                suggestions={tags}
+              />
+            </div>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

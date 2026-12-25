@@ -5,15 +5,19 @@ import {
   Check,
   ChevronDown,
   ExternalLink,
-  Gift,
-  Globe,
+  MoreVertical,
   Pencil,
-  ShieldCheck,
-  Tag,
   Trash2,
-  Users,
 } from "lucide-react";
-import { Badge, Button } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui";
 import { cn } from "@/lib/utils";
 import {
   DATES_CONFIDENCE_LABEL,
@@ -31,7 +35,6 @@ import {
   formatInstant,
   nextMilestone,
   relativeDays,
-  spanTo,
   urgency,
 } from "./utils";
 
@@ -51,39 +54,15 @@ const URGENCY_CLASS = {
   later: "border-border bg-surface-2 text-text",
 } as const;
 
-function Countdown({ iso, label }: { iso: string; label: string }) {
-  const days = daysUntil(iso);
-  const { months, days: restDays } = spanTo(iso);
-  // ≥1 mes: "2 meses" y debajo "y 5 días"; si no, los días solos.
-  const big = days <= 0 ? "Hoy" : months > 0 ? String(months) : String(restDays);
-  const small =
-    days <= 0
-      ? label
-      : months > 0
-        ? `${months === 1 ? "mes" : "meses"}${restDays > 0 ? ` y ${restDays} d` : ""}`
-        : restDays === 1
-          ? "día"
-          : "días";
-  return (
-    <div
-      className={cn(
-        "flex shrink-0 flex-col items-center rounded-lg border px-3 py-1.5 text-center",
-        URGENCY_CLASS[urgency(days)]
-      )}
-      title={`${label} · ${formatInstant(iso)}`}
-    >
-      <span className="font-mono text-xl leading-6 tabular-nums">{big}</span>
-      <span className="text-[11px] uppercase tracking-wide opacity-80">{small}</span>
-    </div>
-  );
-}
+/** Pendientes visibles sin desplegar. */
+const PENDING_PREVIEW = 3;
 
-function Fact({ icon: Icon, children }: { icon: React.ElementType; children: React.ReactNode }) {
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <li className="flex items-start gap-2 text-xs text-text-2">
-      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-3" strokeWidth={1.75} />
-      <span className="min-w-0">{children}</span>
-    </li>
+    <div>
+      <dt className="text-[11px] text-text-3">{label}</dt>
+      <dd className="whitespace-pre-line break-words text-xs text-text-2">{children}</dd>
+    </div>
   );
 }
 
@@ -99,16 +78,35 @@ export function HackathonCard({
   onDonePending: (item: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
+  const [allPending, setAllPending] = React.useState(false);
+  const detailsId = React.useId();
+
   const archived = ARCHIVED.has(h.status);
   const next = archived ? null : nextMilestone(h);
   const progress = eventProgress(h);
   const dated = MILESTONES.filter(([key]) => h[key]);
-  const hasMore = Boolean(h.eligibility || h.answersSent || h.notes || h.signupUrl);
+  const signupLink = h.signupUrl && h.signupUrl !== h.url ? h.signupUrl : null;
+  const hasDetails = Boolean(
+    dated.length ||
+      h.theme ||
+      h.prizes ||
+      h.teamSize ||
+      h.eligibility ||
+      h.appliedAt ||
+      h.answersSent ||
+      h.notes ||
+      signupLink
+  );
+  const meta = [h.organizer, h.platform, MODALITY_LABEL[h.modality], h.location]
+    .filter(Boolean)
+    .join(" · ");
+  const pending = allPending ? h.pending : h.pending.slice(0, PENDING_PREVIEW);
+  const hidden = h.pending.length - PENDING_PREVIEW;
 
   return (
     <article
       className={cn(
-        "group relative flex flex-col gap-3 overflow-hidden rounded-xl border border-border bg-surface p-4 pl-5 transition-colors hover:border-accent/50",
+        "relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-xl border border-border bg-surface p-4 pl-5 transition-colors hover:border-accent/50",
         archived && "opacity-70"
       )}
     >
@@ -118,165 +116,180 @@ export function HackathonCard({
         style={{ background: STATUS_ACCENT[h.status] }}
       />
 
-      <header className="flex items-start gap-3">
+      <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <h3 className="break-words text-base font-medium leading-snug text-text">{h.name}</h3>
+          <p className="mt-0.5 break-words text-xs text-text-2">{meta}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Badge variant={HACKATHON_STATUS_TONE[h.status]}>{HACKATHON_STATUS_LABEL[h.status]}</Badge>
-            {h.platform ? <Badge variant="outline">{h.platform}</Badge> : null}
+            {h.applied && h.status !== "inscrito" ? (
+              <Badge variant="success">
+                <Check /> Ya inscrito
+              </Badge>
+            ) : null}
+            {h.datesConfidence !== "confirmada" ? (
+              <Badge variant="warning">{DATES_CONFIDENCE_LABEL[h.datesConfidence]}</Badge>
+            ) : null}
           </div>
-          <h3 className="mt-1.5 text-base leading-snug text-text">{h.name}</h3>
-          {h.organizer ? <p className="text-xs text-text-2">{h.organizer}</p> : null}
         </div>
-        {next ? <Countdown iso={next.iso} label={next.label} /> : null}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="tap-target -mr-1 shrink-0"
+              aria-label={`Acciones de ${h.name}`}
+            >
+              <MoreVertical />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onEdit} className="min-h-10">
+              <Pencil /> Editar hackatón
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onDelete} className="min-h-10 text-danger">
+              <Trash2 /> Eliminar hackatón
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
 
+      {/* Lo que más importa: qué viene y cuánto falta. */}
       {next ? (
-        <p className="text-xs text-text-2">
-          <span className="text-text">{next.label}</span> {relativeDays(next.iso)} ·{" "}
-          {formatInstant(next.iso)}
-        </p>
-      ) : null}
-
-      {progress ? (
-        <div className="space-y-1">
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-            <div
-              className="h-full rounded-full bg-warning transition-all"
-              style={{ width: `${progress.percent}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-text-3">
-            Día {progress.day} de {progress.totalDays} · {progress.percent}%
+        <div className={cn("rounded-lg border px-3 py-2", URGENCY_CLASS[urgency(daysUntil(next.iso))])}>
+          <p className="text-lg font-medium leading-6">
+            {next.label} {relativeDays(next.iso)}
           </p>
-        </div>
-      ) : null}
-
-      <ul className="space-y-1.5">
-        <Fact icon={Globe}>
-          {MODALITY_LABEL[h.modality]}
-          {h.location ? ` · ${h.location}` : ""}
-        </Fact>
-        {h.theme ? <Fact icon={Tag}>{h.theme}</Fact> : null}
-        {h.prizes ? <Fact icon={Gift}>{h.prizes}</Fact> : null}
-        {h.teamSize ? <Fact icon={Users}>{h.teamSize}</Fact> : null}
-      </ul>
-
-      {dated.length > 0 ? (
-        <ol className="space-y-1 border-l border-border pl-3">
-          {dated.map(([key, label]) => {
-            const iso = h[key]!;
-            const past = daysUntil(iso) < 0;
-            const isNext = next?.iso === iso && next.label === label;
-            return (
-              <li key={key} className="relative flex items-baseline justify-between gap-3 text-xs">
-                <span
-                  aria-hidden
-                  className={cn(
-                    "absolute -left-[17px] top-1.5 h-2 w-2 rounded-full border border-surface",
-                    isNext ? "bg-accent" : past ? "bg-success" : "bg-text-3"
-                  )}
+          <p className="mt-0.5 text-xs text-text-2">{formatInstant(next.iso)}</p>
+          {progress ? (
+            <div className="mt-2 space-y-1">
+              <div className="h-1.5 overflow-hidden rounded-full bg-surface">
+                <div
+                  className="h-full rounded-full bg-warning transition-all"
+                  style={{ width: `${progress.percent}%` }}
                 />
-                <span className={cn(past ? "text-text-3" : isNext ? "text-text" : "text-text-2")}>
-                  {label}
-                </span>
-                <span className={cn("text-right", past ? "text-text-3 line-through" : "text-text-2")}>
-                  {formatInstant(iso)}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      ) : (
-        <p className="text-xs text-text-3">Sin fechas todavía.</p>
-      )}
-
-      {h.datesConfidence !== "confirmada" ? (
-        <Badge variant="warning" className="self-start">
-          {DATES_CONFIDENCE_LABEL[h.datesConfidence]}
-        </Badge>
+              </div>
+              <p className="text-[11px] text-text-2">
+                Día {progress.day} de {progress.totalDays} · {progress.percent}%
+              </p>
+            </div>
+          ) : null}
+        </div>
+      ) : dated.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-text-3">Sin fechas todavía.</p>
+          {!archived ? (
+            <Button variant="outline" size="sm" onClick={onEdit}>
+              Agregar fechas
+            </Button>
+          ) : null}
+        </div>
+      ) : !archived ? (
+        <p className="text-xs text-text-3">No quedan fechas por venir.</p>
       ) : null}
 
       {h.pending.length > 0 ? (
-        <div className="rounded-lg border border-border bg-surface-2 p-2.5">
-          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-text-3">
-            Pendiente · {h.pending.length}
-          </p>
-          <ul className="space-y-1.5">
-            {h.pending.map((item) => (
-              <li key={item}>
+        <section aria-label="Pendientes">
+          <h4 className="mb-1 text-xs font-medium text-text">Pendientes ({h.pending.length})</h4>
+          <ul>
+            {pending.map((item, i) => (
+              <li key={`${i}-${item}`}>
                 <button
                   type="button"
                   onClick={() => onDonePending(item)}
-                  className="group/item flex w-full items-start gap-2 text-left text-xs text-text-2 hover:text-text"
+                  className="group/item flex w-full items-start gap-2 rounded-md py-1 text-left text-sm text-text-2 hover:text-text [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center"
                   aria-label={`Marcar hecho: ${item}`}
                 >
-                  <span className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-border bg-surface group-hover/item:border-accent">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-border bg-surface-2 group-hover/item:border-accent">
                     <Check className="h-3 w-3 text-accent opacity-0 group-hover/item:opacity-100" />
                   </span>
-                  <span>{item}</span>
+                  <span className="min-w-0 break-words">{item}</span>
                 </button>
               </li>
             ))}
           </ul>
-        </div>
+          {hidden > 0 ? (
+            <Button variant="ghost" size="sm" onClick={() => setAllPending((v) => !v)} aria-expanded={allPending}>
+              {allPending ? "Ver menos pendientes" : `Ver ${hidden} más`}
+            </Button>
+          ) : null}
+        </section>
       ) : null}
 
       {open ? (
-        <ul className="space-y-1.5 border-t border-border pt-3">
-          {h.eligibility ? <Fact icon={ShieldCheck}>{h.eligibility}</Fact> : null}
-          {h.answersSent ? (
-            <li className="text-xs text-text-2">
-              <span className="text-text-3">Respuestas enviadas: </span>
-              {h.answersSent}
-            </li>
+        <div id={detailsId} className="space-y-3 border-t border-border pt-3">
+          {dated.length > 0 ? (
+            <ol className="space-y-1">
+              {dated.map(([key, label]) => {
+                const iso = h[key]!;
+                const past = daysUntil(iso) < 0;
+                const isNext = next?.iso === iso && next.label === label;
+                return (
+                  <li
+                    key={key}
+                    className={cn(
+                      "flex items-baseline justify-between gap-3 text-xs",
+                      past ? "text-text-3" : isNext ? "font-medium text-text" : "text-text-2"
+                    )}
+                  >
+                    <span>{label}</span>
+                    <span className={cn("text-right", past && "line-through")}>
+                      {formatInstant(iso)}
+                      {past ? <span className="sr-only"> (ya pasó)</span> : null}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
           ) : null}
-          {h.notes ? <li className="text-xs text-text-3">{h.notes}</li> : null}
-          {h.signupUrl && h.signupUrl !== h.url ? (
-            <li>
-              <a
-                className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
-                href={h.signupUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ExternalLink className="h-3 w-3" /> Enlace de inscripción
-              </a>
-            </li>
+          <dl className="space-y-2">
+            {h.theme ? <Detail label="Temática">{h.theme}</Detail> : null}
+            {h.prizes ? <Detail label="Premios">{h.prizes}</Detail> : null}
+            {h.teamSize ? <Detail label="Tamaño de equipo">{h.teamSize}</Detail> : null}
+            {h.eligibility ? <Detail label="Quién puede participar">{h.eligibility}</Detail> : null}
+            {h.appliedAt ? <Detail label="Te inscribiste el">{formatInstant(h.appliedAt)}</Detail> : null}
+            {h.answersSent ? <Detail label="Respuestas enviadas">{h.answersSent}</Detail> : null}
+            {h.notes ? <Detail label="Notas">{h.notes}</Detail> : null}
+          </dl>
+          {signupLink ? (
+            <a
+              className="inline-flex items-center gap-1 py-1 text-xs text-accent hover:underline"
+              href={signupLink}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ExternalLink className="h-3 w-3" /> Enlace de inscripción
+            </a>
           ) : null}
-        </ul>
+        </div>
       ) : null}
 
-      <footer className="mt-auto flex items-center justify-between gap-2 pt-1">
-        <div className="flex items-center gap-1">
+      {h.url || hasDetails ? (
+        <footer className="mt-auto flex items-center justify-between gap-2 pt-1">
           {h.url ? (
             <Button asChild variant="secondary" size="sm">
               <a href={h.url} target="_blank" rel="noreferrer">
-                <ExternalLink /> Abrir
+                <ExternalLink /> Abrir página
               </a>
             </Button>
-          ) : null}
-          {hasMore ? (
-            <Button variant="ghost" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-              {open ? "Menos" : "Más"}
+          ) : (
+            <span />
+          )}
+          {hasDetails ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-controls={open ? detailsId : undefined}
+            >
+              {open ? "Ocultar detalles" : "Ver detalles"}
               <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
             </Button>
           ) : null}
-        </div>
-        <div className="flex items-center gap-0.5">
-          {h.applied ? (
-            <span className="mr-1 inline-flex items-center gap-1 text-[11px] text-success">
-              <Check className="h-3 w-3" /> Postulado
-            </span>
-          ) : null}
-          <Button variant="ghost" size="icon-sm" aria-label={`Editar ${h.name}`} onClick={onEdit}>
-            <Pencil />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label={`Eliminar ${h.name}`} onClick={onDelete}>
-            <Trash2 />
-          </Button>
-        </div>
-      </footer>
+        </footer>
+      ) : null}
     </article>
   );
 }
-

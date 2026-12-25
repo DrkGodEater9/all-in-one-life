@@ -3,33 +3,45 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, NotebookPen, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { ArrowLeft, MoreHorizontal, NotebookPen, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm";
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/use-toast";
-import { ProjectLinks } from "@/components/modules/projects/ProjectLinks";
 import { TagPicker } from "@/components/modules/projects/TagPicker";
-import { formatDateTime } from "@/components/modules/projects/utils";
+import { formatDateTime, hostnameOf } from "@/components/modules/projects/utils";
+import { DocumentsSection } from "./DocumentsSection";
+import { listQuery } from "./list-query";
 import type { BlogLink, BlogPost } from "./types";
-import { confirmAction } from "@/components/ui/confirm";
 
 function errorDescription(e: unknown) {
   return e instanceof ApiClientError ? e.message : "Intenta de nuevo";
+}
+
+function BackLink() {
+  return (
+    <Link
+      href={`/blog${listQuery.current}`}
+      className="inline-flex min-h-9 items-center gap-1.5 text-sm text-text-2 transition-colors hover:text-text"
+    >
+      <ArrowLeft aria-hidden className="h-4 w-4" />
+      Blog
+    </Link>
+  );
 }
 
 export function BlogDetailClient({ postId }: { postId: number }) {
@@ -38,28 +50,31 @@ export function BlogDetailClient({ postId }: { postId: number }) {
   const [post, setPost] = useState<BlogPost | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftContent, setDraftContent] = useState("");
   const [draftTags, setDraftTags] = useState<string[]>([]);
+  const [titleError, setTitleError] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    setMissing(false);
     api
       .get<BlogPost>(`/blog/${postId}`)
       .then((data) => {
         if (!cancelled) setPost(data);
       })
       .catch((e: unknown) => {
-        if (!cancelled)
-          setLoadError(
-            e instanceof ApiClientError ? e.message : "No se pudo cargar la entrada"
-          );
+        if (cancelled) return;
+        if (e instanceof ApiClientError && e.status === 404) setMissing(true);
+        else setLoadError(e instanceof ApiClientError ? e.message : "Revisa tu conexión.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -67,18 +82,42 @@ export function BlogDetailClient({ postId }: { postId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [postId]);
+  }, [postId, attempt]);
 
   function startEditing() {
     if (!post) return;
     setDraftTitle(post.title);
     setDraftContent(post.content);
     setDraftTags(post.tags);
+    setTitleError(false);
     setEditing(true);
   }
 
-  async function handleSave() {
-    if (!draftTitle.trim()) return;
+  async function cancelEditing() {
+    if (!post) return;
+    const dirty =
+      draftTitle !== post.title ||
+      draftContent !== post.content ||
+      JSON.stringify(draftTags) !== JSON.stringify(post.tags);
+    if (
+      dirty &&
+      !(await confirmAction({
+        title: "¿Descartar los cambios?",
+        description: "Se perderá lo que editaste desde la última vez que guardaste.",
+        confirmLabel: "Descartar cambios",
+      }))
+    )
+      return;
+    setEditing(false);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!draftTitle.trim()) {
+      setTitleError(true);
+      document.getElementById("edit-title")?.focus();
+      return;
+    }
     setSaving(true);
     try {
       const updated = await api.patch<BlogPost>(`/blog/${postId}`, {
@@ -89,11 +128,11 @@ export function BlogDetailClient({ postId }: { postId: number }) {
       setPost(updated);
       setEditing(false);
       toast({ title: "Entrada guardada" });
-    } catch (e) {
+    } catch (err) {
       toast({
         variant: "destructive",
-        title: "No se pudo guardar",
-        description: errorDescription(e),
+        title: "No se pudieron guardar los cambios",
+        description: errorDescription(err),
       });
     } finally {
       setSaving(false);
@@ -105,19 +144,30 @@ export function BlogDetailClient({ postId }: { postId: number }) {
     const snapshot = post;
     setPost({ ...post, pinned: !post.pinned });
     try {
-      const updated = await api.patch<BlogPost>(`/blog/${postId}`, { pinned: !post.pinned });
+      const updated = await api.patch<BlogPost>(`/blog/${postId}`, { pinned: !snapshot.pinned });
       setPost(updated);
     } catch (e) {
       setPost(snapshot);
       toast({
         variant: "destructive",
-        title: "No se pudo fijar la entrada",
+        title: snapshot.pinned ? "No se pudo desfijar la entrada" : "No se pudo fijar la entrada",
         description: errorDescription(e),
       });
     }
   }
 
   async function handleDelete() {
+    if (!post) return;
+    const docs = post.links.length;
+    const ok = await confirmAction({
+      title: `¿Borrar la entrada «${post.title}»?`,
+      description:
+        docs > 0
+          ? `También se borran sus ${docs === 1 ? "enlace a 1 documento" : `enlaces a ${docs} documentos`}. No se puede deshacer.`
+          : "No se puede deshacer.",
+      confirmLabel: "Borrar entrada",
+    });
+    if (!ok) return;
     setDeleting(true);
     try {
       await api.delete(`/blog/${postId}`);
@@ -131,36 +181,33 @@ export function BlogDetailClient({ postId }: { postId: number }) {
         description: errorDescription(e),
       });
       setDeleting(false);
-      setConfirmDelete(false);
     }
   }
 
   async function handleAddLink(values: { title: string | null; url: string }) {
-    const link = await api.post<BlogLink>(`/blog/${postId}/links`, values).catch((e: unknown) => {
-      toast({
-        variant: "destructive",
-        title: "No se pudo guardar el link",
-        description: errorDescription(e),
-      });
-      throw e;
-    });
+    // El error se muestra junto al campo, en DocumentsSection.
+    const link = await api.post<BlogLink>(`/blog/${postId}/links`, values);
     setPost((current) => (current ? { ...current, links: [...current.links, link] } : current));
-    toast({ title: "Link agregado" });
+    toast({ title: "Documento agregado" });
   }
 
-  async function handleDeleteLink(linkId: number) {
-    if (!(await confirmAction({ title: "¿Eliminar este enlace?", description: "No se puede deshacer.", confirmLabel: "Eliminar enlace" }))) return;
-    if (!post) return;
+  async function handleDeleteLink(link: BlogLink) {
+    const ok = await confirmAction({
+      title: `¿Quitar el documento «${link.title || hostnameOf(link.url)}»?`,
+      description: "Se borra el enlace de esta entrada; el documento original no se toca.",
+      confirmLabel: "Quitar documento",
+    });
+    if (!ok || !post) return;
     const snapshot = post;
-    setPost({ ...post, links: post.links.filter((l) => l.id !== linkId) });
+    setPost({ ...post, links: post.links.filter((l) => l.id !== link.id) });
     try {
-      await api.delete(`/blog/${postId}/links/${linkId}`);
-      toast({ title: "Link borrado" });
+      await api.delete(`/blog/${postId}/links/${link.id}`);
+      toast({ title: "Documento quitado" });
     } catch (e) {
       setPost(snapshot);
       toast({
         variant: "destructive",
-        title: "No se pudo borrar el link",
+        title: "No se pudo quitar el documento",
         description: errorDescription(e),
       });
     }
@@ -168,20 +215,34 @@ export function BlogDetailClient({ postId }: { postId: number }) {
 
   if (loading) {
     return (
-      <div className="space-y-5">
+      <div aria-busy="true" aria-label="Cargando entrada" className="max-w-3xl space-y-4">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-9 w-2/3" />
+        <Skeleton className="h-4 w-40" />
         <Skeleton className="h-64 w-full" />
       </div>
     );
   }
 
-  if (loadError || !post) {
+  if (loadError) {
+    return (
+      <div className="max-w-3xl">
+        <BackLink />
+        <ErrorState
+          title="No se pudo cargar la entrada"
+          description={loadError}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      </div>
+    );
+  }
+
+  if (missing || !post) {
     return (
       <EmptyState
         icon={NotebookPen}
-        title="Entrada no disponible"
-        description={loadError ?? "No encontramos esta entrada."}
+        title="Esta entrada ya no existe"
+        description="Puede que la hayas borrado."
         action={
           <Button variant="secondary" size="sm" asChild>
             <Link href="/blog">Volver al blog</Link>
@@ -191,133 +252,126 @@ export function BlogDetailClient({ postId }: { postId: number }) {
     );
   }
 
+  if (editing) {
+    return (
+      <form onSubmit={handleSave} noValidate className="max-w-3xl space-y-4">
+        <h1 className="text-xl font-semibold tracking-tight text-text">Editar entrada</h1>
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-title">Título</Label>
+          <Input
+            id="edit-title"
+            required
+            value={draftTitle}
+            maxLength={200}
+            aria-invalid={titleError}
+            aria-describedby={titleError ? "edit-title-error" : undefined}
+            onChange={(e) => {
+              setDraftTitle(e.target.value);
+              setTitleError(false);
+            }}
+          />
+          {titleError ? (
+            <p id="edit-title-error" role="alert" className="text-xs text-danger">
+              La entrada necesita un título.
+            </p>
+          ) : null}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-content">
+            Contenido <span className="font-normal text-text-3">(opcional)</span>
+          </Label>
+          <Textarea
+            id="edit-content"
+            rows={18}
+            value={draftContent}
+            maxLength={50000}
+            onChange={(e) => setDraftContent(e.target.value)}
+            className="min-h-[45dvh] leading-relaxed"
+          />
+        </div>
+        <div role="group" aria-labelledby="edit-tags-label" className="space-y-1.5">
+          <p id="edit-tags-label" className="text-sm font-medium text-text">
+            Etiquetas <span className="font-normal text-text-3">(opcional)</span>
+          </p>
+          <TagPicker value={draftTags} onChange={setDraftTags} maxTags={10} />
+        </div>
+        {/* Siempre a la vista: en celular queda sobre la barra de navegación. */}
+        <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex justify-end gap-2 border-t border-border bg-bg px-4 py-3 md:bottom-0 md:mx-0 md:px-0">
+          <Button type="button" variant="secondary" onClick={() => void cancelEditing()} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={saving} className="flex-1 sm:flex-none">
+            {saving ? "Guardando..." : "Guardar cambios"}
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
   return (
-    <div className="space-y-5">
-      <Link
-        href="/blog"
-        className="inline-flex items-center gap-1.5 text-xs text-text-2 transition-colors hover:text-text"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Blog
-      </Link>
+    <article className="max-w-3xl space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <BackLink />
+        <div className="flex items-center gap-1">
+          <Button size="sm" onClick={startEditing} disabled={deleting}>
+            <Pencil className="h-4 w-4" />
+            Editar
+          </Button>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Más acciones" disabled={deleting}>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => void handleTogglePin()} className="min-h-10">
+                {post.pinned ? <PinOff /> : <Pin />}
+                {post.pinned ? "Quitar de fijadas" : "Fijar entrada"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void handleDelete()} className="min-h-10 text-danger [&_svg]:text-danger">
+                <Trash2 />
+                Borrar entrada
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
 
-      {editing ? (
-        <section className="space-y-4 rounded-lg border border-border bg-surface p-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-title">Título</Label>
-            <Input
-              id="edit-title"
-              value={draftTitle}
-              maxLength={200}
-              onChange={(e) => setDraftTitle(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-content">Contenido</Label>
-            <Textarea
-              id="edit-content"
-              rows={16}
-              value={draftContent}
-              maxLength={50000}
-              onChange={(e) => setDraftContent(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Etiquetas</Label>
-            <TagPicker value={draftTags} onChange={setDraftTags} maxTags={10} />
-          </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={() => setEditing(false)} disabled={saving}>
-              Cancelar
-            </Button>
-            <Button onClick={() => void handleSave()} disabled={saving || !draftTitle.trim()}>
-              {saving ? "Guardando..." : "Guardar"}
-            </Button>
-          </div>
-        </section>
+      <header className="space-y-2">
+        <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight text-text sm:text-3xl">
+          {post.title}
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-text-3">
+          {post.pinned ? (
+            <span className="inline-flex items-center gap-1 text-accent">
+              <Pin aria-hidden className="h-3.5 w-3.5" />
+              Fijada
+            </span>
+          ) : null}
+          <span>Actualizada {formatDateTime(post.updatedAt)}</span>
+          {post.tags.map((t) => (
+            <Badge key={t} variant="neutral">
+              {t}
+            </Badge>
+          ))}
+        </div>
+      </header>
+
+      {post.content ? (
+        <p className="max-w-[70ch] whitespace-pre-wrap break-words text-base leading-relaxed text-text">
+          {post.content}
+        </p>
       ) : (
-        <>
-          <header className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h1 className="break-words text-3xl leading-tight tracking-tight text-text">
-                  {post.title}
-                </h1>
-                <p className="mt-1 text-[11px] text-text-3">
-                  Actualizado {formatDateTime(post.updatedAt)}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={post.pinned ? "Quitar de fijadas" : "Fijar entrada"}
-                  onClick={() => void handleTogglePin()}
-                >
-                  {post.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
-                </Button>
-                <Button variant="ghost" size="icon" aria-label="Editar" onClick={startEditing}>
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Borrar entrada"
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-
-            {post.tags.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {post.tags.map((t) => (
-                  <Badge key={t}>{t}</Badge>
-                ))}
-              </div>
-            ) : null}
-          </header>
-
-          <section className="rounded-lg border border-border bg-surface p-4">
-            {post.content ? (
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-text">
-                {post.content}
-              </p>
-            ) : (
-              <p className="text-sm text-text-3">Esta entrada no tiene contenido todavía.</p>
-            )}
-          </section>
-        </>
+        <div className="space-y-2">
+          <p className="text-sm text-text-3">Esta entrada no tiene contenido todavía.</p>
+          <Button variant="secondary" size="sm" onClick={startEditing}>
+            Escribir contenido
+          </Button>
+        </div>
       )}
 
-      <ProjectLinks
-        links={post.links}
-        onAdd={handleAddLink}
-        onDelete={handleDeleteLink}
-        title="Documentos"
-        description="Links a PDFs, Drive, Notion, papers…"
-      />
-
-      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Borrar entrada</DialogTitle>
-            <DialogDescription>Se borrarán también sus documentos.</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <p className="break-words text-sm text-text-2">{post.title}</p>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-              Cancelar
-            </Button>
-            <Button variant="danger" onClick={() => void handleDelete()} disabled={deleting}>
-              {deleting ? "Borrando..." : "Borrar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <DocumentsSection links={post.links} onAdd={handleAddLink} onDelete={(l) => void handleDeleteLink(l)} />
+    </article>
   );
 }

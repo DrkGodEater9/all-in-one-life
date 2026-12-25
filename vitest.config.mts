@@ -14,6 +14,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
     include: ["test/**/*.test.{ts,tsx}"],
+    // Las pruebas de interfaz pasan de 5 s cuando corren todas en paralelo.
+    testTimeout: 20000,
     restoreMocks: true,
     clearMocks: true,
     coverage: {

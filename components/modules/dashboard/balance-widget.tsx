@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Wallet } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { Stat } from "@/components/ui";
 import type { Balance } from "@/components/modules/finance/types";
 import { WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
@@ -13,7 +13,7 @@ type State =
   | { status: "error"; message: string }
   | { status: "ready"; data: Balance };
 
-/** Widget 1: saldo daily/savings, en Instrument Serif grande lado a lado -retirada del sistema, ver stat.tsx-. */
+/** Saldo: el diario es la cifra principal; los ahorros, de apoyo. */
 export function BalanceWidget() {
   const [state, setState] = React.useState<State>({ status: "loading" });
 
@@ -43,17 +43,16 @@ export function BalanceWidget() {
       {state.status === "loading" && <WidgetSkeleton />}
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" && (
-        <div className="flex flex-wrap gap-x-8 gap-y-3">
+        <div className="space-y-3">
           <Stat
             label="Diario"
             value={formatMoney(state.data.daily)}
-            valueClassName="text-3xl"
+            valueClassName={cn("text-3xl", state.data.daily < 0 && "text-danger")}
           />
-          <Stat
-            label="Ahorros"
-            value={formatMoney(state.data.savings)}
-            valueClassName="text-3xl"
-          />
+          <p className="flex items-baseline justify-between gap-2 border-t border-border pt-2 text-sm">
+            <span className="text-text-3">Ahorros</span>
+            <span className="font-mono tabular-nums text-text-2">{formatMoney(state.data.savings)}</span>
+          </p>
         </div>
       )}
     </WidgetShell>

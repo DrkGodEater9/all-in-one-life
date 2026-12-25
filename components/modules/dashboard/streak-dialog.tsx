@@ -19,16 +19,18 @@ import { Segmented } from "@/components/modules/finance/segmented";
 import type { StreakMode } from "@/lib/streaks";
 import type { Streak } from "./streak-types";
 
-export const STREAK_COLORS = [
-  "#8b5cf6",
-  "#3b82f6",
-  "#06b6d4",
-  "#22c55e",
-  "#eab308",
-  "#f97316",
-  "#ef4444",
-  "#ec4899",
-];
+const COLOR_NAMES: Record<string, string> = {
+  "#8b5cf6": "violeta",
+  "#3b82f6": "azul",
+  "#06b6d4": "cian",
+  "#22c55e": "verde",
+  "#eab308": "amarillo",
+  "#f97316": "naranja",
+  "#ef4444": "rojo",
+  "#ec4899": "rosa",
+};
+
+export const STREAK_COLORS = Object.keys(COLOR_NAMES);
 
 export interface StreakDialogProps {
   open: boolean;
@@ -55,7 +57,8 @@ export function StreakDialog({ open, onOpenChange, onCreated }: StreakDialogProp
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError("Ponle un nombre");
+      setError("Ponle un nombre a la racha");
+      document.getElementById("streak-name")?.focus();
       return;
     }
     setSaving(true);
@@ -91,9 +94,18 @@ export function StreakDialog({ open, onOpenChange, onCreated }: StreakDialogProp
                 autoFocus
                 maxLength={60}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError(null);
+                }}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "streak-name-error" : undefined}
               />
-              {error ? <p className="text-xs text-danger">{error}</p> : null}
+              {error ? (
+                <p id="streak-name-error" role="alert" className="text-xs text-danger">
+                  {error}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-2">
@@ -103,11 +115,11 @@ export function StreakDialog({ open, onOpenChange, onCreated }: StreakDialogProp
                   <button
                     key={c}
                     type="button"
-                    aria-label={`Color ${c}`}
+                    aria-label={`Color ${COLOR_NAMES[c]}`}
                     aria-pressed={color === c}
                     onClick={() => setColor(c)}
                     className={cn(
-                      "h-7 w-7 rounded-full ring-offset-2 ring-offset-surface transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                      "h-8 w-8 rounded-full ring-offset-2 ring-offset-surface transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                       color === c && "ring-2 ring-text"
                     )}
                     style={{ backgroundColor: c }}
@@ -136,7 +148,7 @@ export function StreakDialog({ open, onOpenChange, onCreated }: StreakDialogProp
           </DialogBody>
           <DialogFooter>
             <Button type="submit" disabled={saving}>
-              {saving ? "Creando…" : "Crear"}
+              {saving ? "Creando…" : "Crear racha"}
             </Button>
           </DialogFooter>
         </form>

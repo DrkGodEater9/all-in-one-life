@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Clock, Pencil, ShoppingBasket, Snowflake, Trash2 } from "lucide-react";
+import { Check, Clock, MoreHorizontal, Pencil, ShoppingBasket, Snowflake, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -12,6 +12,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui";
 import { formatNumber } from "@/lib/utils";
 import { MEAL_LABELS, type Recipe } from "./types";
@@ -96,7 +101,7 @@ export function RecipeDetailDialog({
                   key={item.id}
                   className="flex items-center justify-between gap-2 border-t border-border px-2.5 py-1.5 text-sm first:border-t-0"
                 >
-                  <span className="min-w-0 truncate text-text">{item.foodName}</span>
+                  <span className="min-w-0 break-words text-text">{item.foodName}</span>
                   <span className="shrink-0 font-mono text-xs text-text-3">{itemAmountLabel(item)}</span>
                 </li>
               ))}
@@ -106,7 +111,7 @@ export function RecipeDetailDialog({
           {recipe.steps.length > 0 ? (
             <section className="space-y-1">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-text-3">
-                Paso a paso{recipe.prepMinutes != null ? ` · ${recipe.prepMinutes} min` : ""}
+                Preparación
               </h3>
               <ol className="space-y-2">
                 {recipe.steps.map((step, i) => (
@@ -137,7 +142,7 @@ export function RecipeDetailDialog({
           ) : null}
 
           {recipe.tips.length > 0 ? (
-            <ul className="list-disc space-y-1 pl-5 text-xs text-text-3">
+            <ul aria-label="Consejos" className="list-disc space-y-1 pl-5 text-xs text-text-3">
               {recipe.tips.map((tip, i) => (
                 <li key={i}>{tip}</li>
               ))}
@@ -145,22 +150,30 @@ export function RecipeDetailDialog({
           ) : null}
         </DialogBody>
 
-        {/* Móvil: "Hoy comí esto" arriba a lo ancho y las acciones debajo; escritorio: en una fila. */}
-        <DialogFooter className="sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" aria-label={`Eliminar ${recipe.name}`} onClick={onDelete}>
-              <Trash2 />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label={`Editar ${recipe.name}`} onClick={onEdit}>
-              <Pencil />
-            </Button>
-            <Button
-              variant={inPlan ? "default" : "secondary"}
-              className="flex-1 sm:flex-none"
-              onClick={onTogglePlan}
-            >
+        {/* Móvil: registrar arriba a lo ancho; escritorio: menú a la izquierda y acciones a la derecha. */}
+        <DialogFooter className="sm:items-center">
+          <div className="flex items-center gap-2 sm:flex-1 sm:justify-between">
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={`Más opciones de ${recipe.name}`}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={onEdit}>
+                  <Pencil />
+                  Editar receta
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-danger" onSelect={onDelete}>
+                  <Trash2 />
+                  Eliminar receta
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button variant="secondary" className="flex-1 sm:flex-none" onClick={onTogglePlan}>
               <ShoppingBasket />
-              {inPlan ? "En compras" : "A compras"}
+              {inPlan ? "Quitar de compras" : "Añadir a compras"}
             </Button>
           </div>
           <Button className="w-full sm:w-auto" onClick={onLog}>

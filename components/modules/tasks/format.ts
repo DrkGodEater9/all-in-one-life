@@ -72,3 +72,12 @@ export function isOverdue(dateKey: string | null): boolean {
 export function dateGroupLabel(dateKey: string | null): string {
   return dateKey ? formatDateKeyRelative(dateKey) : "Sin fecha";
 }
+
+/** Orden de trabajo: lo que vence antes va primero; sin fecha, al final. */
+export function byDue(
+  a: { date: string | null; time: string | null },
+  b: { date: string | null; time: string | null }
+): number {
+  const key = (t: typeof a) => `${t.date ?? "9999-99-99"} ${t.time ?? "99:99"}`;
+  return key(a).localeCompare(key(b));
+}

@@ -19,7 +19,7 @@ const requiredPositive = (message: string, max = 999) =>
   z
     .string()
     .trim()
-    .min(1, "Requerido")
+    .min(1, "Falta este dato")
     .refine(
       (value) =>
         Number.isFinite(toNumber(value)) && toNumber(value) > 0 && toNumber(value) <= max,
@@ -30,7 +30,7 @@ const requiredNonNegative = (message: string, max = 1000) =>
   z
     .string()
     .trim()
-    .min(1, "Requerido")
+    .min(1, "Falta este dato")
     .refine(
       (value) =>
         Number.isFinite(toNumber(value)) && toNumber(value) >= 0 && toNumber(value) <= max,
@@ -90,7 +90,26 @@ function useSubmitSet(
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="mt-1 text-xs text-danger">{message}</p>;
+  return (
+    <p role="alert" className="mt-1 text-xs text-danger">
+      {message}
+    </p>
+  );
+}
+
+/** Botón alineado con los inputs aunque un campo muestre error debajo. */
+function SubmitSet({ busy }: { busy: boolean }) {
+  return (
+    <div className="shrink-0">
+      <Label aria-hidden className="text-[11px]">
+        &nbsp;
+      </Label>
+      <Button type="submit" size="lg" className="flex h-12 px-3" disabled={busy}>
+        <Plus />
+        {busy ? "Guardando..." : "Agregar serie"}
+      </Button>
+    </div>
+  );
 }
 
 // ── weight: reps + kg ────────────────────────────────────────────
@@ -130,7 +149,7 @@ function WeightSetForm({
   });
 
   return (
-    <form onSubmit={onSubmit} className="flex items-end gap-2">
+    <form onSubmit={onSubmit} className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
         <Label htmlFor={`kg-${exerciseName}`} className="text-[11px] text-text-3">
           kg
@@ -141,6 +160,7 @@ function WeightSetForm({
           inputMode="decimal"
           autoComplete="off"
           className={inputClass}
+          aria-invalid={!!errors.weightKg}
           {...register("weightKg", { onChange: (e) => { e.target.value = sanitizeDecimal(e.target.value, 2, 4); } })}
         />
         <FieldError message={errors.weightKg?.message} />
@@ -155,14 +175,12 @@ function WeightSetForm({
           inputMode="numeric"
           autoComplete="off"
           className={inputClass}
+          aria-invalid={!!errors.reps}
           {...register("reps", { onChange: (e) => { e.target.value = sanitizeInteger(e.target.value, 3); } })}
         />
         <FieldError message={errors.reps?.message} />
       </div>
-      <Button type="submit" size="lg" className="shrink-0" disabled={isSubmitting}>
-        <Plus />
-        Serie
-      </Button>
+      <SubmitSet busy={isSubmitting} />
     </form>
   );
 }
@@ -197,7 +215,7 @@ function BodyweightSetForm({
   });
 
   return (
-    <form onSubmit={onSubmit} className="flex items-end gap-2">
+    <form onSubmit={onSubmit} className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
         <Label htmlFor={`reps-${exerciseName}`} className="text-[11px] text-text-3">
           reps
@@ -208,14 +226,12 @@ function BodyweightSetForm({
           inputMode="numeric"
           autoComplete="off"
           className={inputClass}
+          aria-invalid={!!errors.reps}
           {...register("reps", { onChange: (e) => { e.target.value = sanitizeInteger(e.target.value, 3); } })}
         />
         <FieldError message={errors.reps?.message} />
       </div>
-      <Button type="submit" size="lg" className="shrink-0" disabled={isSubmitting}>
-        <Plus />
-        Serie
-      </Button>
+      <SubmitSet busy={isSubmitting} />
     </form>
   );
 }
@@ -302,7 +318,7 @@ function CardioSetForm({
         </div>
         <div>
           <Label htmlFor={`km-${exerciseName}`} className="text-[11px] text-text-3">
-            km
+            km (opcional)
           </Label>
           <Input
             id={`km-${exerciseName}`}
@@ -323,7 +339,7 @@ function CardioSetForm({
       />
       <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
         <Plus />
-        Serie
+        {isSubmitting ? "Guardando..." : "Agregar serie"}
       </Button>
     </form>
   );

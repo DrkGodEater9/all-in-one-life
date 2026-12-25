@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import { Minus, Plus, ShoppingBasket, X } from "lucide-react";
-import { Button, Card, Checkbox, EmptyState, SectionHeader, Skeleton } from "@/components/ui";
+import { Button, Card, Checkbox, EmptyState, Progress, SectionHeader, Skeleton } from "@/components/ui";
+import { ErrorState } from "@/components/ui/error-state";
 import { formatNumber } from "@/lib/utils";
+import { Segmented } from "./parts";
 import { ProductList } from "./ProductList";
 import { formatCop } from "./RecipeDetailDialog";
 import type { Recipe } from "./types";
@@ -25,14 +27,23 @@ function amountText(amounts: Map<string, number>) {
 
 export function ShoppingTab({
   recipes,
+  recipesFailed,
+  onRetryRecipes,
+  onGoToRecipes,
   plan,
   onChange,
 }: {
   recipes: Recipe[] | null;
+  recipesFailed: boolean;
+  onRetryRecipes: () => void;
+  onGoToRecipes: () => void;
   plan: PlanEntry[];
   onChange: (plan: PlanEntry[]) => void;
 }) {
   const [done, setDone] = React.useState<Set<string>>(new Set());
+  // null = según lo que haya: tus recetas si elegiste alguna; si no, el recetario.
+  const [chosen, setChosen] = React.useState<"mine" | "book" | null>(null);
+  const view = chosen ?? (plan.length > 0 ? "mine" : "book");
 
   const planned = React.useMemo(
     () =>
@@ -63,105 +74,136 @@ export function ShoppingTab({
   }, [planned]);
 
   const total = lines.reduce((t, l) => t + l.cost, 0);
+  const bought = lines.filter((l) => done.has(l.key)).length;
+  // Lo que falta arriba; lo ya comprado baja al final.
+  const sorted = [...lines].sort((a, b) => Number(done.has(a.key)) - Number(done.has(b.key)));
 
   function setServings(id: number, servings: number) {
     onChange(plan.map((p) => (p.id === id ? { ...p, servings: Math.max(1, Math.min(30, servings)) } : p)));
   }
 
-  if (recipes === null) return <Skeleton className="h-40 w-full" />;
-
-  if (planned.length === 0) {
-    return (
-      <div className="space-y-6">
-        <ProductList />
-        <EmptyState
-          icon={ShoppingBasket}
-          title="Arma tu propia compra"
-          description='Abre una receta y pulsa "A compras"; aquí se suman los ingredientes de las que elijas.'
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <ProductList />
-      <h2 className="pt-2 text-base font-semibold text-text">Según tus recetas elegidas</h2>
-      <Card className="p-4">
-        <SectionHeader title="Recetas de la compra" description="Cuántas porciones comerás de cada una." />
-        <ul className="mt-3 divide-y divide-border">
-          {planned.map(({ recipe, servings }) => (
-            <li key={recipe.id} className="flex items-center gap-2 py-2">
-              <span className="min-w-0 flex-1 truncate text-sm text-text">{recipe.name}</span>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Menos porciones"
-                onClick={() => setServings(recipe.id, servings - 1)}
-              >
-                <Minus />
-              </Button>
-              <span className="w-8 text-center font-mono text-sm">{servings}</span>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Más porciones"
-                onClick={() => setServings(recipe.id, servings + 1)}
-              >
-                <Plus />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Quitar ${recipe.name}`}
-                onClick={() => onChange(plan.filter((p) => p.id !== recipe.id))}
-              >
-                <X />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
+  const mine = recipesFailed ? (
+    <ErrorState title="No se pudieron cargar las recetas" onRetry={onRetryRecipes} />
+  ) : recipes === null ? (
+    <Skeleton className="h-40 w-full" />
+  ) : planned.length === 0 ? (
+    <EmptyState
+      icon={ShoppingBasket}
+      title="Arma tu propia compra"
+      description='Abre una receta y pulsa "Añadir a compras"; aquí se suman sus ingredientes.'
+      action={
+        <Button variant="outline" size="sm" onClick={onGoToRecipes}>
+          Elegir recetas
+        </Button>
+      }
+    />
+  ) : (
+    <div className="grid items-start gap-3 lg:grid-cols-[2fr_1fr]">
       <Card className="p-4">
         <SectionHeader
-          title="Qué comprar"
+          title={`${bought} de ${lines.length} comprados`}
           description={
-            total > 0
-              ? `≈ ${formatCop(total)} de lo que consumes (los paquetes completos cuestan más)`
-              : `${lines.length} ingredientes`
+            total > 0 ? `≈ ${formatCop(total)} de lo que consumes (los paquetes completos cuestan más)` : undefined
           }
         />
-        <ul className="mt-3 divide-y divide-border">
-          {lines.map((line) => {
+        <Progress className="mt-2" value={lines.length ? (bought / lines.length) * 100 : 0} aria-label="Avance de la compra" />
+        <ul className="mt-2 divide-y divide-border">
+          {sorted.map((line) => {
             const checked = done.has(line.key);
             return (
-              <li key={line.key} className="flex items-center gap-3 py-2">
-                <Checkbox
-                  checked={checked}
-                  aria-label={`Comprado: ${line.name}`}
-                  onCheckedChange={(v) =>
-                    setDone((prev) => {
-                      const next = new Set(prev);
-                      if (v) next.add(line.key);
-                      else next.delete(line.key);
-                      return next;
-                    })
-                  }
-                />
-                <div className={"min-w-0 flex-1 " + (checked ? "opacity-50 line-through" : "")}>
-                  <p className="truncate text-sm text-text">{line.name}</p>
-                  <p className="truncate text-xs text-text-3">{[...line.recipes].join(" · ")}</p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="font-mono text-sm text-text">{amountText(line.amounts)}</p>
-                  {line.cost > 0 ? <p className="font-mono text-xs text-text-3">{formatCop(line.cost)}</p> : null}
-                </div>
+              <li key={line.key}>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2">
+                  <Checkbox
+                    checked={checked}
+                    aria-label={`Comprado: ${line.name}`}
+                    onCheckedChange={(v) =>
+                      setDone((prev) => {
+                        const next = new Set(prev);
+                        if (v) next.add(line.key);
+                        else next.delete(line.key);
+                        return next;
+                      })
+                    }
+                  />
+                  <span className={"min-w-0 flex-1 " + (checked ? "line-through opacity-50" : "")}>
+                    <span className="block break-words text-sm text-text">{line.name}</span>
+                    <span className="block truncate text-xs text-text-3">{[...line.recipes].join(" · ")}</span>
+                  </span>
+                  <span className="max-w-[45%] shrink-0 text-right">
+                    <span className="block font-mono text-sm text-text">{amountText(line.amounts)}</span>
+                    {line.cost > 0 ? (
+                      <span className="block font-mono text-xs text-text-3">{formatCop(line.cost)}</span>
+                    ) : null}
+                  </span>
+                </label>
               </li>
             );
           })}
         </ul>
       </Card>
+
+      <Card className="p-4">
+        <SectionHeader title="Porciones por receta" />
+        <ul className="mt-2 divide-y divide-border">
+          {planned.map(({ recipe, servings }) => (
+            <li key={recipe.id} className="py-2">
+              <p className="break-words text-sm text-text">{recipe.name}</p>
+              <div className="mt-1 flex items-center gap-1">
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
+                  aria-label={`Una porción menos de ${recipe.name}`}
+                  disabled={servings <= 1}
+                  onClick={() => setServings(recipe.id, servings - 1)}
+                >
+                  <Minus />
+                </Button>
+                <span className="w-8 text-center font-mono text-sm">{servings}</span>
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
+                  aria-label={`Una porción más de ${recipe.name}`}
+                  disabled={servings >= 30}
+                  onClick={() => setServings(recipe.id, servings + 1)}
+                >
+                  <Plus />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto"
+                  aria-label={`Quitar ${recipe.name}`}
+                  onClick={() => onChange(plan.filter((p) => p.id !== recipe.id))}
+                >
+                  <X />
+                  Quitar
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="max-w-sm">
+        <Segmented
+          label="Qué lista ver"
+          options={[
+            { value: "mine", label: "Mis recetas elegidas" },
+            { value: "book", label: "Productos y precios" },
+          ]}
+          value={view}
+          onChange={setChosen}
+        />
+      </div>
+      {view === "mine" ? mine : null}
+      {/* Se queda montada para no perder las marcas al cambiar de lista. */}
+      <div hidden={view !== "book"}>
+        <ProductList />
+      </div>
     </div>
   );
 }

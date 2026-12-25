@@ -6,7 +6,7 @@ import { ApiClientError, api } from "@/lib/api";
 import { toDateKey } from "@/lib/utils";
 import {
   Button,
-  Stat,
+  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
@@ -27,7 +27,7 @@ import {
 import { isOverdue } from "./format";
 import { EisenhowerMatrix } from "./EisenhowerMatrix";
 import { GroupBoard } from "./GroupBoard";
-import { TaskList } from "./TaskList";
+import { DEFAULT_FILTERS, OVERDUE_FILTERS, TaskList } from "./TaskList";
 import { TaskDialog, type TaskFormPayload } from "./TaskDialog";
 import { nextStatus } from "./TaskCard";
 import { confirmAction } from "@/components/ui/confirm";
@@ -46,6 +46,7 @@ export function TasksClient() {
   const [labels, setLabels] = React.useState<TaskLabelWithCount[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [failed, setFailed] = React.useState(false);
+  const [filters, setFilters] = React.useState(DEFAULT_FILTERS);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<TaskDTO | null>(null);
@@ -363,23 +364,10 @@ export function TasksClient() {
     };
   }, [openTasks, tasks]);
 
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-4">
-        <Stat label="Abiertas" value={summary.open} />
-        <Stat
-          label="Hacer ya"
-          value={summary.urgentImportant}
-          valueClassName={summary.urgentImportant > 0 ? "text-red" : undefined}
-        />
-        <Stat
-          label="Vencidas"
-          value={summary.overdue}
-          valueClassName={summary.overdue > 0 ? "text-yellow" : undefined}
-        />
-        <Stat label="Hechas hoy" value={summary.doneToday} />
-      </div>
+  const loadError = failed && !loading;
 
+  return (
+    <div className="space-y-4">
       <Tabs value={tab} onValueChange={setTab}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
@@ -397,16 +385,59 @@ export function TasksClient() {
             </TabsTrigger>
           </TabsList>
 
-          <Button size="sm" onClick={() => openCreate("do")}>
+          <Button onClick={() => openCreate("do")} className="w-full sm:w-auto [@media(pointer:coarse)]:h-10">
             <Plus />
             Nueva tarea
           </Button>
         </div>
 
-        {failed && !loading && tasks.length === 0 ? (
+        {/* Resumen en una línea: lo vencido es lo único que pide acción. */}
+        {loading ? (
+          <Skeleton className="mt-3 h-5 w-56" />
+        ) : tasks.length > 0 ? (
+          <div className="mt-3 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-2">
+            {summary.overdue > 0 ? (
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  setFilters(OVERDUE_FILTERS);
+                  setTab("list");
+                }}
+              >
+                Ver {summary.overdue} {summary.overdue === 1 ? "vencida" : "vencidas"}
+              </Button>
+            ) : null}
+            <span className="num">
+              {summary.open} {summary.open === 1 ? "abierta" : "abiertas"}
+            </span>
+            {summary.urgentImportant > 0 ? (
+              <span className="num text-red">{summary.urgentImportant} para hacer ya</span>
+            ) : null}
+            {summary.doneToday > 0 ? (
+              <span className="num">
+                {summary.doneToday} {summary.doneToday === 1 ? "hecha" : "hechas"} hoy
+              </span>
+            ) : null}
+          </div>
+        ) : !failed && tab === "matrix" ? (
+          <p className="mt-3 text-xs text-text-2">
+            Todavía no hay tareas. Crea la primera y elige en qué cuadrante cae.
+          </p>
+        ) : null}
+
+        {loadError && tasks.length === 0 ? (
           <ErrorState title="No se pudieron cargar las tareas" onRetry={() => void refresh(true)} />
         ) : (
           <>
+          {loadError ? (
+            <ErrorState
+              compact
+              title="No se pudo actualizar; puede que veas datos antiguos."
+              onRetry={() => void refresh()}
+              className="mt-3"
+            />
+          ) : null}
           <TabsContent value="matrix">
             <EisenhowerMatrix
               tasks={openTasks}
@@ -415,6 +446,7 @@ export function TasksClient() {
               onCreate={openCreate}
               onOpen={openEdit}
               onAdvanceStatus={handleAdvanceStatus}
+              onSetStatus={handleSetStatus}
               onDelete={handleDelete}
             />
           </TabsContent>
@@ -423,9 +455,13 @@ export function TasksClient() {
             <TaskList
               tasks={tasks}
               labels={labels}
+              filters={filters}
+              onFiltersChange={setFilters}
               loading={loading}
               onOpen={openEdit}
               onAdvanceStatus={handleAdvanceStatus}
+              onSetStatus={handleSetStatus}
+              onMove={handleMove}
               onDelete={handleDelete}
               onCreate={() => openCreate("do")}
             />
@@ -441,6 +477,7 @@ export function TasksClient() {
               onQuickAdd={handleQuickAdd}
               onOpen={openEdit}
               onAdvanceStatus={handleAdvanceStatus}
+              onSetStatus={handleSetStatus}
               onDelete={handleDelete}
             />
           </TabsContent>

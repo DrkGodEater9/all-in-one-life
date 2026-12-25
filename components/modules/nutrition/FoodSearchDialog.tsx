@@ -19,14 +19,13 @@ import {
   Input,
   Label,
   Skeleton,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
   toast,
 } from "@/components/ui";
 import { api, qs } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
+import { MacroSummary, MEAL_OPTIONS, Segmented } from "./parts";
 import {
   MEAL_LABELS,
   STATE_LABELS,
@@ -81,14 +80,14 @@ function FoodRow({
         className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-sm px-2 py-2.5 text-left hover:bg-surface-2"
       >
         <span className="min-w-0">
-          <span className="block truncate text-sm text-text">{food.name}</span>
+          <span className="line-clamp-2 block break-words text-sm text-text">{food.name}</span>
           <span className="mt-0.5 block font-mono text-xs text-text-3">
             {formatNumber(food.kcal100g)} kcal/100 g · P{" "}
             {formatNumber(food.protein100g)} · C {formatNumber(food.carbs100g)} · G{" "}
             {formatNumber(food.fat100g)}
           </span>
         </span>
-        {food.source === "favorite" ? (
+        {food.source === "favorite" && !onDelete ? (
           <Badge variant="default" className="shrink-0">
             <Star className="fill-current" />
             Favorito
@@ -134,6 +133,11 @@ export function FoodSearchDialog({
   const [selected, setSelected] = React.useState<FoodResult | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [savingFavorite, setSavingFavorite] = React.useState(false);
+  const [savedKey, setSavedKey] = React.useState<string | null>(null);
+  const [meal, setMeal] = React.useState<MealType>(mealType);
+  const [searchFailed, setSearchFailed] = React.useState(false);
+  const [retry, setRetry] = React.useState(0);
+  const [favoritesFailed, setFavoritesFailed] = React.useState(false);
 
   const requestId = React.useRef(0);
 
@@ -146,10 +150,11 @@ export function FoodSearchDialog({
 
   const loadFavorites = React.useCallback(async () => {
     setLoadingFavorites(true);
+    setFavoritesFailed(false);
     try {
       setFavorites(await api.get<Favorite[]>("/nutrition/favorites"));
     } catch {
-      toast({ title: "No se pudieron cargar los favoritos", variant: "destructive" });
+      setFavoritesFailed(true);
     } finally {
       setLoadingFavorites(false);
     }
@@ -162,15 +167,19 @@ export function FoodSearchDialog({
     setResults([]);
     setSearched(false);
     setSelected(null);
+    setSavedKey(null);
+    setMeal(mealType);
     form.reset({ amountG: 100, state: "unknown" });
     void loadFavorites();
-  }, [open, form, loadFavorites]);
+  }, [open, mealType, form, loadFavorites]);
 
   // Debounce de 300 ms sobre el input de búsqueda.
   React.useEffect(() => {
     if (!open) return;
     const q = query.trim();
+    setSearchFailed(false);
     if (q.length < 2) {
+      requestId.current += 1;
       setResults([]);
       setSearched(false);
       setSearching(false);
@@ -189,7 +198,7 @@ export function FoodSearchDialog({
       } catch {
         if (id !== requestId.current) return;
         setResults([]);
-        toast({ title: "La búsqueda de alimentos falló", variant: "destructive" });
+        setSearchFailed(true);
       } finally {
         if (id === requestId.current) {
           setSearching(false);
@@ -199,7 +208,7 @@ export function FoodSearchDialog({
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [query, open]);
+  }, [query, open, retry]);
 
   const preview = React.useMemo(() => {
     if (!selected || !Number.isFinite(amountG)) return null;
@@ -216,11 +225,11 @@ export function FoodSearchDialog({
     if (!selected) return;
     setSaving(true);
     try {
-      const meal = await api.post<{ id: number }>("/nutrition/log/meal", {
+      const mealLog = await api.post<{ id: number }>("/nutrition/log/meal", {
         date,
-        mealType,
+        mealType: meal,
       });
-      await api.post(`/nutrition/log/meal/${meal.id}/item`, {
+      await api.post(`/nutrition/log/meal/${mealLog.id}/item`, {
         favoriteId: selected.favoriteId ?? undefined,
         foodCacheId: selected.foodCacheId ?? undefined,
         foodName: selected.name,
@@ -261,6 +270,7 @@ export function FoodSearchDialog({
         defaultUnit: "g",
       });
       toast({ title: "Guardado en favoritos" });
+      setSavedKey(selected.key);
       await loadFavorites();
     } catch (error) {
       toast({
@@ -273,7 +283,13 @@ export function FoodSearchDialog({
     }
   }
 
-  async function deleteFavorite(id: number) {
+  async function deleteFavorite(id: number, name: string) {
+    const ok = await confirmAction({
+      title: `¿Quitar «${name}» de favoritos?`,
+      description: "Lo ya registrado no cambia.",
+      confirmLabel: "Quitar favorito",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/nutrition/favorites/${id}`);
       setFavorites((prev) => prev.filter((f) => f.id !== id));
@@ -287,13 +303,16 @@ export function FoodSearchDialog({
     }
   }
 
+  const trimmed = query.trim();
+  const showFavorites = trimmed.length < 2;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl max-sm:h-[calc(100dvh-2rem)] sm:h-[36rem]">
         <DialogHeader>
-          <DialogTitle>Añadir a {MEAL_LABELS[mealType]}</DialogTitle>
+          <DialogTitle>{selected ? "¿Cuánto comiste?" : "Añadir alimento"}</DialogTitle>
           <DialogDescription>
-            Busca en OpenFoodFacts o usa tus favoritos guardados.
+            {selected ? "Indica los gramos y la comida." : `Busca un alimento para ${MEAL_LABELS[meal]}.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -303,14 +322,14 @@ export function FoodSearchDialog({
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="inline-flex items-center gap-1.5 text-xs text-text-2 hover:text-text"
+                className="inline-flex min-h-8 items-center gap-1.5 text-xs text-text-2 hover:text-text"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Volver a la búsqueda
               </button>
 
-              <div className="rounded-md border border-border bg-surface-2 p-3">
-                <p className="text-sm text-text">{selected.name}</p>
+              <div>
+                <p className="break-words text-sm font-medium text-text">{selected.name}</p>
                 <p className="mt-0.5 font-mono text-xs text-text-3">
                   {formatNumber(selected.kcal100g)} kcal/100 g
                 </p>
@@ -323,7 +342,10 @@ export function FoodSearchDialog({
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
-                  className="font-mono"
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  aria-invalid={form.formState.errors.amountG ? true : undefined}
+                  className="max-w-[10rem] font-mono"
                   {...form.register("amountG", {
                     setValueAs: (v) =>
                       typeof v === "string" ? (v.trim() === "" ? NaN : Number(v.replace(",", "."))) : v,
@@ -339,160 +361,115 @@ export function FoodSearchDialog({
                 ) : null}
               </div>
 
+              {preview ? <MacroSummary totals={preview} /> : null}
+
               <div className="space-y-1.5">
-                <Label>Estado</Label>
-                <div className="grid grid-cols-3 gap-1 rounded-md border border-border bg-surface p-1">
-                  {STATES.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() =>
-                        form.setValue("state", s, { shouldDirty: true })
-                      }
-                      className={
-                        "rounded-sm px-2 py-1.5 text-xs font-medium transition-colors " +
-                        (state === s
-                          ? "bg-surface-2 text-text"
-                          : "text-text-2 hover:text-text")
-                      }
-                      aria-pressed={state === s}
-                    >
-                      {STATE_LABELS[s]}
-                    </button>
-                  ))}
-                </div>
+                <p className="text-sm text-text">Comida</p>
+                <Segmented label="Comida" options={MEAL_OPTIONS} value={meal} onChange={setMeal} />
               </div>
 
-              {preview ? (
-                <div className="grid grid-cols-4 gap-2 rounded-md border border-border p-3 text-center">
-                  <div>
-                    <p className="font-mono text-sm text-text">{preview.kcal}</p>
-                    <p className="text-[11px] text-text-3">kcal</p>
-                  </div>
-                  <div>
-                    <p className="font-mono text-sm text-green">
-                      {preview.proteinG}
-                    </p>
-                    <p className="text-[11px] text-text-3">prot. g</p>
-                  </div>
-                  <div>
-                    <p className="font-mono text-sm text-yellow">
-                      {preview.carbsG}
-                    </p>
-                    <p className="text-[11px] text-text-3">carb. g</p>
-                  </div>
-                  <div>
-                    <p className="font-mono text-sm text-accent">{preview.fatG}</p>
-                    <p className="text-[11px] text-text-3">grasa g</p>
-                  </div>
-                </div>
-              ) : null}
+              <div className="space-y-1.5">
+                <p className="text-sm text-text">
+                  Pesado en <span className="text-text-3">(opcional)</span>
+                </p>
+                <Segmented
+                  label="Pesado en crudo o cocido"
+                  options={STATES.map((s) => ({ value: s, label: STATE_LABELS[s] }))}
+                  value={state}
+                  onChange={(s) => form.setValue("state", s, { shouldDirty: true })}
+                />
+              </div>
             </DialogBody>
 
             <DialogFooter>
               {selected.favoriteId === null ? (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   onClick={saveAsFavorite}
-                  disabled={savingFavorite}
+                  disabled={savingFavorite || savedKey === selected.key}
                 >
                   {savingFavorite ? (
                     <Loader2 className="animate-spin" />
                   ) : (
-                    <Star />
+                    <Star className={savedKey === selected.key ? "fill-current" : undefined} />
                   )}
-                  Guardar favorito
+                  {savedKey === selected.key ? "En favoritos" : "Guardar en favoritos"}
                 </Button>
               ) : null}
               <Button type="submit" disabled={saving}>
                 {saving ? <Loader2 className="animate-spin" /> : null}
-                Añadir
+                Añadir a {MEAL_LABELS[meal]}
               </Button>
             </DialogFooter>
           </form>
         ) : (
-          <DialogBody>
-            <Tabs defaultValue="search">
-              <TabsList className="w-full">
-                <TabsTrigger value="search" className="flex-1">
-                  Buscar
-                </TabsTrigger>
-                <TabsTrigger value="favorites" className="flex-1">
-                  Mis favoritos
-                </TabsTrigger>
-              </TabsList>
+          <DialogBody className="pt-0">
+            <div className="sticky top-0 z-10 bg-surface pb-2 pt-4">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
+                <Input
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Pollo, avena, yogur…"
+                  className="pl-9"
+                  aria-label="Buscar alimento"
+                />
+              </div>
+            </div>
 
-              <TabsContent value="search">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
-                  <Input
-                    autoFocus
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Pollo, avena, yogur…"
-                    className="pl-9"
-                    aria-label="Buscar alimento"
-                  />
+            {showFavorites ? (
+              loadingFavorites ? (
+                <div className="space-y-2 py-2">
+                  <Skeleton className="h-11 w-full" />
+                  <Skeleton className="h-11 w-full" />
                 </div>
-
-                <div className="mt-3 max-h-[46dvh] overflow-y-auto">
-                  {searching ? (
-                    <div className="space-y-2 py-2">
-                      <Skeleton className="h-11 w-full" />
-                      <Skeleton className="h-11 w-full" />
-                      <Skeleton className="h-11 w-full" />
-                    </div>
-                  ) : results.length > 0 ? (
-                    results.map((food) => (
-                      <FoodRow
-                        key={food.key}
-                        food={food}
-                        onSelect={() => setSelected(food)}
-                      />
-                    ))
-                  ) : searched ? (
-                    <EmptyState
-                      icon={Search}
-                      title="Sin resultados"
-                      description="Prueba con otro nombre o registra el alimento desde tus favoritos."
+              ) : favoritesFailed ? (
+                <ErrorState title="No se pudieron cargar tus favoritos" onRetry={() => void loadFavorites()} />
+              ) : favorites.length > 0 ? (
+                <>
+                  <h3 className="py-1 text-xs font-medium text-text-2">Tus favoritos</h3>
+                  {favorites.map((f) => (
+                    <FoodRow
+                      key={f.id}
+                      food={favoriteToResult(f)}
+                      onSelect={() => setSelected(favoriteToResult(f))}
+                      onDelete={() => void deleteFavorite(f.id, f.name)}
                     />
-                  ) : (
-                    <EmptyState
-                      icon={Search}
-                      title="Escribe al menos 2 letras"
-                      description="Buscamos en tu caché local y en OpenFoodFacts."
-                    />
-                  )}
-                </div>
-              </TabsContent>
-
-              <TabsContent value="favorites">
-                <div className="max-h-[52dvh] overflow-y-auto">
-                  {loadingFavorites ? (
-                    <div className="space-y-2 py-2">
-                      <Skeleton className="h-11 w-full" />
-                      <Skeleton className="h-11 w-full" />
-                    </div>
-                  ) : favorites.length > 0 ? (
-                    favorites.map((f) => (
-                      <FoodRow
-                        key={f.id}
-                        food={favoriteToResult(f)}
-                        onSelect={() => setSelected(favoriteToResult(f))}
-                        onDelete={() => void deleteFavorite(f.id)}
-                      />
-                    ))
-                  ) : (
-                    <EmptyState
-                      icon={Star}
-                      title="Todavía no tienes favoritos"
-                      description="Busca un alimento y guárdalo para tenerlo siempre a mano."
-                    />
-                  )}
-                </div>
-              </TabsContent>
-            </Tabs>
+                  ))}
+                </>
+              ) : (
+                <EmptyState
+                  icon={Search}
+                  title="Escribe al menos 2 letras"
+                  description="Los alimentos que guardes en favoritos aparecerán aquí."
+                />
+              )
+            ) : searching ? (
+              <div className="space-y-2 py-2">
+                <Skeleton className="h-11 w-full" />
+                <Skeleton className="h-11 w-full" />
+                <Skeleton className="h-11 w-full" />
+              </div>
+            ) : searchFailed ? (
+              <ErrorState title="La búsqueda de alimentos falló" onRetry={() => setRetry((n) => n + 1)} />
+            ) : results.length > 0 ? (
+              <>
+                <p role="status" className="py-1 text-xs text-text-3">
+                  {results.length} {results.length === 1 ? "resultado" : "resultados"}
+                </p>
+                {results.map((food) => (
+                  <FoodRow key={food.key} food={food} onSelect={() => setSelected(food)} />
+                ))}
+              </>
+            ) : searched ? (
+              <EmptyState
+                icon={Search}
+                title={`Sin resultados para «${trimmed}»`}
+                description="Prueba con un nombre más corto o genérico, o borra la búsqueda para ver tus favoritos."
+              />
+            ) : null}
           </DialogBody>
         )}
       </DialogContent>

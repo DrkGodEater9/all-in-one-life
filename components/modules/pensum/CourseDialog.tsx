@@ -19,7 +19,9 @@ import {
   COURSE_TYPE_LABEL,
   MAX_GRADE,
   MAX_PERIOD,
+  PENSUM_ELECTIVES,
   SLOT_LEVEL,
+  electiveFits,
   resolveSlot,
   type PensumSlot,
 } from "./catalog";
@@ -41,6 +43,8 @@ interface Props {
   suggestedPeriod: number | null;
   /** Nombre de la electiva que se soltó sobre la casilla, si viene del banco. */
   presetName?: string | null;
+  /** Estado con el que abre una materia sin marcar. */
+  presetStatus?: CourseStatus;
   onClose: () => void;
   onSave: (key: string, course: TakenCourse) => void;
   onRemove: (key: string) => void;
@@ -63,6 +67,7 @@ export function CourseDialog({
   current,
   suggestedPeriod,
   presetName,
+  presetStatus,
   onClose,
   onSave,
   onRemove,
@@ -76,13 +81,13 @@ export function CourseDialog({
 
   React.useEffect(() => {
     if (!slot) return;
-    setStatus(current?.status ?? (presetName ? "planeada" : "vista"));
+    setStatus(current?.status ?? presetStatus ?? (presetName ? "planeada" : "vista"));
     setPeriod(String(current?.period ?? suggestedPeriod ?? SLOT_LEVEL.get(slot.key) ?? 1));
     setGrade(current?.grade != null ? String(current.grade) : "");
     setName(current?.name ?? presetName ?? "");
     setCuts((current?.cuts.length ? current.cuts : DEFAULT_CUTS).map(toDraft));
     setSubmitted(false);
-  }, [slot, current, suggestedPeriod, presetName]);
+  }, [slot, current, suggestedPeriod, presetName, presetStatus]);
 
   if (!slot) return null;
   const { name: title, code } = resolveSlot(slot, route);
@@ -112,7 +117,12 @@ export function CourseDialog({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!periodOk || !gradeOk || (status === "cursando" && !cutsOk)) return;
+    if (!periodOk || !gradeOk || (status === "cursando" && !cutsOk)) {
+      // Al primer campo con error, una vez pintado.
+      const form = e.currentTarget as HTMLFormElement;
+      requestAnimationFrame(() => form.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus());
+      return;
+    }
     onSave(slot.key, {
       status,
       period: periodNum,
@@ -126,7 +136,7 @@ export function CourseDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
-        <form onSubmit={submit} className="contents">
+        <form onSubmit={submit} noValidate className="contents">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
@@ -144,7 +154,7 @@ export function CourseDialog({
                   aria-checked={status === s}
                   onClick={() => setStatus(s)}
                   className={cn(
-                    "rounded px-2 py-1.5 text-xs transition-colors",
+                    "rounded px-2 py-1.5 text-xs transition-colors [@media(pointer:coarse)]:min-h-11",
                     status === s ? "bg-accent text-on-accent" : "text-text-2 hover:bg-surface-2"
                   )}
                 >
@@ -155,21 +165,31 @@ export function CourseDialog({
 
             {slot.kind === "free" && (
               <div className="space-y-1.5">
-                <Label htmlFor="pensum-name">¿Cuál?</Label>
+                <Label htmlFor="pensum-name">¿Cuál materia? (opcional)</Label>
                 <Input
                   id="pensum-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Nombre de la materia (opcional)"
+                  list="pensum-name-options"
+                  placeholder="Elige o escribe el nombre"
                   maxLength={120}
                 />
+                <datalist id="pensum-name-options">
+                  {PENSUM_ELECTIVES.filter((x) => electiveFits(x, slot.key)).map((x) => (
+                    <option key={`${x.group}-${x.name}`} value={x.name} />
+                  ))}
+                </datalist>
               </div>
             )}
 
             <div className={cn("grid gap-3", status === "vista" ? "grid-cols-2" : "grid-cols-1")}>
               <div className="space-y-1.5">
                 <Label htmlFor="pensum-period">
-                  {status === "planeada" ? "Semestre en que piensas verla" : "Semestre en que la viste"}
+                  {status === "planeada"
+                    ? "Semestre en que la verás"
+                    : status === "cursando"
+                      ? "Semestre que cursas"
+                      : "Semestre en que la viste"}
                 </Label>
                 <Input
                   id="pensum-period"
@@ -180,7 +200,13 @@ export function CourseDialog({
                   value={period}
                   onChange={(e) => setPeriod(e.target.value)}
                   aria-invalid={!periodOk}
+                  aria-describedby={!periodOk ? "pensum-period-error" : undefined}
                 />
+                {!periodOk && (
+                  <p id="pensum-period-error" className="text-xs text-danger">
+                    El semestre va de 1 a {MAX_PERIOD}.
+                  </p>
+                )}
               </div>
               {status === "vista" && (
                 <div className="space-y-1.5">
@@ -191,15 +217,21 @@ export function CourseDialog({
                     value={grade}
                     onChange={(e) => setGrade(e.target.value)}
                     placeholder="0.0–5.0"
-                    aria-invalid={!gradeOk}
+                    aria-invalid={!gradeOk && (submitted || grade.trim() !== "")}
+                    aria-describedby={!gradeOk ? "pensum-grade-error" : undefined}
                   />
+                  {!gradeOk && (submitted || grade.trim() !== "") && (
+                    <p id="pensum-grade-error" className="text-xs text-danger">
+                      Pon la nota, de 0.0 a 5.0.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
             {status === "vista" && fromCuts !== null && gradeNum === null && (
               <button
                 type="button"
-                className="text-xs text-accent hover:underline"
+                className="min-h-8 text-xs text-accent hover:underline"
                 onClick={() => setGrade(fromCuts.toFixed(1))}
               >
                 Usar la de los cortes: {fromCuts.toFixed(2)}
@@ -208,7 +240,7 @@ export function CourseDialog({
 
             {status === "cursando" && (
               <fieldset className="space-y-2">
-                <legend className="mb-1 text-sm text-text">Notas por corte</legend>
+                <legend className="mb-1 text-sm text-text">Notas por corte (opcional)</legend>
                 <div className="grid grid-cols-[2.5rem_1fr_1fr_auto] gap-2 text-xs text-text-2">
                   <span />
                   <span>Peso %</span>
@@ -225,6 +257,7 @@ export function CourseDialog({
                       max={100}
                       value={c.weight}
                       onChange={(e) => setCut(i, { weight: e.target.value })}
+                      aria-invalid={!(parsedCuts[i].weight >= 0 && parsedCuts[i].weight <= 100)}
                       className="font-mono"
                     />
                     <Input
@@ -233,6 +266,7 @@ export function CourseDialog({
                       placeholder="—"
                       value={c.grade}
                       onChange={(e) => setCut(i, { grade: e.target.value })}
+                      aria-invalid={c.grade.trim() !== "" && parsedCuts[i].grade === null}
                       className="font-mono"
                     />
                     <Button
@@ -255,7 +289,7 @@ export function CourseDialog({
                     onClick={() => setCuts((list) => [...list, { weight: "0", grade: "" }])}
                     disabled={cuts.length >= 10}
                   >
-                    <Plus /> Corte
+                    <Plus /> Agregar corte
                   </Button>
                   {hasCutGrades && (
                     <p className="text-xs text-text-2">
@@ -269,30 +303,25 @@ export function CourseDialog({
                     </p>
                   )}
                 </div>
+                {!cutsOk && (
+                  <p className="text-xs text-danger">Revisa los cortes: notas de 0.0 a 5.0 y pesos de 0 a 100.</p>
+                )}
                 {Math.abs(weightSum - 100) > 0.01 && (
                   <p className="text-xs text-warning">Los pesos suman {weightSum}%, no 100%.</p>
                 )}
               </fieldset>
             )}
-
-            {!gradeOk && (submitted || grade.trim() !== "") && (
-              <p className="text-xs text-danger">Pon la nota definitiva (0.0 a 5.0).</p>
-            )}
-            {status === "cursando" && !cutsOk && <p className="text-xs text-danger">Revisa los cortes: notas de 0.0 a 5.0.</p>}
-            {!periodOk && <p className="text-xs text-danger">El semestre va de 1 a {MAX_PERIOD}.</p>}
           </DialogBody>
           <DialogFooter>
             {current && (
               <Button type="button" variant="danger" className="sm:mr-auto" onClick={() => onRemove(slot.key)}>
-                Desmarcar
+                Quitar marca
               </Button>
             )}
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={!periodOk || (status === "cursando" && !cutsOk)}>
-              Guardar
-            </Button>
+            <Button type="submit">Guardar materia</Button>
           </DialogFooter>
         </form>
       </DialogContent>

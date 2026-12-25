@@ -18,6 +18,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
   toast,
 } from "@/components/ui";
 import { LLM_PROVIDERS, LLM_PROVIDER_IDS, type LlmProviderId } from "@/lib/agent/providers";
@@ -42,6 +43,8 @@ export function AgentSection() {
   const [model, setModel] = React.useState<string>(LLM_PROVIDERS.gemini.defaultModel);
   const [apiKey, setApiKey] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [editing, setEditing] = React.useState(false);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const apply = (c: Config) => {
     setConfig(c);
@@ -68,13 +71,22 @@ export function AgentSection() {
 
   const changeProvider = (id: LlmProviderId) => {
     setProvider(id);
+    setSaveError(null);
     setModel(config?.configured && config.provider === id ? config.model : LLM_PROVIDERS[id].defaultModel);
+  };
+
+  const cancel = () => {
+    if (config) apply(config);
+    setApiKey("");
+    setSaveError(null);
+    setEditing(false);
   };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (needsKey && !apiKey.trim()) return;
     setBusy(true);
+    setSaveError(null);
     try {
       const c = await api.put<Config>("/agent/config", {
         provider,
@@ -83,9 +95,10 @@ export function AgentSection() {
       });
       apply(c);
       setApiKey("");
+      setEditing(false);
       toast({ title: "Modelo de IA guardado", description: `${LLM_PROVIDERS[provider].label} · ${model.trim()}` });
     } catch (err) {
-      toast({ variant: "destructive", title: "No se pudo guardar", description: errorMessage(err) });
+      setSaveError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -98,6 +111,7 @@ export function AgentSection() {
       await api.delete("/agent/config");
       setConfig({ configured: false });
       setApiKey("");
+      setEditing(false);
     } catch (err) {
       toast({ variant: "destructive", title: "No se pudo quitar", description: errorMessage(err) });
     } finally {
@@ -105,33 +119,48 @@ export function AgentSection() {
     }
   }
 
+  const showForm = config !== null && (!config.configured || editing);
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle role="heading" aria-level={2} className="flex items-center gap-2">
           <Sparkles className="h-4 w-4" /> Modelo de IA
         </CardTitle>
         <CardDescription>
-          El cerebro de tu asistente en Telegram. Usa tu propia API key: el uso se cobra a tu
-          cuenta del proveedor. Se guarda cifrada y no se vuelve a mostrar.
+          Lo que hace responder a tu asistente en Telegram. Usas tu propia API key y el uso se cobra en tu cuenta del
+          proveedor.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
         {failed ? (
           <ErrorState compact title="No se pudo cargar la configuración del modelo" onRetry={load} />
         ) : config === null ? (
-          <p className="text-sm text-text-3">Cargando…</p>
-        ) : (
-          <form onSubmit={save} className="space-y-4">
-            {config.configured && (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Badge variant="success">Configurado</Badge>
-                <span className="text-text-2">
-                  {LLM_PROVIDERS[config.provider].label} · {config.model} · key ••••{config.keyHint}
-                </span>
-              </div>
-            )}
+          <Skeleton className="h-16 w-full" />
+        ) : null}
 
+        {!failed && config?.configured && !editing ? (
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Badge variant="success">Configurado</Badge>
+              <p className="text-sm text-text">
+                {LLM_PROVIDERS[config.provider].label} · <span className="break-all font-mono">{config.model}</span>
+              </p>
+              <p className="text-xs text-text-3">API key terminada en {config.keyHint}</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(true)}>
+                Cambiar modelo o API key
+              </Button>
+              <Button type="button" size="sm" variant="danger" onClick={remove} disabled={busy}>
+                Quitar API key
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {!failed && showForm ? (
+          <form onSubmit={save} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="ai-provider">Proveedor</Label>
@@ -153,23 +182,27 @@ export function AgentSection() {
                 <Input
                   id="ai-model"
                   value={model}
-                  onChange={(e) => setModel(e.target.value)}
+                  onChange={(e) => {
+                    setModel(e.target.value);
+                    setSaveError(null);
+                  }}
                   className="font-mono"
                   spellCheck={false}
                 />
+                <p className="text-xs text-text-3">Puedes escribir cualquiera que ofrezca tu proveedor.</p>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="ai-key">API key</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="ai-key">{sameProvider ? "API key (opcional)" : "API key"}</Label>
                 <a
                   href={LLM_PROVIDERS[provider].keyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                  className="inline-flex min-h-6 items-center gap-1 text-xs text-accent hover:underline"
                 >
-                  Conseguir una key <ExternalLink className="h-3 w-3" />
+                  Conseguir una API key <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
               <Input
@@ -178,28 +211,36 @@ export function AgentSection() {
                 autoComplete="off"
                 spellCheck={false}
                 value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  setSaveError(null);
+                }}
                 placeholder={sameProvider ? "Déjala vacía para conservar la guardada" : "Pega tu API key"}
+                aria-describedby="ai-key-help"
                 className="font-mono"
               />
+              <p id="ai-key-help" className="text-xs text-text-3">
+                Se guarda cifrada y no se vuelve a mostrar. Al guardar se comprueba con el proveedor, sin gastar saldo.
+              </p>
+              {saveError ? (
+                <p role="alert" className="text-xs text-danger">
+                  No se pudo guardar: {saveError}
+                </p>
+              ) : null}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <Button type="submit" disabled={busy || !model.trim() || (needsKey && !apiKey.trim())}>
-                {busy ? "Comprobando…" : "Guardar"}
+                {busy ? "Comprobando…" : "Guardar modelo"}
               </Button>
-              {config.configured && (
-                <Button type="button" variant="danger" onClick={remove} disabled={busy}>
-                  Quitar key
+              {config?.configured && (
+                <Button type="button" variant="ghost" onClick={cancel} disabled={busy}>
+                  Cancelar
                 </Button>
               )}
             </div>
-            <p className="text-xs text-text-3">
-              Al guardar se comprueba la key con el proveedor, sin gastar saldo. Puedes escribir
-              cualquier modelo que ofrezca tu proveedor.
-            </p>
           </form>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   );

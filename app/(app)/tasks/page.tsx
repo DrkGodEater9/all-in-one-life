@@ -11,7 +11,7 @@ export default function TasksPage() {
     <>
       <PageHeader
         title="Tareas"
-        description="Matriz de Eisenhower, lista completa y tablero por grupos. Arrastra una tarea para moverla."
+        description="Matriz de Eisenhower, lista completa y tablero por etiquetas. Arrastra una tarea para moverla."
       />
       <TasksClient />
     </>

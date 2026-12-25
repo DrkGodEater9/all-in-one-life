@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type SyntheticEvent } from "react";
 import Link from "next/link";
 import {
   DndContext,
@@ -16,43 +16,94 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { GripVertical } from "lucide-react";
+import { ArrowRightLeft, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { STATUS_COLUMNS, STATUS_LABEL, isProjectStatus } from "./constants";
-import { ProjectCardBody } from "./ProjectCard";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { STATUS_BY_RELEVANCE, STATUS_COLUMNS, STATUS_LABEL, isProjectStatus } from "./constants";
+import { ProjectMeta } from "./ProjectCard";
+import { ViabilityDot } from "./ViabilityDot";
 import type { Project, ProjectStatus } from "./types";
 
 const DRAG_PREFIX = "project-";
+
+type MoveHandler = (id: number, status: ProjectStatus) => void;
 
 function cardId(id: number) {
   return `${DRAG_PREFIX}${id}`;
 }
 
-function KanbanCard({ project, dragging }: { project: Project; dragging?: boolean }) {
+/** Evita que un toque o tecla sobre un control de la card inicie el arrastre. */
+const stop = (e: SyntheticEvent) => e.stopPropagation();
+const noDrag = { onMouseDown: stop, onTouchStart: stop, onKeyDown: stop };
+
+function KanbanCard({
+  project,
+  onMove,
+  dragging,
+}: {
+  project: Project;
+  onMove?: MoveHandler;
+  dragging?: boolean;
+}) {
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-surface p-3",
-        dragging && "border-accent/60 shadow-none"
+        "space-y-2 rounded-lg border border-border bg-surface p-3",
+        dragging && "border-accent/60"
       )}
     >
-      <div className="mb-1 flex items-center gap-1.5 text-text-3">
-        <GripVertical className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <Link
-          href={`/projects/${project.id}`}
-          className="truncate text-[11px] text-text-3 transition-colors hover:text-accent"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          Abrir detalle
-        </Link>
+      <div className="flex items-start gap-1.5">
+        <GripVertical className="mt-0.5 hidden h-3.5 w-3.5 shrink-0 text-text-3 sm:block" aria-hidden />
+        <h4 className="min-w-0 flex-1 break-words text-sm leading-snug">
+          <Link
+            href={`/projects/${project.id}`}
+            className="line-clamp-2 text-text underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+            onKeyDown={stop}
+            draggable={false}
+          >
+            {project.title}
+          </Link>
+        </h4>
+        <ViabilityDot viability={project.viability} className="mt-1.5" />
+        {onMove ? (
+          <div {...noDrag}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="-mr-1.5 -mt-1.5 shrink-0"
+                  aria-label={`Mover «${project.title}» a otro estado`}
+                >
+                  <ArrowRightLeft aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Mover a</DropdownMenuLabel>
+                {STATUS_COLUMNS.filter((s) => s !== project.status).map((s) => (
+                  <DropdownMenuItem key={s} onSelect={() => onMove(project.id, s)}>
+                    {STATUS_LABEL[s]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : null}
       </div>
-      <ProjectCardBody project={project} compact showStatus={false} />
+      <ProjectMeta project={project} />
     </div>
   );
 }
 
-function DraggableCard({ project }: { project: Project }) {
+function DraggableCard({ project, onMove }: { project: Project; onMove: MoveHandler }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: cardId(project.id),
     data: { projectId: project.id, status: project.status },
@@ -64,11 +115,11 @@ function DraggableCard({ project }: { project: Project }) {
       {...listeners}
       {...attributes}
       className={cn(
-        "cursor-grab touch-pan-x rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-accent",
+        "touch-manipulation rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-accent sm:cursor-grab",
         isDragging && "opacity-40"
       )}
     >
-      <KanbanCard project={project} />
+      <KanbanCard project={project} onMove={onMove} />
     </div>
   );
 }
@@ -76,18 +127,26 @@ function DraggableCard({ project }: { project: Project }) {
 function KanbanColumn({
   status,
   projects,
+  selected,
+  onMove,
 }: {
   status: ProjectStatus;
   projects: Project[];
+  /** En celular solo se ve la columna elegida. */
+  selected: boolean;
+  onMove: MoveHandler;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
 
   return (
-    <div className="flex w-[264px] shrink-0 flex-col gap-2 xl:w-auto xl:flex-1">
-      <div className="flex items-center justify-between px-1">
-        <h3 className="text-xs font-medium uppercase tracking-wide text-text-2">
-          {STATUS_LABEL[status]}
-        </h3>
+    <div
+      className={cn(
+        "flex-col gap-2 sm:flex sm:w-[264px] sm:shrink-0 xl:w-auto xl:min-w-0 xl:flex-1",
+        selected ? "flex w-full" : "hidden"
+      )}
+    >
+      <div className="hidden items-center justify-between px-1 sm:flex">
+        <h3 className="text-sm font-medium text-text-2">{STATUS_LABEL[status]}</h3>
         <Badge variant="neutral">{projects.length}</Badge>
       </div>
 
@@ -99,11 +158,11 @@ function KanbanColumn({
         )}
       >
         {projects.map((project) => (
-          <DraggableCard key={project.id} project={project} />
+          <DraggableCard key={project.id} project={project} onMove={onMove} />
         ))}
         {projects.length === 0 ? (
-          <p className="px-1 py-6 text-center text-[11px] text-text-3">
-            Sin proyectos
+          <p className="px-1 py-6 text-center text-xs text-text-3">
+            Nada en «{STATUS_LABEL[status]}»
           </p>
         ) : null}
       </div>
@@ -112,22 +171,22 @@ function KanbanColumn({
 }
 
 /**
- * Kanban de 5 columnas. Al soltar una card en otra columna se dispara
- * `onStatusChange`, que aplica el cambio de forma optimista y revierte si el
- * PATCH falla.
+ * Tablero de 5 columnas. Al soltar una card en otra columna (o elegirla en el
+ * menú "Mover a") se dispara `onStatusChange`, que aplica el cambio de forma
+ * optimista y revierte si el PATCH falla. En celular se ve una columna a la vez.
  *
  * Sensores: MouseSensor con distancia mínima y TouchSensor con delay, para que
- * en mobile el scroll horizontal siga funcionando y el drag requiera mantener
- * pulsado.
+ * el scroll siga funcionando y el drag requiera mantener pulsado.
  */
 export function ProjectsKanban({
   projects,
   onStatusChange,
 }: {
   projects: Project[];
-  onStatusChange: (id: number, status: ProjectStatus) => void;
+  onStatusChange: MoveHandler;
 }) {
   const [activeId, setActiveId] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<ProjectStatus | null>(null);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -144,6 +203,9 @@ export function ProjectsKanban({
     }
     return map;
   }, [projects]);
+
+  const selected =
+    chosen ?? STATUS_BY_RELEVANCE.find((s) => byStatus.get(s)?.length) ?? "idea";
 
   const activeProject = activeId ? projects.find((p) => p.id === activeId) ?? null : null;
 
@@ -177,12 +239,28 @@ export function ProjectsKanban({
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
-      <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+      <div className="mb-3 flex flex-wrap gap-2 sm:hidden" role="group" aria-label="Columna visible">
+        {STATUS_COLUMNS.map((status) => (
+          <Button
+            key={status}
+            variant={status === selected ? "default" : "outline"}
+            size="sm"
+            aria-pressed={status === selected}
+            onClick={() => setChosen(status)}
+          >
+            {STATUS_LABEL[status]} {byStatus.get(status)?.length ?? 0}
+          </Button>
+        ))}
+      </div>
+
+      <div className="flex gap-3 sm:overflow-x-auto sm:pb-2">
         {STATUS_COLUMNS.map((status) => (
           <KanbanColumn
             key={status}
             status={status}
             projects={byStatus.get(status) ?? []}
+            selected={status === selected}
+            onMove={onStatusChange}
           />
         ))}
       </div>

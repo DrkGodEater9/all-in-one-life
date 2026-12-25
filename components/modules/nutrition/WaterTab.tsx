@@ -1,19 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { Droplet } from "lucide-react";
+import { Droplet, Loader2 } from "lucide-react";
 import { Button, Card, SectionHeader, Skeleton, toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
 import type { WaterDay } from "./types";
 
 const QUICK_ADDS = [
-  { label: "+250 ml", amountMl: 250 },
-  { label: "+500 ml", amountMl: 500 },
-  { label: "+1 L", amountMl: 1000 },
+  { label: "+250 ml", hint: "Vaso", amountMl: 250 },
+  { label: "+500 ml", hint: "Botella", amountMl: 500 },
+  { label: "+1 L", hint: "Termo", amountMl: 1000 },
 ];
 
-const SIZE = 180;
+const SIZE = 160;
 const STROKE = 12;
 const RADIUS = (SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -58,7 +58,7 @@ function WaterRing({ totalMl, goalMl }: { totalMl: number; goalMl: number }) {
         <span className="font-mono text-xs text-text-3">
           / {formatNumber(goalMl)} ml
         </span>
-        <span className="mt-1 text-[11px] uppercase tracking-wide text-text-2">
+        <span className="mt-1 text-[11px] text-text-2">
           {pct}%
         </span>
       </div>
@@ -100,55 +100,61 @@ export function WaterTab({
     return <Skeleton className="h-80 w-full" />;
   }
 
-  return (
-    <div className="space-y-3">
-      <Card className="p-4">
-        <SectionHeader
-          title="Hidratación de hoy"
-          description={
-            water.totalMl >= water.goalMl
-              ? "Objetivo cumplido."
-              : `Te faltan ${formatNumber(water.goalMl - water.totalMl)} ml.`
-          }
-        />
+  const missing = water.goalMl - water.totalMl;
+  const logs = [...water.logs].reverse();
 
-        <div className="mt-5 flex flex-col items-center gap-6">
+  return (
+    <div className="grid items-start gap-3 lg:grid-cols-[2fr_1fr]">
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
           <WaterRing totalMl={water.totalMl} goalMl={water.goalMl} />
 
-          <div className="grid w-full max-w-sm grid-cols-3 gap-2">
-            {QUICK_ADDS.map((q) => (
-              <Button
-                key={q.amountMl}
-                variant="secondary"
-                onClick={() => void add(q.amountMl)}
-                disabled={saving !== null}
-              >
-                <Droplet />
-                {q.label}
-              </Button>
-            ))}
+          <div className="w-full min-w-0 flex-1 space-y-3 text-center sm:text-left">
+            <h2 className="text-lg font-semibold text-text">
+              {missing <= 0 ? "Objetivo cumplido" : `Te faltan ${formatNumber(missing)} ml`}
+            </h2>
+            <div className="grid grid-cols-3 gap-2">
+              {QUICK_ADDS.map((q) => (
+                <Button
+                  key={q.amountMl}
+                  variant={q.amountMl === 250 ? "default" : "secondary"}
+                  className="h-16 flex-col gap-0.5 px-1 [@media(pointer:coarse)]:h-16"
+                  aria-label={`Registrar ${q.label}`}
+                  onClick={() => void add(q.amountMl)}
+                  disabled={saving !== null}
+                >
+                  <span className="flex items-center gap-1">
+                    {saving === q.amountMl ? <Loader2 className="animate-spin" /> : <Droplet />}
+                    {q.label}
+                  </span>
+                  <span className="text-[11px] font-normal opacity-80">{q.hint}</span>
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
       </Card>
 
-      {water.logs.length > 0 ? (
-        <Card className="p-4">
-          <SectionHeader
-            title="Registros del día"
-            description={`${water.logs.length} ${water.logs.length === 1 ? "toma" : "tomas"}`}
-          />
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {water.logs.map((l) => (
-              <li
-                key={l.id}
-                className="rounded-sm border border-border px-2 py-1 font-mono text-xs text-text-2"
-              >
-                {formatNumber(l.amountMl)} ml
+      <Card className="p-4">
+        <SectionHeader
+          title="Tomas de hoy"
+          description={
+            logs.length > 0 ? `${logs.length} ${logs.length === 1 ? "toma" : "tomas"}` : "Aún no has registrado agua hoy."
+          }
+        />
+        {logs.length > 0 ? (
+          <ul className="mt-2 divide-y divide-border">
+            {logs.map((l) => (
+              <li key={l.id} className="flex justify-between gap-2 py-2 text-sm">
+                <span className="text-text-2">
+                  {new Date(l.createdAt).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}
+                </span>
+                <span className="font-mono text-text">{formatNumber(l.amountMl)} ml</span>
               </li>
             ))}
           </ul>
-        </Card>
-      ) : null}
+        ) : null}
+      </Card>
     </div>
   );
 }

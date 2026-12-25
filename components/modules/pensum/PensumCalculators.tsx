@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { MAX_GRADE, PASSING_GRADE, resolveSlot } from "./catalog";
@@ -11,6 +11,7 @@ import {
   parseGrade,
   requiredAverage,
   summarize,
+  cutsStatus,
   takenRows,
   weightedAverage,
   type PensumProgress,
@@ -26,17 +27,35 @@ function Result({ label, value, hint }: { label: string; value: string; hint?: s
   );
 }
 
+/** Algo escrito que no es una nota válida. */
+const badGrade = (text: string) => text.trim() !== "" && parseGrade(text) === null;
+
+function FieldError({ id, children }: { id?: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="text-xs text-danger">
+      {children}
+    </p>
+  );
+}
+
+const GRADE_ERROR = "La nota va de 0.0 a 5.0.";
+
 /** Materias en curso con una nota estimada → promedio del semestre y acumulado proyectados. */
-function SemesterSimulator({ progress }: { progress: PensumProgress }) {
+function SemesterSimulator({ progress, onGoToMalla }: { progress: PensumProgress; onGoToMalla: () => void }) {
   const inProgress = takenRows(progress).filter((r) => r.course.status === "cursando");
   const [guess, setGuess] = React.useState<Record<string, string>>({});
 
   if (inProgress.length === 0) {
     return (
-      <p className="text-sm text-text-2">
-        No tienes materias “en curso”. Márcalas en la malla dejando la nota vacía y aquí puedes
-        simular cómo te quedaría el semestre.
-      </p>
+      <div className="space-y-3">
+        <p className="text-sm text-text-2">
+          No tienes materias en curso. Márcalas en la malla como “La estoy viendo” y aquí simulas cómo
+          te quedaría el semestre.
+        </p>
+        <Button type="button" variant="outline" onClick={onGoToMalla}>
+          Ir a la malla
+        </Button>
+      </div>
     );
   }
 
@@ -59,15 +78,19 @@ function SemesterSimulator({ progress }: { progress: PensumProgress }) {
         {inProgress.map(({ slot, course }) => (
           <li key={slot.key} className="flex items-center gap-3 px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-text">
+              <p className="text-sm text-text">
                 {course.name ?? resolveSlot(slot, progress.route).name}
               </p>
               <p className="text-xs text-text-3">
                 Sem. {course.period} · {slot.credits} cr
+                {cutsStatus(course.cuts).partialAverage !== null &&
+                  ` · vas en ${cutsStatus(course.cuts).partialAverage!.toFixed(1)}`}
               </p>
+              {badGrade(guess[slot.key] ?? "") && <FieldError>{GRADE_ERROR}</FieldError>}
             </div>
             <Input
-              aria-label={`Nota estimada de ${resolveSlot(slot, progress.route).name}`}
+              aria-label={`Nota estimada de ${course.name ?? resolveSlot(slot, progress.route).name}`}
+              aria-invalid={badGrade(guess[slot.key] ?? "")}
               inputMode="decimal"
               placeholder="Nota"
               className="w-20 text-right font-mono"
@@ -119,8 +142,10 @@ function TargetCalculator({ progress }: { progress: PensumProgress }) {
             inputMode="decimal"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
+            aria-invalid={t === null}
             className="font-mono"
           />
+          {t === null && <FieldError>Escribe un promedio de 0.0 a 5.0.</FieldError>}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="calc-pending">Créditos que vas a ver</Label>
@@ -130,12 +155,14 @@ function TargetCalculator({ progress }: { progress: PensumProgress }) {
             min={1}
             value={pending}
             onChange={(e) => setPending(e.target.value)}
+            aria-invalid={!(p > 0)}
             className="font-mono"
           />
+          {!(p > 0) && <FieldError>Escribe al menos 1 crédito.</FieldError>}
         </div>
       </div>
       <p className="text-xs text-text-3">
-        Acumulado actual {formatAvg(summary.average)} con {credits} créditos calificados.
+        Hoy tu acumulado es {formatAvg(summary.average)} con {credits} créditos calificados.
       </p>
       {verdict && (
         <p
@@ -198,6 +225,7 @@ function FreeCalculator() {
               placeholder="0.0–5.0"
               value={r.grade}
               onChange={(e) => set(r.id, { grade: e.target.value })}
+              aria-invalid={badGrade(r.grade)}
               className="font-mono"
             />
             <Button
@@ -213,6 +241,7 @@ function FreeCalculator() {
           </div>
         ))}
       </div>
+      {rows.some((r) => badGrade(r.grade)) && <FieldError>{GRADE_ERROR}</FieldError>}
       <Button
         type="button"
         variant="outline"
@@ -272,11 +301,13 @@ function CutsCalculator() {
               placeholder="—"
               value={c.grade}
               onChange={(e) => set(i, { grade: e.target.value })}
+              aria-invalid={badGrade(c.grade)}
               className="font-mono"
             />
           </div>
         ))}
       </div>
+      {cuts.some((c) => badGrade(c.grade)) && <FieldError>{GRADE_ERROR}</FieldError>}
       {Math.abs(totalWeight - 1) > 0.001 && (
         <p className="text-xs text-warning">Los pesos suman {Math.round(totalWeight * 100)}%, no 100%.</p>
       )}
@@ -291,46 +322,45 @@ function CutsCalculator() {
   );
 }
 
-export function PensumCalculators({ progress }: { progress: PensumProgress }) {
+function CalcCard({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>Simular el semestre</CardTitle>
-          <CardDescription>Ponle una nota estimada a lo que estás viendo.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SemesterSimulator progress={progress} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Nota que necesitas</CardTitle>
-          <CardDescription>Para llegar a un promedio acumulado.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <TargetCalculator progress={progress} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Promedio ponderado libre</CardTitle>
-          <CardDescription>Créditos y notas cualesquiera; no se guarda.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FreeCalculator />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Nota de una materia por cortes</CardTitle>
-          <CardDescription>Cuánto llevas y cuánto te falta para pasar.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <CutsCalculator />
-        </CardContent>
-      </Card>
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
   );
 }
 
+export function PensumCalculators({ progress, onGoToMalla }: { progress: PensumProgress; onGoToMalla: () => void }) {
+  return (
+    <div className="space-y-4">
+      {/* Las que usan tu progreso, a la vista. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+        <CalcCard title="Simular el semestre" description="Ponle una nota estimada a lo que estás viendo.">
+          <SemesterSimulator progress={progress} onGoToMalla={onGoToMalla} />
+        </CalcCard>
+        <CalcCard title="Promedio que necesitas" description="Para llegar al acumulado que quieres.">
+          <TargetCalculator progress={progress} />
+        </CalcCard>
+      </div>
+      {/* Las sueltas, plegadas: no leen ni guardan nada. */}
+      <details className="group rounded-lg border border-border bg-surface px-3">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-text">
+          <span className="flex-1">Calculadoras sueltas (no se guardan)</span>
+          <ChevronDown aria-hidden className="h-4 w-4 text-text-3 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="grid items-start gap-4 pb-3 lg:grid-cols-2">
+          <CalcCard title="Promedio ponderado" description="Créditos y notas cualesquiera.">
+            <FreeCalculator />
+          </CalcCard>
+          <CalcCard title="Nota de una materia por cortes" description="Cuánto llevas y cuánto te falta para pasar.">
+            <CutsCalculator />
+          </CalcCard>
+        </div>
+      </details>
+    </div>
+  );
+}

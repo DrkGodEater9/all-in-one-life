@@ -3,10 +3,10 @@
 import * as React from "react";
 import { Lightbulb } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
-import { Badge, EmptyState } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { STATUS_BADGE_VARIANT, STATUS_LABEL } from "@/components/modules/projects/constants";
 import { PROJECT_STATUSES, type Project, type ProjectStatus } from "@/components/modules/projects/types";
-import { WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
+import { WidgetEmpty, WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
 
 type StatusCounts = Record<ProjectStatus, number>;
 
@@ -20,19 +20,9 @@ function emptyCounts(): StatusCounts {
 }
 
 /**
- * Widget 6: el spec pide un semáforo verde/amarillo/rojo basado en
- * `viability`. En fase 1 ese campo siempre llega `null` desde la API
- * (ver el comentario en `prisma/schema.prisma` y en
- * `app/api/projects/_lib.ts`: "Fase 1 siempre manda null"), así que no hay
- * ningún proyecto en verde/amarillo/rojo todavía — mostrar tres ceros no le
- * dice nada al usuario.
- *
- * En su lugar contamos por `status` (idea / en progreso / pausado /
- * descartado / completado), que sí tiene datos reales desde el día uno y ya
- * es el campo que gobierna el kanban del módulo. El semáforo queda
- * preparado para fase 2: en cuanto `viability` deje de ser `null`, basta con
- * agrupar por ese campo aquí usando `VIABILITY_DOT_CLASS` /
- * `VIABILITY_LABEL`, ya definidos en `components/modules/projects/constants.ts`.
+ * Cuenta por `status` y no por `viability` (la API la manda siempre `null` en
+ * fase 1). Lo activo («en progreso») es la cifra principal; los estados en cero
+ * no se muestran.
  */
 export function ProjectsWidget() {
   const [state, setState] = React.useState<State>({ status: "loading" });
@@ -68,19 +58,23 @@ export function ProjectsWidget() {
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" &&
         (state.total === 0 ? (
-          <EmptyState title="Todavía no hay proyectos" className="py-4" />
+          <WidgetEmpty title="Todavía no hay proyectos" href="/projects" action="Abrir proyectos" />
         ) : (
-          <ul className="grid grid-cols-2 gap-2">
-            {PROJECT_STATUSES.map((s) => (
-              <li
-                key={s}
-                className="flex items-center justify-between gap-2 rounded-md border border-border px-2.5 py-1.5"
-              >
-                <Badge variant={STATUS_BADGE_VARIANT[s]}>{STATUS_LABEL[s]}</Badge>
-                <span className="font-mono text-sm text-text">{state.counts[s]}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-3">
+            <p className="flex items-baseline gap-2">
+              <span className="font-mono text-3xl leading-none tabular-nums text-text">{state.counts.en_progreso}</span>
+              <span className="text-sm text-text-2">en progreso de {state.total}</span>
+            </p>
+            <ul className="flex flex-wrap gap-1.5">
+              {PROJECT_STATUSES.filter((s) => s !== "en_progreso" && state.counts[s] > 0).map((s) => (
+                <li key={s}>
+                  <Badge variant={STATUS_BADGE_VARIANT[s]}>
+                    {STATUS_LABEL[s]}: {state.counts[s]}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
     </WidgetShell>
   );

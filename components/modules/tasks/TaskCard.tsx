@@ -2,11 +2,29 @@
 
 import * as React from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { Clock, GripVertical, Repeat, Trash2 } from "lucide-react";
+import {
+  Clock,
+  GripVertical,
+  MoreVertical,
+  Pencil,
+  Repeat,
+  Trash2,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import {
+  QUADRANT_META,
+  TASK_STATUSES,
   TASK_STATUS_LABELS,
   labelColorVar,
+  type RecurrenceDTO,
   type TaskDTO,
   type TaskStatus,
 } from "./constants";
@@ -20,11 +38,31 @@ export function nextStatus(status: TaskStatus): TaskStatus {
   return "pending";
 }
 
+/** "Cada semana", "Cada 2 meses"… */
+function recurrenceText({ frequency, intervalN }: RecurrenceDTO) {
+  const [one, many] = {
+    daily: ["día", "días"],
+    weekly: ["semana", "semanas"],
+    monthly: ["mes", "meses"],
+  }[frequency];
+  return intervalN === 1 ? `Cada ${one}` : `Cada ${intervalN} ${many}`;
+}
+
+/** Destino de "Mover a": la alternativa al arrastre. */
+export type MoveTarget = { key: string; label: string; onSelect: () => void };
+
 export type TaskCardProps = {
   task: TaskDTO;
   onOpen?: (task: TaskDTO) => void;
   onAdvanceStatus?: (task: TaskDTO) => void;
   onDelete?: (task: TaskDTO) => void;
+  onSetStatus?: (task: TaskDTO, status: TaskStatus) => void;
+  moveTargets?: MoveTarget[];
+  /** La descripción solo aporta donde hay ancho (la lista). */
+  showDescription?: boolean;
+  showQuadrant?: boolean;
+  /** Etiqueta que ya nombra la columna o el grupo: no se repite. */
+  hideLabelId?: number | null;
   /** Muestra el asa de arrastre. */
   showGrip?: boolean;
   /** Hueco que queda mientras la card viaja en el DragOverlay. */
@@ -51,6 +89,11 @@ export const TaskCard = React.forwardRef<
     onOpen,
     onAdvanceStatus,
     onDelete,
+    onSetStatus,
+    moveTargets,
+    showDescription = false,
+    showQuadrant = false,
+    hideLabelId,
     showGrip = false,
     ghost = false,
     overlay = false,
@@ -62,6 +105,9 @@ export const TaskCard = React.forwardRef<
 ) {
   const StatusIcon = STATUS_ICONS[task.status];
   const overdue = task.status !== "done" && isOverdue(task.date);
+  const chips = task.labels.filter((label) => label.id !== hideLabelId);
+  const hasMenu = !overlay && Boolean(onDelete || onSetStatus || moveTargets?.length);
+  const stop = (event: React.SyntheticEvent) => event.stopPropagation();
 
   // dnd-kit no devuelve ningún `onClick`, así que basta con esparcir sus
   // listeners y poner el nuestro aparte.
@@ -127,50 +173,83 @@ export const TaskCard = React.forwardRef<
               task.status === "done" && "line-through decoration-text-3"
             )}
           >
-            {task.title}
+            {onOpen ? (
+              <button
+                type="button"
+                onKeyDown={stop}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpen(task);
+                }}
+                className="rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+              >
+                {task.title}
+              </button>
+            ) : (
+              task.title
+            )}
           </p>
 
-          {task.description ? (
-            <p className="mt-1 line-clamp-2 text-xs leading-snug text-text-3">
+          {showDescription && task.description ? (
+            <p className="mt-1 line-clamp-1 text-xs leading-snug text-text-3">
               {task.description}
             </p>
           ) : null}
 
-          {(task.date || task.labels.length > 0 || task.recurrence) && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {(task.date ||
+            chips.length > 0 ||
+            task.recurrence ||
+            showQuadrant ||
+            task.status === "in_progress") && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               {task.date ? (
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 text-[11px] leading-4",
-                    overdue ? "text-red" : "text-text-2"
+                    overdue ? "font-medium text-red" : "text-text-2"
                   )}
                 >
                   <Clock className="h-3 w-3" strokeWidth={1.75} />
-                  {formatDateKeyRelative(task.date)}
+                  {overdue ? "Vencida ·" : null} {formatDateKeyRelative(task.date)}
                   {task.time ? <span className="num">{task.time}</span> : null}
                 </span>
               ) : null}
 
-              {task.recurrence ? (
-                <span
-                  className="inline-flex items-center gap-1 text-[11px] leading-4 text-text-2"
-                  title="Tarea recurrente"
-                >
-                  <Repeat className="h-3 w-3" strokeWidth={1.75} />
+              {task.status === "in_progress" ? (
+                <span className="text-[11px] leading-4 text-accent">
+                  {TASK_STATUS_LABELS.in_progress}
                 </span>
               ) : null}
 
-              {task.labels.map((label) => (
+              {showQuadrant ? (
+                <span className="inline-flex items-center gap-1 text-[11px] leading-4 text-text-2">
+                  <span
+                    aria-hidden
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: QUADRANT_META[task.quadrant].cssVar }}
+                  />
+                  {QUADRANT_META[task.quadrant].title}
+                </span>
+              ) : null}
+
+              {task.recurrence ? (
+                <span className="inline-flex items-center gap-1 text-[11px] leading-4 text-text-2">
+                  <Repeat className="h-3 w-3" strokeWidth={1.75} />
+                  {recurrenceText(task.recurrence)}
+                </span>
+              ) : null}
+
+              {chips.map((label) => (
                 <span
                   key={label.id}
-                  className="inline-flex max-w-[10rem] items-center gap-1 truncate rounded-sm border border-border px-1.5 py-px text-[11px] leading-4 text-text-2"
+                  className="inline-flex max-w-[10rem] items-center gap-1 rounded-sm border border-border px-1.5 py-px text-[11px] leading-4 text-text-2"
                 >
                   <span
                     aria-hidden
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                     style={{ backgroundColor: labelColorVar(label.color) }}
                   />
-                  {label.name}
+                  <span className="truncate">{label.name}</span>
                 </span>
               ))}
             </div>
@@ -178,38 +257,91 @@ export const TaskCard = React.forwardRef<
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          {onDelete ? (
-            <button
-              type="button"
-              aria-label={`Eliminar «${task.title}»`}
-              onPointerDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                event.preventDefault();
-                onDelete(task);
-              }}
-              className={cn(
-                "hover-reveal tap-target rounded-sm p-1 text-text-3 transition-colors hover:text-red",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-              )}
-            >
-              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-            </button>
-          ) : null}
-
           {showGrip ? (
             <GripVertical
               aria-hidden
-              className="hover-reveal h-4 w-4 text-text-3 transition-opacity"
+              className="hover-reveal hidden h-4 w-4 text-text-3 transition-opacity md:block"
               strokeWidth={1.75}
             />
+          ) : null}
+
+          {hasMenu ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Acciones de «${task.title}»`}
+                  onMouseDown={stop}
+                  onTouchStart={stop}
+                  onKeyDown={stop}
+                  onClick={stop}
+                  className="tap-target rounded-sm p-1 text-text-3 transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                >
+                  <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+              </DropdownMenuTrigger>
+              {/* El menú vive en un portal, pero sus eventos suben por React hasta la card. */}
+              <DropdownMenuContent
+                align="end"
+                collisionPadding={8}
+                className="max-h-[var(--radix-dropdown-menu-content-available-height)] max-w-[16rem] overflow-y-auto"
+                onClick={stop}
+                onMouseDown={stop}
+                onTouchStart={stop}
+                onPointerDown={stop}
+                onKeyDown={stop}
+              >
+                {onOpen ? (
+                  <DropdownMenuItem onSelect={() => onOpen(task)}>
+                    <Pencil />
+                    Editar
+                  </DropdownMenuItem>
+                ) : null}
+                {onSetStatus
+                  ? TASK_STATUSES.filter((value) => value !== task.status).map((value) => {
+                      const Icon = STATUS_ICONS[value];
+                      return (
+                        <DropdownMenuItem key={value} onSelect={() => onSetStatus(task, value)}>
+                          <Icon />
+                          {STATUS_ACTIONS[value]}
+                        </DropdownMenuItem>
+                      );
+                    })
+                  : null}
+                {moveTargets?.length ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Mover a</DropdownMenuLabel>
+                    {moveTargets.map((target) => (
+                      <DropdownMenuItem key={target.key} onSelect={target.onSelect}>
+                        <span className="truncate">{target.label}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                ) : null}
+                {onDelete ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="text-red" onSelect={() => onDelete(task)}>
+                      <Trash2 />
+                      Eliminar tarea
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
         </div>
       </div>
     </div>
   );
 });
+
+const STATUS_ACTIONS: Record<TaskStatus, string> = {
+  pending: "Marcar como pendiente",
+  in_progress: "Marcar en progreso",
+  done: "Marcar como hecha",
+};
 
 /**
  * Card arrastrable de la matriz. El `id` del draggable es el id de la tarea en

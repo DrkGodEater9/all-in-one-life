@@ -7,27 +7,33 @@ import { Skeleton } from "@/components/ui";
 import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 
-/**
- * Lo que el tablero le pasa a cada card para que se pueda arrastrar desde su
- * cabecera. Fuera del tablero no hay contexto y la card simplemente no muestra
- * el agarre.
- */
 export interface DragHandleValue {
   setActivatorNodeRef: (el: HTMLElement | null) => void;
   attributes: React.HTMLAttributes<HTMLElement>;
   listeners: Record<string, unknown> | undefined;
 }
-export const DragHandleContext = React.createContext<DragHandleValue | null>(null);
+
+export interface CardMove {
+  label: string;
+  icon: LucideIcon;
+  disabled: boolean;
+  run: () => void;
+}
 
 /**
- * Tamaño de la card en el tablero bento (1 o 2 columnas). Solo existe en el
- * diseño bento; fuera de él no hay contexto y la card no muestra el botón.
+ * Controles que el tablero le pasa a cada card solo en modo «Organizar»:
+ * agarre para arrastrar, flechas y (en bento) ancho. Sin contexto la card está
+ * en modo normal: limpia y entera clicable hacia su módulo.
  */
-export interface SizeToggleValue {
-  wide: boolean;
-  toggle: () => void;
+export interface OrganizeValue {
+  handle: DragHandleValue;
+  moves: CardMove[];
+  size: { wide: boolean; toggle: () => void } | null;
 }
-export const SizeToggleContext = React.createContext<SizeToggleValue | null>(null);
+export const OrganizeContext = React.createContext<OrganizeValue | null>(null);
+
+const ICON_BUTTON =
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-text-2 transition-colors hover:bg-surface-2 hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-30 disabled:hover:bg-transparent";
 
 export interface WidgetShellProps {
   href?: string;
@@ -38,22 +44,22 @@ export interface WidgetShellProps {
 }
 
 /**
- * Card de un módulo en el tablero. El título lleva al módulo; el agarre de la
- * derecha (⋮⋮) es lo que se arrastra para reordenar.
+ * Card de un módulo en el tablero. Con `href`, toda la card lleva al módulo;
+ * lo que se pueda pulsar dentro va con `relative z-10` para quedar encima.
  */
 export function WidgetShell({ href, title, icon: Icon, children, className }: WidgetShellProps) {
-  const handle = React.useContext(DragHandleContext);
-  const size = React.useContext(SizeToggleContext);
+  const organize = React.useContext(OrganizeContext);
+  const linked = href && !organize;
 
   const heading = (
     <>
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
         <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
       </span>
-      <span className="truncate text-sm font-medium text-text">{title}</span>
-      {href ? (
+      <h2 className="truncate text-sm font-medium text-text">{title}</h2>
+      {linked ? (
         <ArrowUpRight
-          className="h-3.5 w-3.5 shrink-0 text-text-3 transition-colors group-hover/title:text-accent"
+          className="ml-auto h-4 w-4 shrink-0 text-text-3 transition-colors group-hover/card:text-accent"
           aria-hidden
         />
       ) : null}
@@ -65,51 +71,84 @@ export function WidgetShell({ href, title, icon: Icon, children, className }: Wi
       aria-label={title}
       data-glass=""
       className={cn(
-        "overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-colors hover:border-accent/40",
+        "group/card relative overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-colors",
+        linked && "hover:border-accent/40",
         className
       )}
     >
       <header className="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5">
-        {href ? (
+        {linked ? (
           <Link
             href={href}
-            className="group/title flex min-w-0 flex-1 items-center gap-2.5 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md after:absolute after:inset-0 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {heading}
           </Link>
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-2.5">{heading}</div>
         )}
-        {handle ? (
+        {organize ? (
           <button
             type="button"
-            ref={handle.setActivatorNodeRef}
-            aria-label={`Mover ${title}`}
+            ref={organize.handle.setActivatorNodeRef}
+            aria-label={`Arrastrar ${title}`}
             title="Arrastra para mover"
-            className="-mr-1.5 flex h-8 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            {...handle.attributes}
-            {...(handle.listeners as React.HTMLAttributes<HTMLButtonElement>)}
+            className={cn(ICON_BUTTON, "-mr-1.5 cursor-grab touch-none active:cursor-grabbing")}
+            {...organize.handle.attributes}
+            {...(organize.handle.listeners as React.HTMLAttributes<HTMLButtonElement>)}
           >
             <GripVertical className="h-4 w-4" aria-hidden />
           </button>
         ) : null}
       </header>
       <div className="px-4 pb-4">{children}</div>
-      {size ? (
-        // Con una sola columna (celular) no hay nada que elegir: se oculta.
-        <div className="hidden justify-end px-2 pb-2 sm:flex">
-          <button
-            type="button"
-            onClick={size.toggle}
-            aria-label={size.wide ? `${title}: ocupar 1 columna` : `${title}: ocupar 2 columnas`}
-            title={size.wide ? "Ocupar 1 columna" : "Ocupar 2 columnas"}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            {size.wide ? <Square className="h-4 w-4" aria-hidden /> : <Columns2 className="h-4 w-4" aria-hidden />}
-          </button>
+      {organize ? (
+        <div className="flex items-center gap-1 border-t border-border px-2 py-1">
+          {organize.moves.map(({ label, icon: MoveIcon, disabled, run }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={run}
+              disabled={disabled}
+              aria-label={`${label}: ${title}`}
+              title={label}
+              className={ICON_BUTTON}
+            >
+              <MoveIcon className="h-4 w-4" aria-hidden />
+            </button>
+          ))}
+          {organize.size ? (
+            // Con una sola columna (celular) no hay ancho que elegir.
+            <button
+              type="button"
+              onClick={organize.size.toggle}
+              aria-label={`${title}: ${organize.size.wide ? "ocupar 1 columna" : "ocupar 2 columnas"}`}
+              className={cn(ICON_BUTTON, "ml-auto hidden w-auto gap-1.5 px-2 text-xs sm:flex")}
+            >
+              {organize.size.wide ? <Square className="h-4 w-4" aria-hidden /> : <Columns2 className="h-4 w-4" aria-hidden />}
+              {organize.size.wide ? "Angosta" : "Ancha"}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** Sin datos: dice qué pasa y, si hay algo que hacer, a dónde ir. */
+export function WidgetEmpty({ title, href, action }: { title: string; href?: string; action?: string }) {
+  return (
+    <div className="py-1">
+      <p className="text-sm text-text-2">{title}</p>
+      {href && action ? (
+        <Link
+          href={href}
+          className="relative z-10 inline-block rounded-sm py-1.5 text-xs font-medium text-accent underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {action}
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
@@ -133,5 +172,9 @@ export const WidgetRetryContext = React.createContext<(() => void) | null>(null)
  */
 export function WidgetError({ message }: { message?: string }) {
   const retry = React.useContext(WidgetRetryContext);
-  return <ErrorState compact title={message ?? "No se pudo cargar este widget."} onRetry={retry ?? undefined} />;
+  return (
+    <div className="relative z-10">
+      <ErrorState compact title={message ?? "No se pudo cargar esta card."} onRetry={retry ?? undefined} />
+    </div>
+  );
 }

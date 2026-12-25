@@ -95,3 +95,16 @@ export const REMIND_TYPE_LABEL: Record<RemindType, string> = {
  */
 export const RECURRENCE_MAX_YEARS = 2;
 export const RECURRENCE_MAX_OCCURRENCES = 400;
+
+/** Texto de un recordatorio: cuándo avisa y a qué hora. */
+export function reminderText(r: { remindType: RemindType; remindTime: string; daysBefore: number }): string {
+  const when =
+    r.remindType !== "custom"
+      ? REMIND_TYPE_LABEL[r.remindType]
+      : r.daysBefore === 0
+        ? REMIND_TYPE_LABEL.same_day
+        : r.daysBefore === 1
+          ? "1 día antes"
+          : `${r.daysBefore} días antes`;
+  return `${when} ${r.remindTime}`;
+}

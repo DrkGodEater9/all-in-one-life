@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Dumbbell, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Dumbbell, MoreVertical, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import {
-  Badge,
   Button,
   Dialog,
   DialogBody,
@@ -13,8 +13,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   EmptyState,
-  SectionHeader,
   Skeleton,
   toast,
 } from "@/components/ui";
@@ -23,9 +26,11 @@ import { cn } from "@/lib/utils";
 import { RoutineDialog } from "@/components/modules/gym/RoutineDialog";
 import {
   EXERCISE_TYPE_LABEL,
+  formatDate,
   todayKey,
   type Routine,
   type WorkoutDetail,
+  type WorkoutSummary,
 } from "@/components/modules/gym/types";
 
 export interface RoutinesTabProps {
@@ -42,6 +47,24 @@ export function RoutinesTab({ routines, loading, onChanged }: RoutinesTabProps) 
   const [pendingDelete, setPendingDelete] = React.useState<Routine | null>(null);
   const [starting, setStarting] = React.useState<number | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [inProgress, setInProgress] = React.useState<WorkoutSummary | null>(null);
+
+  // Un entreno sin terminar es lo más urgente: se ofrece retomarlo arriba.
+  // Es un atajo: si falla, el historial sigue mostrándolo (y avisa del error).
+  React.useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const recent = await api.get<WorkoutSummary[]>("/gym/workouts?limit=10");
+        if (active) setInProgress(recent?.find((workout) => !workout.finishedAt) ?? null);
+      } catch {
+        if (active) setInProgress(null);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [routines]);
 
   function openNew() {
     setEditing(null);
@@ -54,14 +77,6 @@ export function RoutinesTab({ routines, loading, onChanged }: RoutinesTabProps) 
   }
 
   async function startWorkout(routine: Routine) {
-    if (!routine.exercises.length) {
-      toast({
-        variant: "destructive",
-        title: "Rutina sin ejercicios",
-        description: "Agrega ejercicios antes de entrenar.",
-      });
-      return;
-    }
     setStarting(routine.id);
     try {
       const workout = await api.post<WorkoutDetail>("/gym/workouts", {
@@ -91,7 +106,7 @@ export function RoutinesTab({ routines, loading, onChanged }: RoutinesTabProps) 
     } catch (error) {
       toast({
         variant: "destructive",
-        title: "No se pudo eliminar",
+        title: "No se pudo eliminar la rutina",
         description:
           error instanceof ApiClientError ? error.message : "Intenta de nuevo",
       });
@@ -101,142 +116,162 @@ export function RoutinesTab({ routines, loading, onChanged }: RoutinesTabProps) 
   }
 
   return (
-    <div className="space-y-4">
-      <SectionHeader
-        title="Rutinas"
-        description="Tus plantillas de entreno."
-        action={
-          <Button size="sm" onClick={openNew} aria-label="Nueva rutina">
-            <Plus />
-            Nueva
+    <div className="space-y-3">
+      {inProgress ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-text">
+              Entreno en curso: {inProgress.routineName}
+            </p>
+            <p className="mt-0.5 text-xs text-text-2">
+              {formatDate(inProgress.date)} · {inProgress.setCount}{" "}
+              {inProgress.setCount === 1 ? "serie" : "series"}
+            </p>
+          </div>
+          <Button asChild size="lg" className="w-full shrink-0 sm:w-auto">
+            <Link href={`/gym/workout/${inProgress.id}`}>
+              <Play />
+              Continuar entreno
+            </Link>
           </Button>
-        }
-      />
+        </div>
+      ) : null}
 
       {loading ? (
-        <div className="space-y-2">
-          {[0, 1, 2].map((key) => (
-            <Skeleton key={key} className="h-20 w-full" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          {[0, 1, 2, 3].map((key) => (
+            <Skeleton key={key} className="h-32 w-full" />
           ))}
         </div>
       ) : routines.length === 0 ? (
         <EmptyState
           icon={Dumbbell}
           title="Todavía no tienes rutinas"
-          description="Crea una rutina con sus ejercicios para empezar a registrar entrenos."
+          description="Una rutina es tu lista de ejercicios. Créala una vez y úsala en cada entreno."
           action={
-            <Button size="sm" onClick={openNew}>
+            <Button onClick={openNew}>
               <Plus />
-              Nueva rutina
+              Crear rutina
             </Button>
           }
         />
       ) : (
-        <ul className="space-y-2">
-          {routines.map((routine) => {
-            const open = expanded === routine.id;
-            return (
-              <li
-                key={routine.id}
-                className="rounded-lg border border-border bg-surface"
-              >
-                <div className="flex items-start gap-2 p-4">
-                  <button
-                    type="button"
-                    className="min-w-0 flex-1 text-left"
-                    onClick={() => setExpanded(open ? null : routine.id)}
-                    aria-expanded={open}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-text">
+        <>
+          <ul className="grid items-start gap-3 sm:grid-cols-2">
+            {routines.map((routine) => {
+              const open = expanded === routine.id;
+              const empty = routine.exercises.length === 0;
+              return (
+                <li
+                  key={routine.id}
+                  className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+                >
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="line-clamp-2 break-words text-base font-medium text-text">
                         {routine.name}
-                      </span>
-                      <ChevronDown
-                        className={cn(
-                          "h-4 w-4 shrink-0 text-text-3 transition-transform duration-150",
-                          open && "rotate-180"
-                        )}
-                      />
-                    </div>
-                    <p className="mt-0.5 text-xs text-text-2">
-                      <span className="font-mono">{routine.exerciseCount}</span>{" "}
-                      {routine.exerciseCount === 1 ? "ejercicio" : "ejercicios"}
-                      {routine.workoutCount > 0 ? (
-                        <>
-                          {" · "}
-                          <span className="font-mono">{routine.workoutCount}</span>{" "}
-                          {routine.workoutCount === 1 ? "entreno" : "entrenos"}
-                        </>
-                      ) : null}
-                    </p>
-                  </button>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Editar ${routine.name}`}
-                      onClick={() => openEdit(routine)}
-                    >
-                      <Pencil />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Eliminar ${routine.name}`}
-                      onClick={() => setPendingDelete(routine)}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
-                </div>
-
-                {open ? (
-                  <div className="border-t border-border px-4 py-3">
-                    {routine.exercises.length ? (
-                      <ul className="space-y-1.5">
-                        {routine.exercises.map((exercise, index) => (
-                          <li
-                            key={exercise.id}
-                            className="flex items-center justify-between gap-3"
-                          >
-                            <span className="flex min-w-0 items-center gap-2">
-                              <span className="w-4 shrink-0 font-mono text-xs text-text-3">
-                                {index + 1}
-                              </span>
-                              <span className="truncate text-sm text-text">
-                                {exercise.name}
-                              </span>
-                            </span>
-                            <Badge variant="outline" className="shrink-0">
-                              {EXERCISE_TYPE_LABEL[exercise.type]}
-                            </Badge>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-xs text-text-3">
-                        Esta rutina no tiene ejercicios.
+                      </h3>
+                      <p className="mt-0.5 text-xs text-text-3">
+                        {routine.exerciseCount}{" "}
+                        {routine.exerciseCount === 1 ? "ejercicio" : "ejercicios"}
+                        {routine.workoutCount > 0
+                          ? ` · ${routine.workoutCount} ${
+                              routine.workoutCount === 1 ? "entreno" : "entrenos"
+                            }`
+                          : null}
                       </p>
-                    )}
-                  </div>
-                ) : null}
+                    </div>
 
-                <div className="border-t border-border p-3">
-                  <Button
-                    className="w-full sm:w-auto"
-                    size="sm"
-                    disabled={starting === routine.id}
-                    onClick={() => startWorkout(routine)}
-                  >
-                    <Play />
-                    {starting === routine.id ? "Iniciando..." : "Iniciar entreno"}
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="shrink-0"
+                          aria-label={`Opciones de ${routine.name}`}
+                        >
+                          <MoreVertical />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem className="min-h-10" onSelect={() => openEdit(routine)}>
+                          <Pencil />
+                          Editar rutina
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="min-h-10 text-danger"
+                          onSelect={() => setPendingDelete(routine)}
+                        >
+                          <Trash2 />
+                          Eliminar rutina
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  {empty ? null : open ? (
+                    <ol className="space-y-1.5">
+                      {routine.exercises.map((exercise, index) => (
+                        <li key={exercise.id} className="flex items-baseline gap-2 text-sm">
+                          <span className="w-4 shrink-0 font-mono text-xs text-text-3">
+                            {index + 1}
+                          </span>
+                          <span className="min-w-0 flex-1 break-words text-text">
+                            {exercise.name}
+                          </span>
+                          <span className="shrink-0 text-xs text-text-3">
+                            {EXERCISE_TYPE_LABEL[exercise.type]}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="line-clamp-2 text-sm text-text-2">
+                      {routine.exercises.map((exercise) => exercise.name).join(", ")}
+                    </p>
+                  )}
+
+                  {empty ? (
+                    <Button variant="secondary" size="lg" onClick={() => openEdit(routine)}>
+                      <Plus />
+                      Agregar ejercicios
+                    </Button>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="lg"
+                        className="flex-1 px-4"
+                        disabled={starting === routine.id}
+                        onClick={() => startWorkout(routine)}
+                      >
+                        <Play />
+                        {starting === routine.id ? "Iniciando..." : "Iniciar entreno"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="lg"
+                        className="shrink-0 px-3 text-xs"
+                        aria-expanded={open}
+                        aria-label={`${open ? "Ocultar" : "Ver"} ejercicios de ${routine.name}`}
+                        onClick={() => setExpanded(open ? null : routine.id)}
+                      >
+                        {open ? "Ocultar" : "Ver"}
+                        <ChevronDown
+                          className={cn("transition-transform duration-150", open && "rotate-180")}
+                        />
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          <Button variant="outline" className="w-full sm:w-auto" onClick={openNew}>
+            <Plus />
+            Nueva rutina
+          </Button>
+        </>
       )}
 
       <RoutineDialog
@@ -254,23 +289,18 @@ export function RoutinesTab({ routines, loading, onChanged }: RoutinesTabProps) 
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Eliminar rutina</DialogTitle>
+            <DialogTitle className="break-words">
+              ¿Eliminar la rutina «{pendingDelete?.name}»?
+            </DialogTitle>
             <DialogDescription>Esta acción no se puede deshacer.</DialogDescription>
           </DialogHeader>
           <DialogBody>
             <p className="text-sm text-text-2">
-              Se eliminará <span className="text-text">{pendingDelete?.name}</span>
-              {pendingDelete && pendingDelete.workoutCount > 0 ? (
-                <>
-                  {" y sus "}
-                  <span className="font-mono text-text">
-                    {pendingDelete.workoutCount}
-                  </span>
-                  {" entrenos registrados."}
-                </>
-              ) : (
-                "."
-              )}
+              {pendingDelete && pendingDelete.workoutCount > 0
+                ? pendingDelete.workoutCount === 1
+                  ? "También se borrará el entreno registrado con ella."
+                  : `También se borrarán los ${pendingDelete.workoutCount} entrenos registrados con ella.`
+                : "No tiene entrenos registrados."}
             </p>
           </DialogBody>
           <DialogFooter>
@@ -282,7 +312,7 @@ export function RoutinesTab({ routines, loading, onChanged }: RoutinesTabProps) 
               Cancelar
             </Button>
             <Button variant="danger" onClick={confirmDelete} disabled={deleting}>
-              {deleting ? "Eliminando..." : "Eliminar"}
+              {deleting ? "Eliminando..." : "Eliminar rutina"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -100,7 +100,7 @@ export function RoutineDialog({
     } catch (error) {
       toast({
         variant: "destructive",
-        title: "No se pudo guardar",
+        title: "No se pudo guardar la rutina",
         description:
           error instanceof ApiClientError ? error.message : "Intenta de nuevo",
       });
@@ -109,21 +109,22 @@ export function RoutineDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      {/* En celular ocupa toda la pantalla: es un formulario largo. */}
+      <DialogContent className="max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:rounded-none max-sm:pt-[env(safe-area-inset-top)] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{routine ? "Editar rutina" : "Nueva rutina"}</DialogTitle>
           <DialogDescription>
-            Define los ejercicios y su orden: es el orden que verás durante el entreno.
+            El orden de los ejercicios es el que verás al entrenar.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={onSubmit}>
+        <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           <DialogBody className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="routine-name">Nombre</Label>
+              <Label htmlFor="routine-name">Nombre de la rutina</Label>
               <Input
                 id="routine-name"
-                placeholder="Empuje A"
+                placeholder="Ej. Empuje A"
                 autoComplete="off"
                 {...register("name")}
               />
@@ -133,10 +134,9 @@ export function RoutineDialog({
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Ejercicios</Label>
-                <span className="font-mono text-xs text-text-3">{fields.length}</span>
-              </div>
+              <p className="text-sm font-medium text-text">
+                Ejercicios <span className="text-text-3">({fields.length})</span>
+              </p>
 
               <ul className="space-y-2">
                 {fields.map((field, index) => (
@@ -149,8 +149,9 @@ export function RoutineDialog({
                         {index + 1}
                       </span>
                       <Input
-                        className="h-9 flex-1 bg-surface"
-                        placeholder="Press banca"
+                        className="h-9 min-w-0 flex-1 bg-surface"
+                        aria-invalid={!!errors.exercises?.[index]?.name}
+                        placeholder="Ej. Press banca"
                         autoComplete="off"
                         aria-label={`Nombre del ejercicio ${index + 1}`}
                         {...register(`exercises.${index}.name` as const)}
@@ -159,7 +160,7 @@ export function RoutineDialog({
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        aria-label="Quitar ejercicio"
+                        aria-label={`Quitar ejercicio ${index + 1}`}
                         onClick={() => remove(index)}
                       >
                         <Trash2 />
@@ -197,7 +198,7 @@ export function RoutineDialog({
                         type="button"
                         variant="outline"
                         size="icon-sm"
-                        aria-label="Subir ejercicio"
+                        aria-label={`Subir ejercicio ${index + 1}`}
                         disabled={index === 0}
                         onClick={() => move(index, index - 1)}
                       >
@@ -207,7 +208,7 @@ export function RoutineDialog({
                         type="button"
                         variant="outline"
                         size="icon-sm"
-                        aria-label="Bajar ejercicio"
+                        aria-label={`Bajar ejercicio ${index + 1}`}
                         disabled={index === fields.length - 1}
                         onClick={() => move(index, index + 1)}
                       >
@@ -216,7 +217,7 @@ export function RoutineDialog({
                     </div>
 
                     {errors.exercises?.[index]?.name ? (
-                      <p className="mt-1 pl-7 text-xs text-danger">
+                      <p role="alert" className="mt-1 pl-7 text-xs text-danger">
                         {errors.exercises[index]?.name?.message}
                       </p>
                     ) : null}
@@ -251,7 +252,7 @@ export function RoutineDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Guardando..." : "Guardar rutina"}
+              {isSubmitting ? "Guardando..." : routine ? "Guardar cambios" : "Crear rutina"}
             </Button>
           </DialogFooter>
         </form>

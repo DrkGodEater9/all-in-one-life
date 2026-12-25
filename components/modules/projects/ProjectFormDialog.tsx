@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { ChevronDown } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/use-toast";
+import { cn } from "@/lib/utils";
 import { NONE, STATUS_COLUMNS, STATUS_LABEL } from "./constants";
 import { TagPicker } from "./TagPicker";
 import {
@@ -66,6 +68,7 @@ export function ProjectFormDialog({
   onCreated: (project: Project) => void;
 }) {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [showMore, setShowMore] = useState(false);
 
   const {
     register,
@@ -89,6 +92,7 @@ export function ProjectFormDialog({
         newCategory: "",
       });
       setSelectedTags([]);
+      setShowMore(false);
     }
   }, [open, reset]);
 
@@ -134,11 +138,17 @@ export function ProjectFormDialog({
         <DialogHeader>
           <DialogTitle>Nuevo proyecto</DialogTitle>
           <DialogDescription>
-            Una idea suelta también cuenta. Podrás editar todo después.
+            Con el título basta. Podrás editar todo después.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)}>
+        {/* El único error que puede quedar plegado es el de la categoría nueva. */}
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={handleSubmit(onSubmit, (invalid) => {
+            if (invalid.newCategory) setShowMore(true);
+          })}
+        >
           <DialogBody className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="project-title">Título</Label>
@@ -147,6 +157,7 @@ export function ProjectFormDialog({
                 autoFocus
                 maxLength={200}
                 placeholder="Ej. App de finanzas personales"
+                aria-invalid={errors.title ? true : undefined}
                 {...register("title")}
               />
               {errors.title ? (
@@ -155,7 +166,7 @@ export function ProjectFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="project-description">Descripción</Label>
+              <Label htmlFor="project-description">Descripción (opcional)</Label>
               <Textarea
                 id="project-description"
                 rows={3}
@@ -165,76 +176,90 @@ export function ProjectFormDialog({
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Estado</Label>
-                <Controller
-                  control={control}
-                  name="status"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Estado" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {STATUS_COLUMNS.map((status) => (
-                          <SelectItem key={status} value={status}>
-                            {STATUS_LABEL[status]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-ml-2"
+              aria-expanded={showMore}
+              onClick={() => setShowMore((v) => !v)}
+            >
+              <ChevronDown className={cn("transition-transform", !showMore && "-rotate-90")} aria-hidden />
+              Estado, categoría y etiquetas (opcional)
+            </Button>
+
+            <div className={cn("space-y-4", !showMore && "hidden")}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Estado</Label>
+                  <Controller
+                    control={control}
+                    name="status"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Estado" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STATUS_COLUMNS.map((status) => (
+                            <SelectItem key={status} value={status}>
+                              {STATUS_LABEL[status]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Categoría</Label>
+                  <Controller
+                    control={control}
+                    name="category"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sin categoría" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE}>Sin categoría</SelectItem>
+                          {categories.map((c) => (
+                            <SelectItem key={c.id} value={String(c.id)}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                          <SelectItem value={NEW_CATEGORY}>+ Nueva categoría</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </div>
               </div>
 
+              {category === NEW_CATEGORY ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="project-new-category">Nombre de la categoría</Label>
+                  <Input
+                    id="project-new-category"
+                    maxLength={60}
+                    placeholder="Ej. Software"
+                    {...register("newCategory")}
+                  />
+                  {errors.newCategory ? (
+                    <p role="alert" className="text-xs text-danger">{errors.newCategory.message}</p>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="space-y-1.5">
-                <Label>Categoría</Label>
-                <Controller
-                  control={control}
-                  name="category"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Sin categoría" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NONE}>Sin categoría</SelectItem>
-                        {categories.map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value={NEW_CATEGORY}>+ Nueva categoría</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
+                <Label>Etiquetas</Label>
+                <TagPicker
+                  value={selectedTags}
+                  onChange={setSelectedTags}
+                  suggestions={tags}
                 />
               </div>
-            </div>
-
-            {category === NEW_CATEGORY ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="project-new-category">Nombre de la categoría</Label>
-                <Input
-                  id="project-new-category"
-                  maxLength={60}
-                  placeholder="Ej. Software"
-                  {...register("newCategory")}
-                />
-                {errors.newCategory ? (
-                  <p role="alert" className="text-xs text-danger">{errors.newCategory.message}</p>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div className="space-y-1.5">
-              <Label>Etiquetas</Label>
-              <TagPicker
-                value={selectedTags}
-                onChange={setSelectedTags}
-                suggestions={tags}
-              />
             </div>
           </DialogBody>
 

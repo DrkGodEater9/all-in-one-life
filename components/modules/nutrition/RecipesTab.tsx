@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BookOpen, Check, Clock, Loader2, Plus, Search } from "lucide-react";
+import { BookOpen, Check, Clock, Loader2, Minus, Plus, Search, ShoppingBasket } from "lucide-react";
 import {
   Button,
   Dialog,
@@ -22,17 +22,9 @@ import { formatNumber } from "@/lib/utils";
 import { RecipeDialog } from "./RecipeDialog";
 import { MacroLine, RecipeDetailDialog, formatCop } from "./RecipeDetailDialog";
 import { sanitizeDecimal } from "./numeric";
+import { guessMealType, MacroSummary, MEAL_OPTIONS, Segmented } from "./parts";
 import { MEAL_LABELS, MEAL_TYPES, type MealType, type Recipe } from "./types";
 import { confirmAction } from "@/components/ui/confirm";
-
-/** Comida sugerida según la hora, para no tener que elegirla cada vez. */
-function guessMealType(): MealType {
-  const h = new Date().getHours();
-  if (h < 11) return "breakfast";
-  if (h < 16) return "lunch";
-  if (h < 21) return "dinner";
-  return "snack";
-}
 
 function LogRecipeDialog({
   recipe,
@@ -53,7 +45,16 @@ function LogRecipeDialog({
 
   const k = Number(servings.replace(",", "."));
   const valid = Number.isFinite(k) && k > 0 && k <= 20;
-  const kcal = valid ? Math.round(recipe.totals.kcal * k) : 0;
+  const f = valid ? k : 0;
+  const totals = {
+    kcal: recipe.totals.kcal * f,
+    proteinG: recipe.totals.proteinG * f,
+    carbsG: recipe.totals.carbsG * f,
+    fatG: recipe.totals.fatG * f,
+  };
+  const kcal = Math.round(totals.kcal);
+  const step = (delta: number) =>
+    setServings(String(Math.min(20, Math.max(0.5, Math.round(((valid ? k : 1) + delta) * 100) / 100))));
 
   async function submit() {
     if (!valid) return;
@@ -85,63 +86,69 @@ function LogRecipeDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Hoy comí: {recipe.name}</DialogTitle>
-          <DialogDescription>
-            Se añaden todos sus ingredientes al registro de hoy.
-          </DialogDescription>
+          <DialogTitle className="break-words">Registrar «{recipe.name}»</DialogTitle>
+          <DialogDescription>Se añade a lo que comiste hoy.</DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-4">
-          <div className="space-y-1.5">
-            <Label>Comida</Label>
-            <div className="grid grid-cols-4 gap-1 rounded-md border border-border bg-surface p-1">
-              {MEAL_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={mealType === t}
-                  onClick={() => setMealType(t)}
-                  className={
-                    "rounded-sm px-1 py-1.5 text-xs font-medium transition-colors " +
-                    (mealType === t
-                      ? "bg-surface-2 text-text"
-                      : "text-text-2 hover:text-text")
-                  }
-                >
-                  {MEAL_LABELS[t]}
-                </button>
-              ))}
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <DialogBody className="space-y-4">
+            <div className="space-y-1.5">
+              <p className="text-sm text-text">Comida</p>
+              <Segmented label="Comida" options={MEAL_OPTIONS} value={mealType} onChange={setMealType} />
             </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="servings">Porciones</Label>
-            <Input
-              id="servings"
-              inputMode="decimal"
-              autoComplete="off"
-              className="font-mono"
-              value={servings}
-              onChange={(e) => setServings(sanitizeDecimal(e.target.value, 2, 2))}
-            />
-            <p className="text-xs text-text-3">
-              1 = receta completa · 0.5 = la mitad · 2 = doble
-            </p>
-          </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="servings">Porciones</Label>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="secondary" size="icon" aria-label="Media porción menos" onClick={() => step(-0.5)}>
+                  <Minus />
+                </Button>
+                <Input
+                  id="servings"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-invalid={valid ? undefined : true}
+                  className="w-24 text-center font-mono"
+                  value={servings}
+                  onChange={(e) => setServings(sanitizeDecimal(e.target.value, 2, 2))}
+                />
+                <Button type="button" variant="secondary" size="icon" aria-label="Media porción más" onClick={() => step(0.5)}>
+                  <Plus />
+                </Button>
+              </div>
+              {valid ? (
+                <p className="text-xs text-text-3">1 = receta completa · 0.5 = la mitad</p>
+              ) : (
+                <p role="alert" className="text-xs text-danger">
+                  Escribe un número mayor que 0 y hasta 20.
+                </p>
+              )}
+            </div>
 
-          <div className="rounded-md border border-border p-3 text-center">
-            <p className="font-mono text-lg text-text">{formatNumber(kcal)} kcal</p>
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" onClick={() => void submit()} disabled={saving || !valid}>
-            {saving ? <Loader2 className="animate-spin" /> : <Check />}
-            Registrar
-          </Button>
-        </DialogFooter>
+            <MacroSummary totals={totals} />
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={saving || !valid}>
+              {saving ? <Loader2 className="animate-spin" /> : <Check />}
+              Registrar en {MEAL_LABELS[mealType]}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
 }
+
+/** Minúsculas y sin tildes: "platano" encuentra "Plátano". */
+const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const NO_GROUP = "Sin grupo";
 
@@ -174,12 +181,12 @@ export function RecipesTab({
 
   // Comida -> grupos, en el orden del recetario (las recetas se importan en orden, así que el id lo conserva).
   const sections = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = fold(query.trim());
     const byMeal = new Map<string, Map<string, Recipe[]>>();
     const sorted = [...(recipes ?? [])].sort((x, y) => x.id - y.id);
     for (const r of sorted) {
       if (filter !== "all" && r.mealType !== filter) continue;
-      if (q && !r.name.toLowerCase().includes(q) && !r.items.some((i) => i.foodName.toLowerCase().includes(q))) continue;
+      if (q && !fold(r.name).includes(q) && !r.items.some((i) => fold(i.foodName).includes(q))) continue;
       const meal = r.mealType ?? "none";
       const groups = byMeal.get(meal) ?? new Map<string, Recipe[]>();
       const key = r.groupName ?? NO_GROUP;
@@ -197,6 +204,13 @@ export function RecipesTab({
         ),
       }));
   }, [recipes, filter, query]);
+
+  const found = sections.reduce((n, s) => n + s.groups.reduce((m, [, list]) => m + list.length, 0), 0);
+  const filtering = filter !== "all" || query.trim() !== "";
+  function clearFilters() {
+    setFilter("all");
+    setQuery("");
+  }
 
   async function remove(recipe: Recipe) {
     if (!(await confirmAction({ title: `¿Eliminar la receta «${recipe.name}»?`, description: "Lo ya registrado no cambia.", confirmLabel: "Eliminar receta" }))) return;
@@ -216,24 +230,27 @@ export function RecipesTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[10rem] flex-1">
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
           <Input
+            type="search"
+            aria-label="Buscar receta o ingrediente"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar receta o ingrediente"
+            placeholder="Receta o ingrediente"
             className="pl-9"
             autoComplete="off"
           />
         </div>
         <Button onClick={() => setCreating(true)}>
           <Plus />
-          Nueva receta
+          <span className="sm:hidden">Nueva</span>
+          <span className="hidden sm:inline">Nueva receta</span>
         </Button>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto pb-1">
+      <div role="group" aria-label="Filtrar por comida" className="flex gap-1.5 overflow-x-auto pb-1">
         {(["all", ...MEAL_TYPES] as const).map((t) => (
           <button
             key={t}
@@ -241,7 +258,7 @@ export function RecipesTab({
             aria-pressed={filter === t}
             onClick={() => setFilter(t)}
             className={
-              "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+              "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-9 " +
               (filter === t
                 ? "border-accent bg-surface-2 text-text"
                 : "border-border text-text-2 hover:text-text")
@@ -252,51 +269,83 @@ export function RecipesTab({
         ))}
       </div>
 
+      {recipes !== null && filtering && found > 0 ? (
+        <p role="status" className="text-xs text-text-3">
+          {found} {found === 1 ? "receta" : "recetas"}
+        </p>
+      ) : null}
+
       {recipes === null ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
         </div>
       ) : sections.length === 0 ? (
-        <EmptyState
-          icon={BookOpen}
-          title={recipes.length === 0 ? "Aún no tienes recetas" : "Nada coincide con el filtro"}
-          description="Guarda tus recetas con ingredientes, pasos y costo; abre una para registrarla con un toque."
-        />
+        recipes.length === 0 ? (
+          <EmptyState
+            icon={BookOpen}
+            title="Aún no tienes recetas"
+            description="Guarda lo que cocinas y regístralo después en un par de toques."
+            action={
+              <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
+                <Plus />
+                Crear mi primera receta
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={Search}
+            title={query.trim() ? `Ninguna receta coincide con «${query.trim()}»` : "No hay recetas para esta comida"}
+            action={
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                Ver todas las recetas
+              </Button>
+            }
+          />
+        )
       ) : (
         sections.map(({ meal, groups }) => (
           <div key={meal} className="space-y-4">
             <h2 className="border-b border-border pb-1 text-base font-semibold text-text">
-              {meal === "none" ? "Sin comida" : MEAL_LABELS[meal as MealType]}
+              {meal === "none" ? "Otras recetas" : MEAL_LABELS[meal as MealType]}
             </h2>
             {groups.map(([group, list], gi) => (
               <section key={group} className="space-y-2">
-                <h3 className="flex items-baseline gap-2 text-sm font-medium text-text-2">
-                  <span className="font-mono text-xs text-text-3">Grupo {gi + 1}</span>
-                  {group}
-                  <span className="font-mono text-xs font-normal text-text-3">{list.length}</span>
-                </h3>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {group === NO_GROUP && groups.length === 1 ? null : (
+                  <h3 className="flex items-baseline gap-2 text-sm font-medium text-text-2">
+                    {group === NO_GROUP ? null : (
+                      <span className="font-mono text-xs text-text-3">Grupo {gi + 1}</span>
+                    )}
+                    {group}
+                    <span className="font-mono text-xs font-normal text-text-3">{list.length}</span>
+                  </h3>
+                )}
+                <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
                   {list.map((recipe) => (
                     <button
                       key={recipe.id}
                       type="button"
                       onClick={() => setOpenId(recipe.id)}
-                      className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 text-left transition-colors hover:bg-surface-2"
+                      className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-3 text-left transition-colors hover:bg-surface-2"
                     >
-                      <span className="line-clamp-2 text-sm font-medium text-text">{recipe.name}</span>
+                      <span className="line-clamp-2 break-words text-sm font-medium text-text">{recipe.name}</span>
                       <MacroLine recipe={recipe} />
-                      <span className="mt-auto flex items-center gap-3 text-xs text-text-3">
+                      <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-3">
                         {recipe.prepMinutes != null ? (
                           <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
+                            <Clock className="h-3 w-3" aria-hidden />
                             {recipe.prepMinutes} min
                           </span>
                         ) : null}
                         {recipe.costCop != null ? <span>{formatCop(recipe.costCop)}</span> : null}
-                        <span>{recipe.items.length} ingr.</span>
-                        {plan.includes(recipe.id) ? <span className="ml-auto text-accent">en compras</span> : null}
+                        {plan.includes(recipe.id) ? (
+                          <span className="ml-auto flex items-center gap-1 text-accent">
+                            <ShoppingBasket className="h-3 w-3" aria-hidden />
+                            En compras
+                          </span>
+                        ) : null}
                       </span>
                     </button>
                   ))}

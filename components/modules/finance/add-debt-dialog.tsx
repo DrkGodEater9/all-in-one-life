@@ -16,20 +16,20 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Label,
   toast,
 } from "@/components/ui";
 import { decimalField, lettersField, numberText, personSchema } from "./form-fields";
 import { Segmented } from "./segmented";
 import { sourceLabel } from "./finance-utils";
 import type { Balance } from "./types";
+import { DIALOG_FORM, Field, fieldProps } from "./field";
 
 const schema = z.object({
   direction: z.enum(["i_owe", "they_owe_me"]),
   person: personSchema,
   reason: z.string().trim().min(1, "Indica el motivo").max(240),
   amount: numberText({ label: "el monto" }),
-  sourceId: z.string().min(1, "Elige una fuente"),
+  sourceId: z.string().min(1, "Elige una billetera"),
   date: z.string().min(1, "Indica la fecha"),
 });
 
@@ -100,77 +100,69 @@ export function AddDebtDialog({
         <DialogHeader>
           <DialogTitle>Nueva deuda</DialogTitle>
           <DialogDescription>
-            Las deudas no mueven el saldo hasta que registres un pago.
+            Anotar una deuda no cambia el saldo de tus billeteras.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className={DIALOG_FORM} noValidate>
           <DialogBody className="space-y-4">
             <Controller
               control={form.control}
               name="direction"
               render={({ field }) => (
-                <div className="space-y-1.5">
-                  <Label>Dirección</Label>
-                  <Segmented
-                    aria-label="Dirección de la deuda"
-                    value={field.value}
-                    onChange={field.onChange}
-                    options={[
-                      { value: "i_owe", label: "Yo debo" },
-                      { value: "they_owe_me", label: "Me deben" },
-                    ]}
-                    className="w-full [&>button]:flex-1"
-                  />
-                </div>
+                <Segmented
+                  aria-label="Quién debe"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={[
+                    { value: "i_owe", label: "Debo" },
+                    { value: "they_owe_me", label: "Me deben" },
+                  ]}
+                  className="w-full [&>button]:flex-1"
+                />
               )}
             />
 
-            <div className="space-y-1.5">
-              <Label htmlFor="debt-person">Persona</Label>
+            <Field
+              id="debt-person"
+              label={form.watch("direction") === "i_owe" ? "¿A quién le debes?" : "¿Quién te debe?"}
+              error={errors.person?.message}
+            >
               <Input
-                id="debt-person"
+                {...fieldProps("debt-person", errors.person?.message)}
                 placeholder="Nombre"
                 {...lettersField(form.register("person"))}
               />
-              {errors.person ? (
-                <p role="alert" className="text-xs text-danger">{errors.person.message}</p>
-              ) : null}
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="debt-reason">Razón</Label>
+            <Field id="debt-amount" label="Monto" error={errors.amount?.message}>
               <Input
-                id="debt-reason"
-                placeholder="Motivo de la deuda"
-                {...form.register("reason")}
-              />
-              {errors.reason ? (
-                <p role="alert" className="text-xs text-danger">{errors.reason.message}</p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="debt-amount">Monto</Label>
-              <Input
-                id="debt-amount"
-                placeholder="0.00"
+                {...fieldProps("debt-amount", errors.amount?.message)}
+                placeholder="0"
                 className="font-mono text-base tabular-nums"
                 {...decimalField(form.register("amount"))}
               />
-              {errors.amount ? (
-                <p role="alert" className="text-xs text-danger">{errors.amount.message}</p>
-              ) : null}
-            </div>
+            </Field>
+
+            <Field id="debt-reason" label="Motivo" error={errors.reason?.message}>
+              <Input
+                {...fieldProps("debt-reason", errors.reason?.message)}
+                maxLength={240}
+                placeholder="Ej: almuerzo, préstamo"
+                {...form.register("reason")}
+              />
+            </Field>
 
             <Controller
               control={form.control}
               name="sourceId"
               render={({ field }) => (
                 <div className="space-y-1.5">
-                  <Label>Fuente</Label>
+                  <p className="text-xs font-medium text-text-2" aria-hidden>
+                    Billetera
+                  </p>
                   <Segmented
-                    aria-label="Fuente"
+                    aria-label="Billetera"
                     value={field.value}
                     onChange={field.onChange}
                     options={sources.map((s) => ({
@@ -186,10 +178,13 @@ export function AddDebtDialog({
               )}
             />
 
-            <div className="space-y-1.5">
-              <Label htmlFor="debt-date">Fecha</Label>
-              <Input id="debt-date" type="date" {...form.register("date")} />
-            </div>
+            <Field id="debt-date" label="Fecha" error={errors.date?.message}>
+              <Input
+                {...fieldProps("debt-date", errors.date?.message)}
+                type="date"
+                {...form.register("date")}
+              />
+            </Field>
           </DialogBody>
 
           <DialogFooter>
@@ -202,7 +197,7 @@ export function AddDebtDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Guardando…" : "Guardar"}
+              {isSubmitting ? "Guardando…" : "Registrar deuda"}
             </Button>
           </DialogFooter>
         </form>

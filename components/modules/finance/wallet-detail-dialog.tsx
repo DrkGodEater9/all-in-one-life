@@ -2,19 +2,11 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Download, Receipt, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, Download, Plus, Receipt, SlidersHorizontal, X } from "lucide-react";
 import { api, ApiClientError, qs } from "@/lib/api";
-import { cn, formatMoney, toDateKey } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import {
-  Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   DialogBody,
   DialogContent,
@@ -22,30 +14,34 @@ import {
   DialogTitle,
   EmptyState,
   Input,
-  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Separator,
   Skeleton,
   Stat,
   toast,
 } from "@/components/ui";
-import { decimalField, numberText } from "./form-fields";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 import { FINANCE_CATEGORIES } from "./constants";
 import { Segmented } from "./segmented";
+import { DETAIL_DIALOG, Field } from "./field";
 import {
   currentMonthKey,
   dateKeyMonthsAgo,
   formatDateLabel,
   formatMonthLabel,
   signedMoney,
+  sourceLabel,
 } from "./finance-utils";
 import { buildSingleSourceSeries } from "./chart-data";
+import { TransactionForm } from "./transaction-form";
+import { TransactionList } from "./transaction-list";
+import type { MonthlySummary, Transaction } from "./types";
 
-// recharts pesa ~100 kB y solo hace falta cuando este modal está abierto.
+// recharts pesa ~100 kB y solo hace falta cuando se abren las gráficas.
 // Cargándolo con `dynamic` sale del bundle inicial de /finance.
 const SingleBalanceChart = dynamic(
   () => import("./balance-chart").then((m) => m.SingleBalanceChart),
@@ -55,8 +51,6 @@ const ExpenseDonut = dynamic(
   () => import("./expense-donut").then((m) => m.ExpenseDonut),
   { ssr: false, loading: () => <Skeleton className="h-40 w-full" /> }
 );
-import type { MonthlySummary, Transaction } from "./types";
-import { confirmAction } from "@/components/ui/confirm";
 
 /** Forma de `balance.sources`, sin `createdAt` (no hace falta aquí). */
 export interface WalletSource {
@@ -64,16 +58,6 @@ export interface WalletSource {
   name: string;
   balance: number;
 }
-
-const addSchema = z.object({
-  type: z.enum(["expense", "income"]),
-  amount: numberText({ label: "el monto" }),
-  category: z.enum(FINANCE_CATEGORIES),
-  date: z.string().min(1, "Indica la fecha"),
-  notes: z.string().max(500).optional(),
-});
-
-type AddValues = z.infer<typeof addSchema>;
 
 type LocalFilters = {
   type: "all" | "expense" | "income";
@@ -84,6 +68,12 @@ type LocalFilters = {
 
 const EMPTY_FILTERS: LocalFilters = { type: "all", category: "all", from: "", to: "" };
 
+type WalletData = {
+  list: Transaction[];
+  summary: MonthlySummary;
+  history: Transaction[];
+};
+
 export interface WalletDetailDialogProps {
   source: WalletSource | null;
   onOpenChange: (open: boolean) => void;
@@ -91,29 +81,34 @@ export interface WalletDetailDialogProps {
 }
 
 /**
- * Vista completa de UNA billetera (Diario o Ahorros): filtros, gráficas y
- * movimientos, igual que la antigua pestaña "Transacciones" pero scoped a
- * un solo `sourceId` en vez de mostrar todo mezclado. Se abre en modal al
- * hacer click en la tarjeta de la billetera, a pedido del usuario.
+ * Detalle de UNA billetera. En orden de uso: saldo, registrar, movimientos
+ * (con filtros) y, plegadas, las gráficas.
  */
 export function WalletDetailDialog({ source, onOpenChange, onChanged }: WalletDetailDialogProps) {
-  const [filters, setFilters] = React.useState<LocalFilters>(EMPTY_FILTERS);
-  const [transactions, setTransactions] = React.useState<Transaction[]>([]);
-  const [history, setHistory] = React.useState<Transaction[]>([]);
-  const [summary, setSummary] = React.useState<MonthlySummary | null>(null);
-  const [loading, setLoading] = React.useState(false);
-  const [deletingId, setDeletingId] = React.useState<number | null>(null);
+  return (
+    <Dialog open={source !== null} onOpenChange={onOpenChange}>
+      <DialogContent className={cn("max-w-2xl", DETAIL_DIALOG)} aria-describedby={undefined}>
+        {source ? <WalletDetail key={source.id} source={source} onChanged={onChanged} /> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-  const sourceId = source?.id ?? null;
+function WalletDetail({ source, onChanged }: { source: WalletSource; onChanged: () => void }) {
+  const [filters, setFilters] = React.useState<LocalFilters>(EMPTY_FILTERS);
+  const [data, setData] = React.useState<WalletData | null>(null);
+  const [failed, setFailed] = React.useState(false);
+  const [deletingId, setDeletingId] = React.useState<number | null>(null);
+  const [adding, setAdding] = React.useState(false);
+  const [showFilters, setShowFilters] = React.useState(false);
+  const [showCharts, setShowCharts] = React.useState(false);
+  const request = React.useRef(0);
+
+  const sourceId = source.id;
   const month = currentMonthKey();
 
-  const addForm = useForm<AddValues>({
-    resolver: zodResolver(addSchema),
-    defaultValues: { type: "expense", amount: "", category: "alimentación", date: toDateKey(), notes: "" },
-  });
-
   const query = qs({
-    sourceId: sourceId ?? undefined,
+    sourceId,
     type: filters.type === "all" ? undefined : filters.type,
     category: filters.category === "all" ? undefined : filters.category,
     from: filters.from || undefined,
@@ -121,8 +116,8 @@ export function WalletDetailDialog({ source, onOpenChange, onChanged }: WalletDe
   });
 
   const load = React.useCallback(() => {
-    if (sourceId === null) return;
-    setLoading(true);
+    const current = ++request.current;
+    setFailed(false);
     Promise.all([
       api.get<Transaction[]>(`/finance/transactions${query}`),
       api.get<MonthlySummary>(`/finance/summary/monthly${qs({ month, sourceId })}`),
@@ -130,71 +125,42 @@ export function WalletDetailDialog({ source, onOpenChange, onChanged }: WalletDe
         `/finance/transactions${qs({ sourceId, from: dateKeyMonthsAgo(6) })}`
       ),
     ])
-      .then(([list, monthly, recent]) => {
-        setTransactions(list);
-        setSummary(monthly);
-        setHistory(recent);
+      .then(([list, summary, history]) => {
+        if (current === request.current) setData({ list, summary, history });
       })
       .catch((error: unknown) => {
+        if (current !== request.current) return;
+        setData(null);
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudieron cargar los movimientos",
           description: error instanceof ApiClientError ? error.message : "Inténtalo de nuevo",
         });
-      })
-      .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      });
   }, [sourceId, query, month]);
-
-  React.useEffect(() => {
-    if (sourceId === null) return;
-    setFilters(EMPTY_FILTERS);
-    addForm.reset({ type: "expense", amount: "", category: "alimentación", date: toDateKey(), notes: "" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceId]);
-
-  async function onAddSubmit(values: AddValues) {
-    if (sourceId === null) return;
-    try {
-      await api.post("/finance/transactions", {
-        type: values.type,
-        amount: Number(values.amount),
-        category: values.category,
-        sourceId,
-        date: values.date,
-        notes: values.notes?.trim() || null,
-      });
-      toast({ title: values.type === "income" ? "Ingreso registrado" : "Gasto registrado" });
-      addForm.reset({ type: values.type, amount: "", category: values.category, date: toDateKey(), notes: "" });
-      load();
-      onChanged();
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "No se pudo guardar",
-        description: error instanceof ApiClientError ? error.message : "Inténtalo de nuevo",
-      });
-    }
-  }
 
   React.useEffect(() => {
     load();
   }, [load]);
 
   const series = React.useMemo(
-    () => (source ? buildSingleSourceSeries(history, source.balance, source.id) : []),
-    [history, source]
+    () => (data ? buildSingleSourceSeries(data.history, source.balance, source.id) : []),
+    [data, source]
   );
 
-  const hasFilters =
-    filters.type !== "all" || filters.category !== "all" || filters.from !== "" || filters.to !== "";
-
   async function handleDelete(transaction: Transaction) {
-    if (!(await confirmAction({ title: "¿Eliminar esta transacción?", description: "El saldo se revierte.", confirmLabel: "Eliminar transacción" }))) return;
+    const kind = transaction.type === "income" ? "ingreso" : "gasto";
+    const ok = await confirmAction({
+      title: `¿Eliminar el ${kind} de ${transaction.category} del ${formatDateLabel(transaction.date)}?`,
+      description: `${signedMoney(transaction.type, transaction.amount)}. El saldo se revierte.`,
+      confirmLabel: `Eliminar ${kind}`,
+    });
+    if (!ok) return;
     setDeletingId(transaction.id);
     try {
       await api.delete(`/finance/transactions/${transaction.id}`);
-      toast({ title: "Transacción eliminada", description: "El saldo se revirtió." });
+      toast({ title: "Movimiento eliminado", description: "El saldo se revirtió." });
       load();
       onChanged();
     } catch (error) {
@@ -208,242 +174,222 @@ export function WalletDetailDialog({ source, onOpenChange, onChanged }: WalletDe
     }
   }
 
+  const set = (patch: Partial<LocalFilters>) => setFilters((f) => ({ ...f, ...patch }));
+
+  // Chips de lo que está filtrado (el tipo ya se ve en el propio selector).
+  const chips = [
+    filters.category !== "all"
+      ? { label: filters.category, clear: () => set({ category: "all" }) }
+      : null,
+    filters.from
+      ? { label: `desde ${formatDateLabel(filters.from)}`, clear: () => set({ from: "" }) }
+      : null,
+    filters.to
+      ? { label: `hasta ${formatDateLabel(filters.to)}`, clear: () => set({ to: "" }) }
+      : null,
+  ].filter((chip): chip is { label: string; clear: () => void } => chip !== null);
+  const hasFilters = filters.type !== "all" || chips.length > 0;
+
   return (
-    <Dialog open={source !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        {source ? (
-          <>
-            <DialogHeader>
-              <div className="flex items-center justify-between gap-3">
-                <DialogTitle>{source.name === "daily" ? "Diario" : "Ahorros"}</DialogTitle>
-                <a
-                  href={`/api/finance/export/xlsx${query}`}
-                  className="inline-flex items-center gap-1.5 text-xs text-text-2 transition-colors hover:text-accent"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Exportar Excel
-                </a>
-              </div>
-            </DialogHeader>
+    <>
+      <DialogHeader>
+        <DialogTitle>{sourceLabel(source.name)}</DialogTitle>
+      </DialogHeader>
 
-            <DialogBody className="space-y-4">
-              <Stat label="Saldo" value={formatMoney(source.balance)} />
-
-              {/* ── Filtros ─────────────────────────────── */}
-              <Card>
-                <CardContent className="flex flex-col gap-3 p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Segmented
-                      size="sm"
-                      aria-label="Tipo"
-                      value={filters.type}
-                      onChange={(type) => setFilters((f) => ({ ...f, type }))}
-                      options={[
-                        { value: "all", label: "Todo" },
-                        { value: "expense", label: "Gastos" },
-                        { value: "income", label: "Ingresos" },
-                      ]}
-                    />
-                    <Select
-                      value={filters.category}
-                      onValueChange={(category) => setFilters((f) => ({ ...f, category }))}
-                    >
-                      <SelectTrigger className="h-8 w-[150px] text-xs">
-                        <SelectValue placeholder="Categoría" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todas las categorías</SelectItem>
-                        {FINANCE_CATEGORIES.map((category) => (
-                          <SelectItem key={category} value={category}>
-                            <span className="capitalize">{category}</span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex flex-wrap items-end gap-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="wallet-from" className="text-[11px] text-text-3">
-                        Desde
-                      </Label>
-                      <Input
-                        id="wallet-from"
-                        type="date"
-                        value={filters.from}
-                        onChange={(e) => setFilters((f) => ({ ...f, from: e.target.value }))}
-                        className="h-8 w-[140px] text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="wallet-to" className="text-[11px] text-text-3">
-                        Hasta
-                      </Label>
-                      <Input
-                        id="wallet-to"
-                        type="date"
-                        value={filters.to}
-                        onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value }))}
-                        className="h-8 w-[140px] text-xs"
-                      />
-                    </div>
-                    {hasFilters ? (
-                      <Button variant="ghost" size="sm" onClick={() => setFilters(EMPTY_FILTERS)}>
-                        <RotateCcw /> Limpiar
-                      </Button>
-                    ) : null}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* ── Gráficas ────────────────────────────── */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="capitalize text-xs">
-                      Gastos · {formatMonthLabel(month)}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {loading ? (
-                      <Skeleton className="h-40 w-full" />
-                    ) : (
-                      <ExpenseDonut data={summary?.byCategory ?? []} total={summary?.expense ?? 0} />
-                    )}
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-xs">Evolución del saldo</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {loading ? <Skeleton className="h-40 w-full" /> : <SingleBalanceChart data={series} />}
-                  </CardContent>
-                </Card>
-              </div>
-
-              <Separator />
-
-              {/* ── Agregar movimiento ──────────────────── */}
-              <form onSubmit={addForm.handleSubmit(onAddSubmit)} className="space-y-3">
-                <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-                  Registrar movimiento
-                </p>
-
-                <Segmented
-                  size="sm"
-                  aria-label="Tipo de movimiento"
-                  value={addForm.watch("type")}
-                  onChange={(v) => addForm.setValue("type", v)}
-                  options={[
-                    { value: "expense", label: "Gasto" },
-                    { value: "income", label: "Ingreso" },
-                  ]}
-                />
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <div className="flex-1 space-y-1.5">
-                    <Label htmlFor="wallet-amount">Monto</Label>
-                    <Input
-                      id="wallet-amount"
-                      placeholder="0.00"
-                      className="font-mono tabular-nums"
-                      {...decimalField(addForm.register("amount"))}
-                    />
-                  </div>
-                  <div className="flex-1 space-y-1.5">
-                    <Label>Categoría</Label>
-                    <Select
-                      value={addForm.watch("category")}
-                      onValueChange={(v) => addForm.setValue("category", v as AddValues["category"])}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {FINANCE_CATEGORIES.map((category) => (
-                          <SelectItem key={category} value={category}>
-                            <span className="capitalize">{category}</span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex-1 space-y-1.5">
-                    <Label htmlFor="wallet-date">Fecha</Label>
-                    <Input id="wallet-date" type="date" {...addForm.register("date")} />
-                  </div>
-                </div>
-
-                <Input placeholder="Notas (opcional)" {...addForm.register("notes")} />
-
-                {addForm.formState.errors.amount ? (
-                  <p role="alert" className="text-xs text-danger">{addForm.formState.errors.amount.message}</p>
-                ) : null}
-
-                <Button type="submit" disabled={addForm.formState.isSubmitting} className="w-full">
-                  {addForm.formState.isSubmitting ? "Guardando…" : "Registrar"}
+      <DialogBody className="space-y-5">
+        <div className="space-y-3">
+          <Stat label="Saldo" value={formatMoney(source.balance)} valueClassName="break-words" />
+          {adding ? (
+            <div className="space-y-3 rounded-lg border border-border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-text">Nuevo movimiento</p>
+                <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
+                  Cerrar
                 </Button>
-              </form>
+              </div>
+              <TransactionForm
+                sources={[source]}
+                onSaved={() => {
+                  load();
+                  onChanged();
+                }}
+              />
+            </div>
+          ) : (
+            <Button className="h-11 w-full sm:w-auto" onClick={() => setAdding(true)}>
+              <Plus /> Registrar movimiento
+            </Button>
+          )}
+        </div>
 
-              <Separator />
+        {/* ── Movimientos ─────────────────────────── */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-medium text-text">
+              Movimientos
+              {data ? (
+                <span className="ml-2 font-mono text-xs tabular-nums text-text-3" role="status">
+                  {data.list.length}
+                </span>
+              ) : null}
+            </h2>
+            <Button asChild variant="ghost" size="sm">
+              <a href={`/api/finance/export/xlsx${query}`}>
+                <Download /> {hasFilters ? "Exportar filtrados (Excel)" : "Exportar Excel"}
+              </a>
+            </Button>
+          </div>
 
-              {/* ── Lista ───────────────────────────────── */}
-              {loading ? (
-                <div className="space-y-2">
-                  {[0, 1, 2].map((i) => (
-                    <Skeleton key={i} className="h-14 w-full" />
-                  ))}
-                </div>
-              ) : transactions.length === 0 ? (
-                <EmptyState
-                  icon={Receipt}
-                  title={hasFilters ? "Sin resultados" : "Aún no hay movimientos"}
-                  description={
-                    hasFilters ? "Prueba a ajustar los filtros." : "Registra un gasto o ingreso aquí."
-                  }
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              size="sm"
+              aria-label="Tipo"
+              value={filters.type}
+              onChange={(type) => set({ type })}
+              options={[
+                { value: "all", label: "Todo" },
+                { value: "expense", label: "Gastos" },
+                { value: "income", label: "Ingresos" },
+              ]}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={showFilters}
+              onClick={() => setShowFilters((v) => !v)}
+            >
+              <SlidersHorizontal /> Filtros{chips.length ? ` (${chips.length})` : ""}
+            </Button>
+          </div>
+
+          {showFilters ? (
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-border p-3 sm:grid-cols-3">
+              <div className="col-span-2 sm:col-span-1">
+                <Field id="wallet-category" label="Categoría">
+                  <Select value={filters.category} onValueChange={(category) => set({ category })}>
+                    <SelectTrigger id="wallet-category" className="capitalize">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas</SelectItem>
+                      {FINANCE_CATEGORIES.map((category) => (
+                        <SelectItem key={category} value={category}>
+                          <span className="capitalize">{category}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              <Field id="wallet-from" label="Desde">
+                <Input
+                  id="wallet-from"
+                  type="date"
+                  value={filters.from}
+                  onChange={(e) => set({ from: e.target.value })}
                 />
-              ) : (
-                <ul className="divide-y divide-border">
-                  {transactions.map((transaction) => (
-                    <li key={transaction.id} className="flex items-start justify-between gap-3 py-3">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge className="capitalize">{transaction.category}</Badge>
-                          <span className="text-[11px] text-text-3">
-                            {formatDateLabel(transaction.date)}
-                          </span>
-                        </div>
-                        {transaction.notes ? (
-                          <p className="truncate text-xs text-text-2">{transaction.notes}</p>
-                        ) : null}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <span
-                          className={cn(
-                            "font-mono text-sm tabular-nums",
-                            transaction.type === "income" ? "text-success" : "text-text"
-                          )}
-                        >
-                          {signedMoney(transaction.type, transaction.amount)}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Eliminar transacción"
-                          disabled={deletingId === transaction.id}
-                          onClick={() => handleDelete(transaction)}
-                        >
-                          <Trash2 />
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </DialogBody>
-          </>
+              </Field>
+              <Field id="wallet-to" label="Hasta">
+                <Input
+                  id="wallet-to"
+                  type="date"
+                  value={filters.to}
+                  onChange={(e) => set({ to: e.target.value })}
+                />
+              </Field>
+            </div>
+          ) : null}
+
+          {hasFilters ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {chips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={chip.clear}
+                  aria-label={`Quitar filtro ${chip.label}`}
+                  className="tap-target inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs text-text-2 hover:bg-surface-2"
+                >
+                  {chip.label} <X className="h-3 w-3" />
+                </button>
+              ))}
+              <Button variant="link" size="sm" onClick={() => setFilters(EMPTY_FILTERS)}>
+                Limpiar filtros
+              </Button>
+            </div>
+          ) : null}
+
+          {failed ? (
+            <ErrorState title="No se pudieron cargar los movimientos" onRetry={load} />
+          ) : !data ? (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : data.list.length === 0 ? (
+            <EmptyState
+              icon={Receipt}
+              title={hasFilters ? "Ningún movimiento con esos filtros" : "Aún no hay movimientos"}
+              description={
+                hasFilters
+                  ? "Quita algún filtro o amplía las fechas."
+                  : "Aquí verás tus gastos e ingresos."
+              }
+              action={
+                hasFilters ? (
+                  <Button variant="outline" size="sm" onClick={() => setFilters(EMPTY_FILTERS)}>
+                    Limpiar filtros
+                  </Button>
+                ) : undefined
+              }
+              className="py-8"
+            />
+          ) : (
+            <TransactionList
+              transactions={data.list}
+              deletingId={deletingId}
+              onDelete={handleDelete}
+            />
+          )}
+        </div>
+
+        {/* ── Gráficas, a demanda ─────────────────── */}
+        {data ? (
+          <div className="border-t border-border pt-3">
+            <button
+              type="button"
+              aria-expanded={showCharts}
+              onClick={() => setShowCharts((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 py-1 text-left"
+            >
+              <span>
+                <span className="block text-sm font-medium text-text">Gráficas</span>
+                <span className="block text-xs text-text-2">
+                  Gastado en {formatMonthLabel(month)}: {formatMoney(data.summary.expense)}
+                </span>
+              </span>
+              <ChevronDown
+                className={cn("h-4 w-4 shrink-0 text-text-3", showCharts && "rotate-180")}
+              />
+            </button>
+            {showCharts ? (
+              <div className="mt-3 space-y-6">
+                <section className="space-y-2">
+                  <h3 className="text-xs font-medium text-text-2">Gastos del mes por categoría</h3>
+                  <ExpenseDonut data={data.summary.byCategory} total={data.summary.expense} />
+                </section>
+                <section className="space-y-2">
+                  <h3 className="text-xs font-medium text-text-2">
+                    Saldo en los últimos 6 meses
+                  </h3>
+                  <SingleBalanceChart data={series} />
+                </section>
+              </div>
+            ) : null}
+          </div>
         ) : null}
-      </DialogContent>
-    </Dialog>
+      </DialogBody>
+    </>
   );
 }

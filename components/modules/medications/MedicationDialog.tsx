@@ -11,6 +11,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Input,
   Label,
   Select,
@@ -32,7 +36,6 @@ import {
   PHASE_TEMPLATES,
   TOPICAL_FORMS,
   phaseFreq,
-  phaseSummary,
   totalDays,
   type MedColor,
   type MedForm,
@@ -42,6 +45,7 @@ import {
 } from "./schedule";
 import { NumInput } from "./NumInput";
 import { PhaseEditor, normalizePhase } from "./PhaseEditor";
+import { Disclosure } from "./Disclosure";
 import { errorText, type Medication, type Prescription } from "./types";
 
 interface FormValues {
@@ -152,10 +156,25 @@ export function MedicationDialog({
   const [saving, setSaving] = React.useState(false);
   const [warningDraft, setWarningDraft] = React.useState("");
   const editing = Boolean(initial && !asCopy);
+  // Los errores se muestran tras el primer intento de guardar (el del nombre, también al salir del campo).
+  const [tried, setTried] = React.useState(false);
+  const [nameTouched, setNameTouched] = React.useState(false);
+  const [openPhase, setOpenPhase] = React.useState(0);
+  const [sections, setSections] = React.useState<Record<string, boolean>>({});
+  const nameRef = React.useRef<HTMLInputElement>(null);
+  const summaryRef = React.useRef<HTMLDivElement>(null);
+  const section = (id: string) => ({
+    open: Boolean(sections[id]),
+    onToggle: () => setSections((s) => ({ ...s, [id]: !s[id] })),
+  });
 
   React.useEffect(() => {
     if (!open) return;
     setWarningDraft("");
+    setTried(false);
+    setNameTouched(false);
+    setOpenPhase(0);
+    setSections({});
     if (!initial) return setValues(emptyValues());
     const v = fromMedication(initial);
     setValues(asCopy ? { ...v, name: `${v.name} (copia)`, pausedUntil: "", startAfter: null } : v);
@@ -170,6 +189,8 @@ export function MedicationDialog({
     const next = [...values.phases];
     [next[i], next[i + dir]] = [next[i + dir], next[i]];
     set("phases", next);
+    if (openPhase === i) setOpenPhase(i + dir);
+    else if (openPhase === i + dir) setOpenPhase(i);
   }
 
   // Solo la última fase puede ser sin fin: si hay otra detrás, hay que acotarla.
@@ -178,7 +199,12 @@ export function MedicationDialog({
   );
   const total = totalDays(phases);
   const errors = validateForm(values, phases);
-  const addPhase = (p: Phase) => set("phases", [...phases, p]);
+  const addPhase = (p: Phase) => {
+    set("phases", [...phases, p]);
+    setOpenPhase(phases.length);
+  };
+  const nameError = (tried || nameTouched) && !values.name.trim() ? "Ponle un nombre al medicamento." : null;
+  const phaseError = (i: number) => (tried ? errors.find((x) => x.startsWith(`Fase ${i + 1}:`))?.replace(/^Fase \d+: /, "") : undefined);
 
   const dependsOn = values.startAfter ? others.find((o) => o.id === values.startAfter!.medicationId) : null;
   const unitHints = DOSE_UNIT_HINT[values.form];
@@ -193,7 +219,15 @@ export function MedicationDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (errors.length) return;
+    setTried(true);
+    if (errors.length) {
+      const bad = phases.findIndex((_, i) => errors.some((x) => x.startsWith(`Fase ${i + 1}:`)));
+      if (bad >= 0) setOpenPhase(bad);
+      if (values.perDose !== null && values.perDose <= 0) setSections((s) => ({ ...s, stock: true }));
+      // El foco va al campo del nombre o, si no, al resumen de errores.
+      window.setTimeout(() => (values.name.trim() ? summaryRef.current : nameRef.current)?.focus(), 0);
+      return;
+    }
     setSaving(true);
     try {
       const body = {
@@ -229,27 +263,54 @@ export function MedicationDialog({
     }
   }
 
+  const colorName = COLOR_LABEL[values.color];
+  const prescription = prescriptions.find((p) => p.id === values.prescriptionId);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="max-w-2xl max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:rounded-none max-sm:border-0 sm:max-h-[92dvh]">
+        <DialogHeader className="max-sm:pt-[max(1rem,env(safe-area-inset-top))]">
           <DialogTitle>{editing ? "Editar medicamento" : asCopy ? "Duplicar medicamento" : "Nuevo medicamento"}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
           <DialogBody className="space-y-5">
+            {tried && errors.length > 0 && (
+              <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-xs text-danger">
+                <p className="font-medium">Falta corregir esto para guardar:</p>
+                <ul className="mt-1 list-disc pl-4">
+                  {errors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="med-name">Nombre</Label>
                 <Input
+                  ref={nameRef}
                   id="med-name"
                   placeholder="Ej: Amoxicilina"
                   maxLength={120}
                   autoFocus
+                  aria-invalid={Boolean(nameError)}
+                  aria-describedby={nameError ? "med-name-error" : undefined}
+                  className={nameError ? "border-danger" : undefined}
                   value={values.name}
                   onChange={(e) => set("name", e.target.value)}
+                  onBlur={(e) => {
+                    // No marcar error si el foco se va a Cancelar o a cerrar.
+                    if (e.relatedTarget && !(e.relatedTarget as HTMLElement).matches("[data-cancel],[aria-label=Cerrar]")) setNameTouched(true);
+                  }}
                 />
+                {nameError && (
+                  <p id="med-name-error" className="text-xs text-danger">
+                    {nameError}
+                  </p>
+                )}
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label>Tipo de uso</Label>
                 <Select value={values.form} onValueChange={(v) => set("form", v as MedForm)}>
                   <SelectTrigger>
@@ -265,24 +326,7 @@ export function MedicationDialog({
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Color</Label>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      title={COLOR_LABEL[c]}
-                      aria-label={COLOR_LABEL[c]}
-                      aria-pressed={values.color === c}
-                      onClick={() => set("color", c)}
-                      className="h-6 w-6 rounded-full border-2 transition-transform aria-pressed:scale-110 aria-pressed:border-text"
-                      style={{ backgroundColor: COLOR_HEX[c], borderColor: values.color === c ? undefined : "transparent" }}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="med-dose">Dosis general</Label>
+                <Label htmlFor="med-dose">Dosis (opcional)</Label>
                 <Input
                   id="med-dose"
                   placeholder="500 mg, 2, 5 ml…"
@@ -292,7 +336,7 @@ export function MedicationDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="med-unit">Unidad de la dosis</Label>
+                <Label htmlFor="med-unit">Unidad (opcional)</Label>
                 <Input
                   id="med-unit"
                   list="med-unit-hints"
@@ -310,7 +354,7 @@ export function MedicationDialog({
               {topical && (
                 <>
                   <div className="space-y-1.5">
-                    <Label htmlFor="med-zone">Zona del cuerpo</Label>
+                    <Label htmlFor="med-zone">Zona del cuerpo (opcional)</Label>
                     <Input
                       id="med-zone"
                       placeholder="Cuero cabelludo, rostro, manos…"
@@ -320,7 +364,7 @@ export function MedicationDialog({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="med-alt">Intercalar con otro producto</Label>
+                    <Label htmlFor="med-alt">Intercalar con otro producto (opcional)</Label>
                     <Input
                       id="med-alt"
                       placeholder="Ej: Dove (los días que este no toca)"
@@ -332,7 +376,7 @@ export function MedicationDialog({
                 </>
               )}
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="med-instr">Indicaciones</Label>
+                <Label htmlFor="med-instr">Indicaciones (opcional)</Label>
                 <Input
                   id="med-instr"
                   placeholder="Con comida, en ayunas, para qué es…"
@@ -344,37 +388,12 @@ export function MedicationDialog({
             </div>
 
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm text-text">Pauta por fases</h3>
-                <div className="flex items-center gap-2">
-                  <Select
-                    value=""
-                    onValueChange={(i) => {
-                      const t = PHASE_TEMPLATES[Number(i)];
-                      if (t) addPhase({ ...t.phase });
-                    }}
-                  >
-                    <SelectTrigger className="h-8 w-auto text-xs">
-                      <SelectValue placeholder="Plantilla…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PHASE_TEMPLATES.map((t, i) => (
-                        <SelectItem key={t.name} value={String(i)}>
-                          {t.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button type="button" variant="outline" size="sm" disabled={values.phases.length >= 30} onClick={() => addPhase(newPhase())}>
-                    <Plus className="h-3.5 w-3.5" />
-                    Fase
-                  </Button>
-                </div>
+              <div>
+                <h3 className="text-sm font-medium text-text">Pauta: cuándo tomarlo</h3>
+                <p className="text-xs text-text-3">
+                  Di cuánto dura cada fase; las fechas se calculan al pulsar “Iniciar ahora” y las siguientes se corren solas.
+                </p>
               </div>
-              <p className="text-xs text-text-3">
-                Solo dices cuánto dura cada fase; las fechas se calculan solas cuando le das “Iniciar ahora”. Si cambias
-                una fase, las siguientes se corren automáticamente.
-              </p>
               {phases.map((p, i) => (
                 <PhaseEditor
                   key={i}
@@ -383,204 +402,263 @@ export function MedicationDialog({
                   total={phases.length}
                   moments={moments}
                   isLast={i === phases.length - 1}
+                  open={openPhase === i}
+                  error={phaseError(i)}
+                  onToggle={() => setOpenPhase((o) => (o === i ? -1 : i))}
                   onChange={(np) => setPhase(i, np)}
                   onMove={(dir) => movePhase(i, dir)}
-                  onDuplicate={() =>
-                    set("phases", [...phases.slice(0, i + 1), { ...p, days: p.days ?? 7, unit: p.days === null ? "days" : p.unit }, ...phases.slice(i + 1)])
-                  }
-                  onRemove={() => set("phases", phases.filter((_, j) => j !== i))}
+                  onDuplicate={() => {
+                    set("phases", [...phases.slice(0, i + 1), { ...p, days: p.days ?? 7, unit: p.days === null ? "days" : p.unit }, ...phases.slice(i + 1)]);
+                    setOpenPhase(i + 1);
+                  }}
+                  onRemove={() => {
+                    set("phases", phases.filter((_, j) => j !== i));
+                    setOpenPhase((o) => Math.max(0, o > i || o === phases.length - 1 ? o - 1 : o));
+                  }}
                 />
               ))}
-              <div className="rounded-md bg-surface-2/60 px-3 py-2 text-xs text-text-2">
-                {total === null
-                  ? "Sin fecha de fin: la última fase continúa hasta que lo desactives."
-                  : total > 3650
-                    ? "La pauta no puede durar más de 3650 días (10 años)."
-                    : `Dura ${total} ${total === 1 ? "día" : "días"} en total.`}
-                <ol className="mt-1 space-y-0.5 text-text-3">
-                  {phases.map((p, i) => (
-                    <li key={i}>
-                      {i + 1}. {phaseSummary(normalizePhase(p, moments), { moments })}
-                    </li>
-                  ))}
-                </ol>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" size="sm" disabled={values.phases.length >= 30}>
+                      <Plus className="h-3.5 w-3.5" />
+                      Agregar fase
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem onSelect={() => addPhase(newPhase())}>Fase en blanco</DropdownMenuItem>
+                    {PHASE_TEMPLATES.map((t) => (
+                      <DropdownMenuItem key={t.name} onSelect={() => addPhase({ ...t.phase })}>
+                        {t.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <p className={total !== null && total > 3650 ? "text-xs text-danger" : "text-xs text-text-2"}>
+                  {total === null
+                    ? "Sin fecha de fin: sigue hasta que lo desactives."
+                    : total > 3650
+                      ? "La pauta no puede durar más de 3650 días (10 años)."
+                      : `Dura ${total} ${total === 1 ? "día" : "días"} en total.`}
+                </p>
               </div>
               {total !== null && (
-                <label className="flex items-center justify-between gap-3 text-sm text-text-2">
+                <label className="flex min-h-10 items-center justify-between gap-3 text-sm text-text-2">
                   <span>Repetir la pauta completa al terminar</span>
                   <Switch checked={values.repeat} onCheckedChange={(v) => set("repeat", v)} />
                 </label>
               )}
             </div>
 
-            <div className="space-y-2 rounded-lg border border-border p-3">
-              <Label>Inicio automático (opcional)</Label>
-              <p className="text-xs text-text-3">
-                Normalmente lo inicias tú con “Iniciar ahora”. Si este depende de otro medicamento, elige cuál y arranca solo.
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={values.startAfter ? String(values.startAfter.medicationId) : "none"}
-                  onValueChange={(v) =>
-                    set("startAfter", v === "none" ? null : { medicationId: Number(v), phase: null })
-                  }
-                >
-                  <SelectTrigger className="w-auto min-w-52">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Lo inicio yo</SelectItem>
-                    {others
-                      .filter((o) => !editing || o.id !== initial?.id)
-                      .map((o) => (
-                        <SelectItem key={o.id} value={String(o.id)}>
-                          Cuando otro: {o.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-                {values.startAfter && dependsOn && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-medium text-text">Más opciones</h3>
+
+              <Disclosure
+                title="Inicio automático"
+                summary={dependsOn ? `Empieza después de ${dependsOn.name}` : "Lo inicio yo"}
+                {...section("start")}
+              >
+                <p className="text-xs text-text-3">Si este depende de otro medicamento, elige cuál y arranca solo.</p>
+                <div className="flex flex-wrap items-center gap-2">
                   <Select
-                    value={values.startAfter.phase === null ? "end" : String(values.startAfter.phase)}
+                    value={values.startAfter ? String(values.startAfter.medicationId) : "none"}
                     onValueChange={(v) =>
-                      set("startAfter", { medicationId: values.startAfter!.medicationId, phase: v === "end" ? null : Number(v) })
+                      set("startAfter", v === "none" ? null : { medicationId: Number(v), phase: null })
                     }
                   >
-                    <SelectTrigger className="w-auto min-w-48">
+                    <SelectTrigger aria-label="Cuándo empieza" className="w-full sm:w-auto sm:min-w-52">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="end">termine del todo</SelectItem>
-                      {dependsOn.phases.map((p, i) => (
-                        <SelectItem key={i} value={String(i)}>
-                          llegue a la fase {i + 1}
-                          {p.label ? ` (${p.label})` : ""}
+                      <SelectItem value="none">Lo inicio yo</SelectItem>
+                      {others
+                        .filter((o) => !editing || o.id !== initial?.id)
+                        .map((o) => (
+                          <SelectItem key={o.id} value={String(o.id)}>
+                            Después de {o.name}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  {values.startAfter && dependsOn && (
+                    <Select
+                      value={values.startAfter.phase === null ? "end" : String(values.startAfter.phase)}
+                      onValueChange={(v) =>
+                        set("startAfter", { medicationId: values.startAfter!.medicationId, phase: v === "end" ? null : Number(v) })
+                      }
+                    >
+                      <SelectTrigger aria-label="En qué momento" className="w-full sm:w-auto sm:min-w-48">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="end">cuando termine del todo</SelectItem>
+                        {dependsOn.phases.map((p, i) => (
+                          <SelectItem key={i} value={String(i)}>
+                            cuando llegue a la fase {i + 1}
+                            {p.label ? ` (${p.label})` : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              </Disclosure>
+
+              <Disclosure
+                title="Recomendaciones y restricciones"
+                summary={values.warnings.length ? values.warnings.join(" · ") : "Ninguna"}
+                {...section("warnings")}
+              >
+              <div className="space-y-2">
+                <Label htmlFor="med-warning">Se muestran junto a cada toma</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="med-warning"
+                    placeholder="Ej: prohibido licor, no geles antibacteriales"
+                    maxLength={200}
+                    value={warningDraft}
+                    onChange={(e) => setWarningDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addWarning();
+                      }
+                    }}
+                  />
+                  <Button type="button" variant="outline" onClick={addWarning} disabled={!warningDraft.trim()}>
+                    Agregar
+                  </Button>
+                </div>
+                {values.warnings.length > 0 && (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {values.warnings.map((w) => (
+                      <li key={w} className="flex items-center gap-1 rounded-full bg-warning/10 py-1 pl-3 pr-1 text-xs text-warning">
+                        {w}
+                        <button
+                          type="button"
+                          aria-label={`Quitar ${w}`}
+                          className="tap-target rounded-full p-0.5 hover:bg-warning/20"
+                          onClick={() => set("warnings", values.warnings.filter((x) => x !== w))}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              </Disclosure>
+
+              <Disclosure
+                title="Fórmula y existencias"
+                summary={[
+                  prescription ? `${prescription.doctor || "Fórmula"} · ${prescription.issuedDate}` : "Sin fórmula",
+                  values.quantity !== null ? `entregado ${values.quantity}` : "sin llevar la cuenta",
+                ].join(" · ")}
+                {...section("stock")}
+              >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label>Fórmula médica</Label>
+                  <Select
+                    value={values.prescriptionId ? String(values.prescriptionId) : "none"}
+                    onValueChange={(v) => set("prescriptionId", v === "none" ? null : Number(v))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Sin fórmula</SelectItem>
+                      {prescriptions.map((p) => (
+                        <SelectItem key={p.id} value={String(p.id)}>
+                          {p.doctor || "Fórmula"} · {p.issuedDate}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Recomendaciones y restricciones</Label>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="Ej: prohibido licor, no geles antibacteriales"
-                  maxLength={200}
-                  value={warningDraft}
-                  onChange={(e) => setWarningDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addWarning();
-                    }
-                  }}
-                />
-                <Button type="button" variant="outline" onClick={addWarning} disabled={!warningDraft.trim()}>
-                  Agregar
-                </Button>
-              </div>
-              {values.warnings.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5">
-                  {values.warnings.map((w) => (
-                    <li key={w} className="flex items-center gap-1 rounded-full bg-warning/10 py-1 pl-3 pr-1 text-xs text-warning">
-                      {w}
-                      <button
-                        type="button"
-                        aria-label={`Quitar ${w}`}
-                        className="tap-target rounded-full p-0.5 hover:bg-warning/20"
-                        onClick={() => set("warnings", values.warnings.filter((x) => x !== w))}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Fórmula médica</Label>
-                <Select
-                  value={values.prescriptionId ? String(values.prescriptionId) : "none"}
-                  onValueChange={(v) => set("prescriptionId", v === "none" ? null : Number(v))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Sin fórmula</SelectItem>
-                    {prescriptions.map((p) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
-                        {p.doctor || "Fórmula"} · {p.issuedDate}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Cantidad entregada</Label>
-                <NumInput
-                  min={0}
-                  max={100000}
-                  step={0.5}
-                  value={values.quantity ?? 0}
-                  aria-label="Cantidad entregada"
-                  onCommit={(n) => set("quantity", n === 0 ? null : n)}
-                />
-                <p className="text-xs text-text-3">0 = no llevar la cuenta.</p>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Gasto por toma</Label>
-                <NumInput
-                  min={0.1}
-                  max={10000}
-                  step={0.5}
-                  value={values.perDose ?? 1}
-                  aria-label="Gasto por toma"
-                  onCommit={(n) => set("perDose", n)}
-                />
-                <p className="text-xs text-text-3">En las mismas unidades (ml, g, pastillas…).</p>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="med-notes">Notas</Label>
-              <Textarea id="med-notes" rows={2} maxLength={2000} value={values.notes} onChange={(e) => set("notes", e.target.value)} />
-            </div>
-
-            <div className="space-y-3">
-              <label className="flex items-center justify-between gap-3 text-sm text-text-2">
-                <span>Activo (si lo apagas, deja de aparecer en “Hoy”)</span>
-                <Switch checked={values.active} onCheckedChange={(v) => set("active", v)} />
-              </label>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-text-2">
-                <span>Pausar hasta (las tomas de esos días no se piden)</span>
-                <div className="flex items-center gap-1">
-                  <Input type="date" className="w-auto" value={values.pausedUntil} onChange={(e) => set("pausedUntil", e.target.value)} />
-                  {values.pausedUntil && (
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label="Quitar pausa" onClick={() => set("pausedUntil", "")}>
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Cantidad entregada</Label>
+                  <NumInput
+                    min={0}
+                    max={100000}
+                    step={0.5}
+                    value={values.quantity ?? 0}
+                    aria-label="Cantidad entregada"
+                    onCommit={(n) => set("quantity", n === 0 ? null : n)}
+                  />
+                  <p className="text-xs text-text-3">0 = no llevar la cuenta.</p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Gasto por toma</Label>
+                  <NumInput
+                    min={0.1}
+                    max={10000}
+                    step={0.5}
+                    value={values.perDose ?? 1}
+                    aria-label="Gasto por toma"
+                    onCommit={(n) => set("perDose", n)}
+                  />
+                  <p className="text-xs text-text-3">En las mismas unidades (ml, g, pastillas…).</p>
                 </div>
               </div>
-            </div>
 
-            {errors.length > 0 && (
-              <ul className="space-y-1 rounded-md bg-danger/10 px-3 py-2 text-xs text-danger">
-                {errors.map((e) => (
-                  <li key={e}>{e}</li>
-                ))}
-              </ul>
-            )}
+              </Disclosure>
+
+              <Disclosure
+                title="Color, notas y pausa"
+                summary={[colorName, values.notes.trim() ? "con notas" : null, values.pausedUntil ? `en pausa hasta ${values.pausedUntil}` : null, values.active ? null : "desactivado"]
+                  .filter(Boolean)
+                  .join(" · ")}
+                {...section("other")}
+              >
+                <div className="space-y-1.5">
+                  <Label>Color para reconocerlo</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        title={COLOR_LABEL[c]}
+                        aria-label={COLOR_LABEL[c]}
+                        aria-pressed={values.color === c}
+                        onClick={() => set("color", c)}
+                        className="h-8 w-8 rounded-full border-2 transition-transform aria-pressed:scale-110 aria-pressed:border-text"
+                        style={{ backgroundColor: COLOR_HEX[c], borderColor: values.color === c ? undefined : "transparent" }}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="med-notes">Notas (opcional)</Label>
+                  <Textarea id="med-notes" rows={2} maxLength={2000} value={values.notes} onChange={(e) => set("notes", e.target.value)} />
+                </div>
+                <label className="flex min-h-10 items-center justify-between gap-3 text-sm text-text-2">
+                  <span>Activo (si lo apagas, deja de aparecer en “Hoy”)</span>
+                  <Switch checked={values.active} onCheckedChange={(v) => set("active", v)} />
+                </label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="med-pause">Pausar hasta (opcional)</Label>
+                  <div className="flex items-center gap-1">
+                    <Input id="med-pause" type="date" className="w-auto" value={values.pausedUntil} onChange={(e) => set("pausedUntil", e.target.value)} />
+                    {values.pausedUntil && (
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label="Quitar pausa" onClick={() => set("pausedUntil", "")}>
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-xs text-text-3">Las tomas de esos días no se piden.</p>
+                </div>
+              </Disclosure>
+            </div>
           </DialogBody>
           <DialogFooter>
-            <Button type="submit" disabled={saving || errors.length > 0}>
-              {saving ? "Guardando…" : "Guardar"}
+            <Button type="button" variant="ghost" data-cancel onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Guardando…" : editing ? "Guardar cambios" : asCopy ? "Crear copia" : "Agregar medicamento"}
             </Button>
           </DialogFooter>
         </form>

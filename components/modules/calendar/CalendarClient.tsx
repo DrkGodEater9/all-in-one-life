@@ -12,14 +12,14 @@ import {
   startOfWeek,
 } from "date-fns";
 import { es } from "date-fns/locale";
-import { CalendarPlus, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { toast } from "@/components/ui/use-toast";
 import { api, qs } from "@/lib/api";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { toDateKey } from "@/lib/utils";
 
 import { DayView } from "./DayView";
@@ -32,6 +32,7 @@ import { ErrorState } from "@/components/ui/error-state";
 
 type View = "month" | "week" | "day";
 
+const VIEWS = ["month", "week", "day"] as const;
 const WEEK_OPTS = { weekStartsOn: 1 as const, locale: es };
 
 /** Rango [from, to] que hay que pedir a la API para la vista actual. */
@@ -46,30 +47,55 @@ function rangeFor(view: View, cursor: Date): { from: Date; to: Date } {
   };
 }
 
+/** Solo la primera letra: `capitalize` de CSS escribiría "25 De Diciembre". */
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** `null` hasta montar; `true` cuando el mes cabe con texto en las celdas. */
+function useIsWide() {
+  const [wide, setWide] = React.useState<boolean | null>(null);
+  React.useEffect(() => {
+    const query = window.matchMedia?.("(min-width: 1024px)");
+    if (!query) {
+      setWide(false);
+      return;
+    }
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+  return wide;
+}
+
 export function CalendarClient() {
-  const [view, setView] = React.useState<View>("month");
+  const [view, setView] = useUrlTab<View>(VIEWS, "month", "vista");
   const [cursor, setCursor] = React.useState<Date>(() => new Date());
   const [events, setEvents] = React.useState<CalendarEventDTO[]>([]);
   const [taskDays, setTaskDays] = React.useState<TaskDayDTO[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const [loadedRange, setLoadedRange] = React.useState<string | null>(null);
   const [failed, setFailed] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<EditableEvent | null>(null);
+  const wide = useIsWide();
 
   const range = React.useMemo(() => rangeFor(view, cursor), [view, cursor]);
   const fromKey = toDateKey(range.from);
   const toKey = toDateKey(range.to);
   const cursorKey = toDateKey(cursor);
+  const rangeKey = `${fromKey}_${toKey}`;
 
   // La vista Día tiene su propio endpoint (eventos + tareas), no necesita esto.
   const needsEvents = view !== "day";
+  // Esqueleto solo al cambiar de periodo: al refrescar, lo que hay sigue a la vista.
+  const loading = needsEvents && loadedRange !== rangeKey;
 
   React.useEffect(() => {
     if (!needsEvents) return;
     let cancelled = false;
-    setLoading(true);
     setFailed(false);
     // Los puntos de tareas son decorativos: si fallan, el calendario sigue.
     api
@@ -85,17 +111,11 @@ export function CalendarClient() {
       .then((data) => {
         if (!cancelled) setEvents(data);
       })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        setFailed(true);
-        toast({
-          variant: "destructive",
-          title: "No se pudieron cargar los eventos",
-          description: error instanceof Error ? error.message : undefined,
-        });
+      .catch(() => {
+        if (!cancelled) setFailed(true);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setLoadedRange(`${fromKey}_${toKey}`);
       });
     return () => {
       cancelled = true;
@@ -104,15 +124,18 @@ export function CalendarClient() {
 
   const refresh = React.useCallback(() => setRefreshKey((k) => k + 1), []);
 
-  const goPrev = () =>
-    setCursor((c) => (view === "month" ? addMonths(c, -1) : view === "week" ? addWeeks(c, -1) : addDays(c, -1)));
-  const goNext = () =>
-    setCursor((c) => (view === "month" ? addMonths(c, 1) : view === "week" ? addWeeks(c, 1) : addDays(c, 1)));
+  const step = (direction: 1 | -1) =>
+    setCursor((c) =>
+      view === "month" ? addMonths(c, direction) : view === "week" ? addWeeks(c, direction) : addDays(c, direction)
+    );
 
   const openDay = (date: Date) => {
     setCursor(date);
     setView("day");
   };
+
+  // En pantallas angostas el mes solo tiene puntos: tocar un día muestra su agenda debajo.
+  const selectMonthDay = (date: Date) => (wide ? openDay(date) : setCursor(date));
 
   const openCreate = () => {
     setEditing(null);
@@ -124,52 +147,64 @@ export function CalendarClient() {
     setDialogOpen(true);
   };
 
+  const dayTitle = sentence(format(cursor, "EEEE d 'de' LLLL", { locale: es }));
   const label =
     view === "month"
-      ? format(cursor, "LLLL yyyy", { locale: es })
+      ? sentence(format(cursor, "LLLL yyyy", { locale: es }))
       : view === "week"
         ? `${format(range.from, "d MMM", { locale: es })} – ${format(range.to, "d MMM yyyy", { locale: es })}`
-        : format(cursor, "EEEE d 'de' LLLL yyyy", { locale: es });
+        : `${dayTitle}, ${format(cursor, "yyyy")}`;
+
+  const dayView = (
+    <DayView
+      dateKey={cursorKey}
+      refreshKey={refreshKey}
+      onChanged={refresh}
+      onEditEvent={openEdit}
+      onCreate={openCreate}
+    />
+  );
 
   return (
-    <>
+    // El margen inferior en móvil deja sitio al botón flotante.
+    <div className="pb-16 md:pb-0">
       <PageHeader
         title="Calendario"
-        description="Eventos, recordatorios y tareas con fecha."
+        className="mb-4 flex-row items-center justify-between"
         action={
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setPickerOpen(true)} aria-label="Editar eventos">
-              <Pencil className="h-4 w-4" />
-              <span className="ml-2 hidden sm:inline">Editar eventos</span>
-              <span className="ml-2 sm:hidden">Editar</span>
+            <Button variant="outline" onClick={() => setPickerOpen(true)} aria-label="Buscar evento">
+              <Search />
+              Buscar
             </Button>
-            <Button onClick={openCreate} aria-label="Crear evento">
-              <CalendarPlus className="h-4 w-4" />
-              <span className="ml-2 hidden sm:inline">Nuevo evento</span>
-              <span className="ml-2 sm:hidden">Nuevo</span>
+            <Button onClick={openCreate} className="hidden md:inline-flex">
+              <Plus />
+              Nuevo evento
             </Button>
           </div>
         }
       />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-          <TabsList>
-            <TabsTrigger value="month">Mes</TabsTrigger>
-            <TabsTrigger value="week">Semana</TabsTrigger>
-            <TabsTrigger value="day">Día</TabsTrigger>
+        <Tabs value={view} onValueChange={setView} className="sm:order-2">
+          <TabsList className="flex w-full sm:inline-flex sm:w-auto">
+            <TabsTrigger value="month" className="flex-1">Mes</TabsTrigger>
+            <TabsTrigger value="week" className="flex-1">Semana</TabsTrigger>
+            <TabsTrigger value="day" className="flex-1">Día</TabsTrigger>
           </TabsList>
         </Tabs>
 
-        <div className="flex w-full items-center gap-2 sm:w-auto">
-          <Button variant="outline" size="icon-sm" onClick={goPrev} aria-label="Anterior">
-            <ChevronLeft className="h-4 w-4" />
+        <div className="flex min-w-0 items-center gap-1">
+          <Button variant="ghost" size="icon-sm" onClick={() => step(-1)} aria-label="Anterior">
+            <ChevronLeft />
           </Button>
-          <span className="min-w-0 flex-1 text-center text-sm capitalize text-text-2 sm:min-w-[10rem] sm:flex-none">{label}</span>
-          <Button variant="outline" size="icon-sm" onClick={goNext} aria-label="Siguiente">
-            <ChevronRight className="h-4 w-4" />
+          <h2 className="min-w-0 flex-1 text-center text-base font-medium text-text sm:min-w-[13rem] sm:flex-none" aria-live="polite">
+            {label}
+          </h2>
+          <Button variant="ghost" size="icon-sm" onClick={() => step(1)} aria-label="Siguiente">
+            <ChevronRight />
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setCursor(new Date())}>
+          <Button variant="outline" size="sm" onClick={() => setCursor(new Date())}>
             Hoy
           </Button>
         </div>
@@ -179,13 +214,29 @@ export function CalendarClient() {
         <ErrorState compact title="No se pudieron cargar los eventos: el calendario puede estar incompleto." onRetry={refresh} />
       ) : null}
 
-      {needsEvents && loading ? (
+      {loading ? (
         <div className="space-y-2">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>
       ) : view === "month" ? (
-        <MonthView cursor={cursor} events={events} tasks={taskDays} onSelectDay={openDay} />
+        <div className="space-y-4">
+          <MonthView
+            cursor={cursor}
+            events={events}
+            tasks={taskDays}
+            selectedKey={wide === false ? cursorKey : undefined}
+            onSelectDay={selectMonthDay}
+          />
+          {wide === false ? (
+            <section aria-labelledby="calendar-agenda" className="space-y-2">
+              <h3 id="calendar-agenda" className="text-sm font-medium text-text">
+                {dayTitle}
+              </h3>
+              {dayView}
+            </section>
+          ) : null}
+        </div>
       ) : view === "week" ? (
         <WeekView
           cursor={cursor}
@@ -195,14 +246,17 @@ export function CalendarClient() {
           onSelectEvent={(event) => openEdit(toEditable(event))}
         />
       ) : (
-        <DayView
-          dateKey={cursorKey}
-          refreshKey={refreshKey}
-          onChanged={refresh}
-          onEditEvent={openEdit}
-          onCreate={openCreate}
-        />
+        dayView
       )}
+
+      <Button
+        onClick={openCreate}
+        size="lg"
+        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 rounded-full px-5 md:hidden"
+      >
+        <Plus />
+        Nuevo evento
+      </Button>
 
       <EventPickerDialog
         open={pickerOpen}
@@ -220,7 +274,7 @@ export function CalendarClient() {
         defaultDate={cursorKey}
         onSaved={refresh}
       />
-    </>
+    </div>
   );
 }
 

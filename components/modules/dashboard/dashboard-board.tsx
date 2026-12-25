@@ -23,11 +23,13 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, LayoutGrid, RotateCcw } from "lucide-react";
 import { api } from "@/lib/api";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useModulePrefs } from "@/components/layout/ModulePrefs";
 import { usePalette } from "@/components/modules/settings/use-palette";
-import { Button, ToastAction, toast } from "@/components/ui";
+import { Button, EmptyState, ToastAction, toast } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { BalanceWidget } from "./balance-widget";
 import { CaloriesWidget } from "./calories-widget";
@@ -45,16 +47,16 @@ import {
   JobsWidget,
   PensumWidget,
 } from "./more-widgets";
-import { DragHandleContext, SizeToggleContext, WidgetRetryContext } from "./widget-shell";
+import { OrganizeContext, WidgetRetryContext, type CardMove } from "./widget-shell";
 
 /** Una card por módulo. El id es lo que se guarda en el orden del usuario. */
 const WIDGETS: Record<string, { label: string; Component: React.ComponentType }> = {
-  finance: { label: "Finanzas", Component: BalanceWidget },
-  nutrition: { label: "Nutrición", Component: CaloriesWidget },
+  finance: { label: "Saldo", Component: BalanceWidget },
+  nutrition: { label: "Calorías de hoy", Component: CaloriesWidget },
   gym: { label: "Gym", Component: GymWidget },
-  medications: { label: "Medicamentos", Component: MedicationsWidget },
-  calendar: { label: "Calendario", Component: UpcomingEventsWidget },
-  tasks: { label: "Tareas", Component: UrgentTasksWidget },
+  medications: { label: "Medicamentos de hoy", Component: MedicationsWidget },
+  calendar: { label: "Próximos eventos", Component: UpcomingEventsWidget },
+  tasks: { label: "Tareas urgentes", Component: UrgentTasksWidget },
   streaks: { label: "Rachas", Component: StreaksSection },
   projects: { label: "Proyectos", Component: ProjectsWidget },
   blog: { label: "Blog", Component: BlogWidget },
@@ -67,18 +69,33 @@ const WIDGETS: Record<string, { label: string; Component: React.ComponentType }>
 const ALL_IDS = Object.keys(WIDGETS);
 const COLUMN_COUNT = 3;
 
-/** Reparto inicial (aprox. parejo en alto). */
+/** Reparto inicial: arriba lo que se consulta a diario; abajo lo ocasional. */
 const DEFAULT_COLUMNS: string[][] = [
-  ["finance", "calendar", "medications", "courses", "blog"],
-  ["nutrition", "tasks", "gym", "jobs", "concepts"],
-  ["streaks", "projects", "hackathons", "pensum"],
+  ["medications", "finance", "projects", "courses", "blog"],
+  ["tasks", "nutrition", "gym", "jobs", "concepts"],
+  ["calendar", "streaks", "hackathons", "pensum"],
 ];
-const DEFAULT_ORDER = DEFAULT_COLUMNS.flatMap((c) => c);
+/** Orden inicial con una sola columna (celular) y en bento, por frecuencia de uso. */
+const DEFAULT_ORDER = [
+  "medications",
+  "tasks",
+  "calendar",
+  "streaks",
+  "nutrition",
+  "finance",
+  "gym",
+  "projects",
+  "courses",
+  "jobs",
+  "hackathons",
+  "pensum",
+  "concepts",
+  "blog",
+];
 
 /**
  * Estilos con diseño bento (todas las paletas menos la clásica): una sola rejilla
- * de 3 columnas en la que cada card ocupa 1 o 2 (botón abajo a la derecha de la
- * card). Usa el mismo orden que el celular (`order`), no las columnas de la clásica.
+ * de 3 columnas en la que cada card ocupa 1 o 2 (se elige en «Organizar»). Usa el mismo orden que el celular (`order`), no las columnas de la clásica.
  * Mientras el usuario no elija, Finanzas, Medicamentos y Proyectos ocupan 2.
  */
 const DEFAULT_WIDE = ["finance", "medications", "projects"];
@@ -152,50 +169,50 @@ function sanitizeOrder(input: unknown): string[] {
 
 // ── Una card arrastrable ─────────────────────────────────────────────────
 
-function SortableCard({
-  id,
-  bento = false,
-  wide = false,
-  onToggleWide,
-}: {
-  id: string;
-  bento?: boolean;
-  wide?: boolean;
-  onToggleWide?: () => void;
-}) {
+/** Lo que cada card necesita solo en modo «Organizar». */
+interface CardControls {
+  moves: CardMove[];
+  size: { wide: boolean; toggle: () => void } | null;
+}
+
+function SortableCard({ id, wide = false, controls }: { id: string; wide?: boolean; controls: CardControls | null }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
-    useSortable({ id });
+    useSortable({ id, disabled: !controls });
   const { Component } = WIDGETS[id];
   const [attempt, setAttempt] = React.useState(0);
   const retry = React.useCallback(() => setAttempt((n) => n + 1), []);
-  const handle = React.useMemo(
-    () => ({ setActivatorNodeRef, attributes: attributes as React.HTMLAttributes<HTMLElement>, listeners }),
-    [setActivatorNodeRef, attributes, listeners]
-  );
 
-  const size = React.useMemo(
-    () => (bento && onToggleWide ? { wide, toggle: onToggleWide } : null),
-    [bento, wide, onToggleWide]
-  );
+  const organize = controls
+    ? {
+        handle: { setActivatorNodeRef, attributes: attributes as React.HTMLAttributes<HTMLElement>, listeners },
+        ...controls,
+      }
+    : null;
 
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("min-w-0", bento && wide && "sm:col-span-2", isDragging && "opacity-40")}
+      className={cn("min-w-0", wide && "sm:col-span-2", isDragging && "opacity-40")}
     >
-      <DragHandleContext.Provider value={handle}>
-        <SizeToggleContext.Provider value={size}>
-          <WidgetRetryContext.Provider value={retry}>
-            <Component key={attempt} />
-          </WidgetRetryContext.Provider>
-        </SizeToggleContext.Provider>
-      </DragHandleContext.Provider>
+      <OrganizeContext.Provider value={organize}>
+        <WidgetRetryContext.Provider value={retry}>
+          <Component key={attempt} />
+        </WidgetRetryContext.Provider>
+      </OrganizeContext.Provider>
     </div>
   );
 }
 
-function Column({ id, items }: { id: string; items: string[] }) {
+function Column({
+  id,
+  items,
+  controlsFor,
+}: {
+  id: string;
+  items: string[];
+  controlsFor: (id: string) => CardControls | null;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
     <SortableContext items={items} strategy={verticalListSortingStrategy}>
@@ -207,7 +224,7 @@ function Column({ id, items }: { id: string; items: string[] }) {
         )}
       >
         {items.map((itemId) => (
-          <SortableCard key={itemId} id={itemId} />
+          <SortableCard key={itemId} id={itemId} controls={controlsFor(itemId)} />
         ))}
       </div>
     </SortableContext>
@@ -248,6 +265,12 @@ export function DashboardBoard() {
   const [order, setOrder] = React.useState<string[]>(DEFAULT_ORDER);
   const [wideIds, setWideIds] = React.useState<string[]>(DEFAULT_WIDE);
   const [activeId, setActiveId] = React.useState<string | null>(null);
+  const [organizing, setOrganizing] = React.useState(false);
+  const [today, setToday] = React.useState("");
+  React.useEffect(() => {
+    const text = new Date().toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+    setToday(text.charAt(0).toUpperCase() + text.slice(1));
+  }, []);
 
   // `dirty` solo se activa por acciones del usuario (soltar una card, restablecer),
   // nunca por cargar datos ni por los movimientos intermedios de un arrastre.
@@ -401,7 +424,7 @@ export function DashboardBoard() {
   function reset() {
     const previous = { columns, order, wideIds };
     toast({
-      title: "Orden restablecido",
+      title: "Orden y tamaños restablecidos",
       action: (
         <ToastAction
           altText="Deshacer"
@@ -422,25 +445,112 @@ export function DashboardBoard() {
     setWideIds(DEFAULT_WIDE);
   }
 
+  /** Flechas: la alternativa al arrastre, con un solo toque. */
+  function swapInOrder(id: string, neighbor: string) {
+    markDirty();
+    setOrder((prev) => arrayMove(prev, prev.indexOf(id), prev.indexOf(neighbor)));
+  }
+
+  function listControls(id: string): CardControls | null {
+    if (!organizing) return null;
+    const ids = visible(order);
+    const i = ids.indexOf(id);
+    return {
+      moves: [
+        { label: "Mover antes", icon: ArrowUp, disabled: i === 0, run: () => swapInOrder(id, ids[i - 1]) },
+        { label: "Mover después", icon: ArrowDown, disabled: i === ids.length - 1, run: () => swapInOrder(id, ids[i + 1]) },
+      ],
+      size: bento ? { wide: wideIds.includes(id), toggle: () => toggleWide(id) } : null,
+    };
+  }
+
+  /** Clásico en pantalla ancha: arriba/abajo en la columna y de columna a columna. */
+  function columnControls(id: string): CardControls | null {
+    if (!organizing) return null;
+    const col = findColumn(id, columns);
+    const ids = visible(columns[col]);
+    const i = ids.indexOf(id);
+
+    const swap = (neighbor: string) => {
+      markDirty();
+      setColumns((prev) =>
+        prev.map((c, n) => (n === col ? arrayMove(c, c.indexOf(id), c.indexOf(neighbor)) : c))
+      );
+    };
+    const shift = (to: number) => {
+      markDirty();
+      setColumns((prev) =>
+        prev.map((c, n) => {
+          if (n === col) return c.filter((x) => x !== id);
+          if (n === to) return [...c.slice(0, i), id, ...c.slice(i)];
+          return c;
+        })
+      );
+    };
+
+    return {
+      moves: [
+        { label: "Subir", icon: ArrowUp, disabled: i === 0, run: () => swap(ids[i - 1]) },
+        { label: "Bajar", icon: ArrowDown, disabled: i === ids.length - 1, run: () => swap(ids[i + 1]) },
+        { label: "Mover a la columna izquierda", icon: ArrowLeft, disabled: col === 0, run: () => shift(col - 1) },
+        { label: "Mover a la columna derecha", icon: ArrowRight, disabled: col === COLUMN_COUNT - 1, run: () => shift(col + 1) },
+      ],
+      size: null,
+    };
+  }
+
   const overlay = (
     <DragOverlay dropAnimation={null}>{activeId ? <DragPreview id={activeId} /> : null}</DragOverlay>
   );
 
-  return (
-    <div className="space-y-3">
-      <div className="flex justify-end">
-        <Button variant="ghost" size="sm" onClick={reset}>
-          <RotateCcw className="h-3.5 w-3.5" />
-          Restablecer orden
-        </Button>
-      </div>
+  const ready = wide !== null && paletteReady;
 
-      {wide === null || !paletteReady ? (
+  return (
+    <div>
+      <PageHeader
+        title="Home"
+        description={organizing ? "Arrastra ⋮⋮ o usa las flechas." : today || "\u00a0"}
+        className="flex-row items-center justify-between"
+        action={
+          <div className="flex flex-wrap justify-end gap-2">
+            {organizing ? (
+              <>
+                <Button variant="ghost" size="sm" onClick={reset}>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restablecer orden
+                </Button>
+                <Button size="sm" onClick={() => setOrganizing(false)}>
+                  <Check className="h-3.5 w-3.5" />
+                  Listo
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={() => setOrganizing(true)}>
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Organizar
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      {!ready ? (
         <div className="grid gap-4 lg:grid-cols-3" aria-hidden>
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-40 rounded-xl border border-border bg-surface" />
           ))}
         </div>
+      ) : visible(ALL_IDS).length === 0 ? (
+        <EmptyState
+          icon={LayoutGrid}
+          title="No hay cards visibles"
+          description="Ocultaste todas las cards del Home."
+          action={
+            <Button asChild size="sm">
+              <Link href="/settings">Elegir cards en Configuración</Link>
+            </Button>
+          }
+        />
       ) : bento ? (
         <DndContext
           sensors={sensors}
@@ -452,13 +562,7 @@ export function DashboardBoard() {
           <SortableContext items={visible(order)} strategy={rectSortingStrategy}>
             <div className="grid grid-cols-1 gap-4 [grid-auto-flow:dense] sm:grid-cols-2 min-[1100px]:grid-cols-3">
               {visible(order).map((id) => (
-                <SortableCard
-                  key={id}
-                  id={id}
-                  bento
-                  wide={wideIds.includes(id)}
-                  onToggleWide={() => toggleWide(id)}
-                />
+                <SortableCard key={id} id={id} wide={wideIds.includes(id)} controls={listControls(id)} />
               ))}
             </div>
           </SortableContext>
@@ -475,7 +579,7 @@ export function DashboardBoard() {
         >
           <div className="grid grid-cols-3 items-stretch gap-4">
             {columns.map((items, i) => (
-              <Column key={i} id={`col-${i}`} items={visible(items)} />
+              <Column key={i} id={`col-${i}`} items={visible(items)} controlsFor={columnControls} />
             ))}
           </div>
           {overlay}
@@ -491,13 +595,23 @@ export function DashboardBoard() {
           <SortableContext items={visible(order)} strategy={verticalListSortingStrategy}>
             <div className="flex flex-col gap-4">
               {visible(order).map((id) => (
-                <SortableCard key={id} id={id} />
+                <SortableCard key={id} id={id} controls={listControls(id)} />
               ))}
             </div>
           </SortableContext>
           {overlay}
         </DndContext>
       )}
+
+      {organizing ? (
+        <p className="mt-4 text-center text-xs text-text-3">
+          Para ocultar o mostrar cards,{" "}
+          <Link href="/settings" className="text-accent underline underline-offset-2">
+            ve a Configuración
+          </Link>
+          .
+        </p>
+      ) : null}
     </div>
   );
 }

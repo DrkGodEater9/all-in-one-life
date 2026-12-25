@@ -63,6 +63,7 @@ describe("EventFormDialog", () => {
     renderDialog();
 
     await user.type(screen.getByLabelText("Título"), "Reunión de equipo");
+    await user.click(screen.getByRole("button", { name: /lugar, link y notas/i }));
     await user.type(screen.getByLabelText("Link de reunión (opcional)"), "no-es-una-url");
     await user.click(screen.getByRole("button", { name: /crear evento/i }));
 
@@ -79,6 +80,7 @@ describe("EventFormDialog", () => {
     const { onSaved } = renderDialog();
 
     await user.type(screen.getByLabelText("Título"), "Reunión de equipo");
+    await user.click(screen.getByRole("button", { name: /lugar, link y notas/i }));
     await user.type(
       screen.getByLabelText("Link de reunión (opcional)"),
       "https://meet.google.com/abc-defg-hij"

@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Download, Pencil, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
-import { formatMoney, toDateKey } from "@/lib/utils";
+import { cn, formatMoney, toDateKey } from "@/lib/utils";
 import {
   Button,
   Dialog,
@@ -15,18 +15,19 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Label,
   Progress,
-  Separator,
   Skeleton,
+  Stat,
   toast,
 } from "@/components/ui";
+import { confirmAction } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/error-state";
 import { decimalField, numberText } from "./form-fields";
 import { Segmented } from "./segmented";
-import { EditCreditLineDialog } from "./edit-credit-line-dialog";
+import { EditCreditLineForm } from "./credit-line-form";
+import { DETAIL_DIALOG, Field, fieldProps } from "./field";
 import { creditLineProgress, formatDateLabel } from "./finance-utils";
 import type { CreditLineDetail, CreditMovement } from "./types";
-import { confirmAction } from "@/components/ui/confirm";
 
 const schema = z.object({
   type: z.enum(["withdrawal", "payment"]),
@@ -48,70 +49,64 @@ export function CreditLineDetailDialog({
   onOpenChange,
   onChanged,
 }: CreditLineDetailDialogProps) {
+  return (
+    <Dialog open={creditLineId !== null} onOpenChange={onOpenChange}>
+      <DialogContent className={DETAIL_DIALOG} aria-describedby={undefined}>
+        {creditLineId !== null ? (
+          <CreditLineDetailBody key={creditLineId} creditLineId={creditLineId} onChanged={onChanged} />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CreditLineDetailBody({
+  creditLineId,
+  onChanged,
+}: {
+  creditLineId: number;
+  onChanged: () => void;
+}) {
   const [line, setLine] = React.useState<CreditLineDetail | null>(null);
-  const [loading, setLoading] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
 
-  const form = useForm<Values>({
-    resolver: zodResolver(schema),
-    defaultValues: { type: "withdrawal", amount: "", date: toDateKey(), notes: "" },
-  });
-  const { errors, isSubmitting } = form.formState;
-  const type = form.watch("type");
-
   const load = React.useCallback(() => {
-    if (creditLineId === null) return;
-    setLoading(true);
+    setFailed(false);
     api
       .get<CreditLineDetail>(`/finance/credit-lines/${creditLineId}`)
       .then(setLine)
       .catch((error: unknown) => {
+        setFailed(true);
         toast({
           variant: "destructive",
           title: "No se pudo cargar la línea de crédito",
           description: error instanceof ApiClientError ? error.message : "Inténtalo de nuevo",
         });
-      })
-      .finally(() => setLoading(false));
+      });
   }, [creditLineId]);
 
   React.useEffect(() => {
-    if (creditLineId === null) return;
-    form.reset({ type: "withdrawal", amount: "", date: toDateKey(), notes: "" });
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [creditLineId]);
+  }, [load]);
 
-  async function onSubmit(values: Values) {
-    if (creditLineId === null) return;
-    try {
-      await api.post(`/finance/credit-lines/${creditLineId}/movements`, {
-        type: values.type,
-        amount: Number(values.amount),
-        date: values.date,
-        notes: values.notes?.trim() || undefined,
-      });
-      toast({ title: values.type === "withdrawal" ? "Retiro registrado" : "Pago registrado" });
-      form.reset({ type: values.type, amount: "", date: toDateKey(), notes: "" });
-      load();
-      onChanged();
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "No se pudo registrar el movimiento",
-        description: error instanceof ApiClientError ? error.message : "Inténtalo de nuevo",
-      });
-    }
+  function refresh() {
+    load();
+    onChanged();
   }
 
   async function deleteMovement(movement: CreditMovement) {
-    if (!(await confirmAction({ title: "¿Eliminar este movimiento?", description: "Se quita del historial de la línea de crédito.", confirmLabel: "Eliminar movimiento" }))) return;
-    if (creditLineId === null) return;
+    const kind = movement.type === "withdrawal" ? "retiro" : "pago";
+    const ok = await confirmAction({
+      title: `¿Eliminar el ${kind} de ${formatMoney(movement.amount)} del ${formatDateLabel(movement.date)}?`,
+      description: "Se quita del historial de la línea de crédito.",
+      confirmLabel: `Eliminar ${kind}`,
+    });
+    if (!ok) return;
     try {
       await api.delete(`/finance/credit-lines/${creditLineId}/movements/${movement.id}`);
       toast({ title: "Movimiento eliminado" });
-      load();
-      onChanged();
+      refresh();
     } catch (error) {
       toast({
         variant: "destructive",
@@ -121,171 +116,218 @@ export function CreditLineDetailDialog({
     }
   }
 
-  const progress = line ? creditLineProgress(line) : 0;
+  if (!line) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Línea de crédito</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="space-y-3">
+          {failed ? (
+            <ErrorState title="No se pudo cargar la línea de crédito" onRetry={load} />
+          ) : (
+            <>
+              <Skeleton className="h-8 w-2/3" />
+              <Skeleton className="h-20 w-full" />
+            </>
+          )}
+        </DialogBody>
+      </>
+    );
+  }
+
+  if (editing) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle className="break-words">Editar {line.name}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <EditCreditLineForm
+            line={line}
+            onCancel={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false);
+              refresh();
+            }}
+          />
+        </DialogBody>
+      </>
+    );
+  }
+
+  // Lo más importante primero: lo que se debe; si no se lleva, lo disponible.
+  const main =
+    line.owed !== null
+      ? { label: "Debes", value: line.owed }
+      : line.limit !== null
+        ? { label: "Disponible", value: line.available ?? 0 }
+        : { label: "Usado", value: line.used };
 
   return (
-    <Dialog open={creditLineId !== null} onOpenChange={onOpenChange}>
-      <DialogContent>
-        {loading && !line ? (
-          <DialogBody className="space-y-3">
-            <Skeleton className="h-8 w-2/3" />
-            <Skeleton className="h-20 w-full" />
-          </DialogBody>
-        ) : line ? (
-          <>
-            <DialogHeader>
-              <div className="flex items-center justify-between gap-3">
-                <DialogTitle>{line.name}</DialogTitle>
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="ml-auto inline-flex items-center gap-1.5 text-xs text-text-2 transition-colors hover:text-accent"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Editar
-                </button>
-                <a
-                  href={`/api/finance/credit-lines/${line.id}/export`}
-                  className="inline-flex items-center gap-1.5 text-xs text-text-2 transition-colors hover:text-accent"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Exportar Excel
-                </a>
-              </div>
-            </DialogHeader>
+    <>
+      <DialogHeader>
+        <DialogTitle className="break-words">{line.name}</DialogTitle>
+      </DialogHeader>
 
-            <DialogBody className="space-y-5">
-              <div className="space-y-2">
-                {line.owed !== null ? (
-                  <p className="font-mono text-sm tabular-nums text-text">
-                    Debes {formatMoney(line.owed)}
-                  </p>
-                ) : null}
-                {line.limit !== null ? (
-                  <>
-                    <Progress value={progress} />
-                    <div className="flex items-baseline justify-between text-xs">
-                      <span className="font-mono tabular-nums text-text-2">
-                        Usado {formatMoney(line.used)} / {formatMoney(line.limit)}
+      <DialogBody className="space-y-5">
+        <div className="space-y-2">
+          <Stat label={main.label} value={formatMoney(main.value)} valueClassName="break-words" />
+          {line.limit !== null ? (
+            <>
+              <Progress value={creditLineProgress(line)} aria-label="Cupo usado" />
+              <p className="font-mono text-xs tabular-nums text-text-2">
+                {formatMoney(line.used)} usado de {formatMoney(line.limit)}
+                {line.owed !== null ? ` · ${formatMoney(line.available ?? 0)} disponible` : null}
+              </p>
+            </>
+          ) : line.owed !== null ? (
+            <p className="font-mono text-xs tabular-nums text-text-2">
+              {formatMoney(line.used)} usado
+            </p>
+          ) : null}
+        </div>
+
+        <MovementForm line={line} onSaved={refresh} />
+
+        <div className="space-y-1 border-t border-border pt-3">
+          <h2 className="text-sm font-medium text-text">Movimientos</h2>
+          {line.movements.length === 0 ? (
+            <p className="py-2 text-xs text-text-3">Todavía no hay retiros ni pagos.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {line.movements.map((movement) => (
+                <li key={movement.id} className="group flex items-center gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-text">
+                      {movement.type === "withdrawal" ? "Retiro" : "Pago"}
+                      <span className="ml-2 text-xs text-text-3">
+                        {formatDateLabel(movement.date)}
                       </span>
-                      <span className="font-mono tabular-nums text-text">
-                        Disponible {formatMoney(line.available ?? 0)}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <p className="font-mono text-sm tabular-nums text-text">
-                    Usado {formatMoney(line.used)}
-                  </p>
-                )}
-              </div>
-
-              <Separator />
-
-              <div className="space-y-2">
-                <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-                  Historial
-                </p>
-                {line.movements.length === 0 ? (
-                  <p className="text-xs text-text-3">Todavía no hay movimientos.</p>
-                ) : (
-                  <ul className="max-h-64 divide-y divide-border overflow-y-auto">
-                    {line.movements.map((movement) => (
-                      <li
-                        key={movement.id}
-                        className="group flex items-center justify-between gap-2 py-2 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <span className="text-text-2">{formatDateLabel(movement.date)}</span>
-                          {movement.notes ? (
-                            <span className="ml-2 truncate text-text-3">{movement.notes}</span>
-                          ) : null}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span
-                            className={
-                              "font-mono tabular-nums " +
-                              (movement.type === "withdrawal" ? "text-danger" : "text-success")
-                            }
-                          >
-                            {movement.type === "withdrawal" ? "−" : "+"}
-                            {formatMoney(movement.amount)}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label="Eliminar movimiento"
-                            onClick={() => deleteMovement(movement)}
-                            className="hover-reveal tap-target rounded-sm text-text-3 transition-opacity hover:text-danger"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <Separator />
-
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
-                <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-                  Registrar movimiento
-                </p>
-
-                <Segmented
-                  value={type}
-                  onChange={(v) => form.setValue("type", v)}
-                  options={[
-                    { value: "withdrawal", label: "Retiro" },
-                    { value: "payment", label: "Pago" },
-                  ]}
-                  aria-label="Tipo de movimiento"
-                />
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <div className="flex-1 space-y-1.5">
-                    <Label htmlFor="mov-amount">Monto</Label>
-                    <Input
-                      id="mov-amount"
-                      placeholder="0.00"
-                      className="font-mono tabular-nums"
-                      {...decimalField(form.register("amount"))}
-                    />
+                    </p>
+                    {movement.notes ? (
+                      <p className="line-clamp-2 break-words text-xs text-text-2">
+                        {movement.notes}
+                      </p>
+                    ) : null}
                   </div>
-                  <div className="flex-1 space-y-1.5">
-                    <Label htmlFor="mov-date">Fecha</Label>
-                    <Input id="mov-date" type="date" {...form.register("date")} />
-                  </div>
-                </div>
+                  <span
+                    className={cn(
+                      "shrink-0 font-mono text-sm tabular-nums",
+                      movement.type === "withdrawal" ? "text-danger" : "text-success"
+                    )}
+                  >
+                    {movement.type === "withdrawal" ? "−" : "+"}
+                    {formatMoney(movement.amount)}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="hover-reveal shrink-0"
+                    aria-label={`Eliminar ${movement.type === "withdrawal" ? "retiro" : "pago"} de ${formatMoney(movement.amount)}`}
+                    onClick={() => deleteMovement(movement)}
+                  >
+                    <Trash2 />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="mov-notes">Nota (opcional)</Label>
-                  <Input id="mov-notes" placeholder="¿Para qué fue?" {...form.register("notes")} />
-                </div>
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Pencil /> Editar línea
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <a href={`/api/finance/credit-lines/${line.id}/export`}>
+              <Download /> Exportar Excel
+            </a>
+          </Button>
+        </div>
+      </DialogBody>
+    </>
+  );
+}
 
-                {errors.amount ? (
-                  <p role="alert" className="text-xs text-danger">{errors.amount.message}</p>
-                ) : null}
-                {errors.date ? <p role="alert" className="text-xs text-danger">{errors.date.message}</p> : null}
+function MovementForm({ line, onSaved }: { line: CreditLineDetail; onSaved: () => void }) {
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { type: "withdrawal", amount: "", date: toDateKey(), notes: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
+  const type = form.watch("type");
 
-                <Button type="submit" disabled={isSubmitting} className="w-full">
-                  {isSubmitting ? "Guardando…" : type === "withdrawal" ? "Registrar retiro" : "Registrar pago"}
-                </Button>
-              </form>
-            </DialogBody>
-          </>
-        ) : null}
-      </DialogContent>
+  async function onSubmit(values: Values) {
+    try {
+      await api.post(`/finance/credit-lines/${line.id}/movements`, {
+        type: values.type,
+        amount: Number(values.amount),
+        date: values.date,
+        notes: values.notes?.trim() || undefined,
+      });
+      toast({ title: values.type === "withdrawal" ? "Retiro registrado" : "Pago registrado" });
+      form.reset({ type: values.type, amount: "", date: toDateKey(), notes: "" });
+      onSaved();
+    } catch (error) {
+      // El servidor rechaza, p. ej., un retiro mayor que el disponible: va junto al monto.
+      if (error instanceof ApiClientError && error.status === 400) {
+        form.setError("amount", { message: error.message });
+      }
+      toast({
+        variant: "destructive",
+        title: "No se pudo registrar el movimiento",
+        description: error instanceof ApiClientError ? error.message : "Inténtalo de nuevo",
+      });
+    }
+  }
 
-      <EditCreditLineDialog
-        line={editing ? line : null}
-        onOpenChange={setEditing}
-        onSaved={() => {
-          load();
-          onChanged();
+  const hint =
+    type === "withdrawal" && line.limit !== null
+      ? `Máximo disponible: ${formatMoney(line.available ?? 0)}`
+      : undefined;
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3" noValidate>
+      <Segmented
+        value={type}
+        onChange={(v) => {
+          form.setValue("type", v);
+          form.clearErrors("amount");
         }}
+        options={[
+          { value: "withdrawal", label: "Retiro" },
+          { value: "payment", label: "Pago" },
+        ]}
+        aria-label="Tipo de movimiento"
+        className="w-full [&>button]:flex-1"
       />
-    </Dialog>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id="mov-amount" label="Monto" error={errors.amount?.message} hint={hint}>
+          <Input
+            {...fieldProps("mov-amount", errors.amount?.message, Boolean(hint))}
+            placeholder="0"
+            className="font-mono tabular-nums"
+            {...decimalField(form.register("amount"))}
+          />
+        </Field>
+        <Field id="mov-date" label="Fecha" error={errors.date?.message}>
+          <Input
+            {...fieldProps("mov-date", errors.date?.message)}
+            type="date"
+            {...form.register("date")}
+          />
+        </Field>
+      </div>
+
+      <Field id="mov-notes" label="Nota" optional>
+        <Input id="mov-notes" maxLength={500} placeholder="¿Para qué fue?" {...form.register("notes")} />
+      </Field>
+
+      <Button type="submit" disabled={isSubmitting} className="w-full">
+        {isSubmitting ? "Guardando…" : type === "withdrawal" ? "Registrar retiro" : "Registrar pago"}
+      </Button>
+    </form>
   );
 }

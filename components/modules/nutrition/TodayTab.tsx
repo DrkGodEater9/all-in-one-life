@@ -1,19 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Trash2, UtensilsCrossed } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
   Card,
-  EmptyState,
-  SectionHeader,
   Skeleton,
   toast,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
+import { confirmAction } from "@/components/ui/confirm";
 import { FoodSearchDialog } from "./FoodSearchDialog";
+import { guessMealType } from "./parts";
 import {
   MEAL_LABELS,
   MEAL_TYPES,
@@ -31,21 +31,18 @@ function ItemRow({
   onDelete: () => void;
 }) {
   return (
-    <li className="flex items-center gap-2 border-t border-border py-2.5 first:border-t-0">
+    <li className="flex items-center gap-2 border-t border-border py-2.5">
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 truncate text-sm text-text">
-          <span className="truncate">{item.foodName}</span>
-          {item.isEstimated ? (
-            <Badge variant="neutral" className="shrink-0">
-              estimado
-            </Badge>
-          ) : null}
-        </p>
-        <p className="mt-0.5 font-mono text-xs text-text-3">
-          {formatNumber(item.amountG)} g
-          {item.state !== "unknown" ? ` · ${STATE_LABELS[item.state]}` : ""} · P{" "}
-          {formatNumber(item.proteinG)} · C {formatNumber(item.carbsG)} · G{" "}
-          {formatNumber(item.fatG)}
+        <p className="line-clamp-2 break-words text-sm text-text">{item.foodName}</p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-text-3">
+          <span>
+            {formatNumber(item.amountG)} g
+            {item.state !== "unknown" ? ` · ${STATE_LABELS[item.state]}` : ""}
+          </span>
+          <span className="font-mono">
+            · P {formatNumber(item.proteinG)} · C {formatNumber(item.carbsG)} · G {formatNumber(item.fatG)}
+          </span>
+          {item.isEstimated ? <Badge variant="neutral">estimado</Badge> : null}
         </p>
       </div>
       <span className="shrink-0 font-mono text-sm text-text">
@@ -83,10 +80,16 @@ export function TodayTab({
     return map;
   }, [log]);
 
-  async function deleteItem(id: number) {
+  async function deleteItem(item: MealItem) {
+    const ok = await confirmAction({
+      title: `¿Eliminar «${item.foodName}» de hoy?`,
+      description: `${formatNumber(item.amountG)} g · ${formatNumber(item.kcal)} kcal`,
+      confirmLabel: "Eliminar alimento",
+    });
+    if (!ok) return;
     try {
-      await api.delete(`/nutrition/log/item/${id}`);
-      toast({ title: "Item eliminado" });
+      await api.delete(`/nutrition/log/item/${item.id}`);
+      toast({ title: "Alimento eliminado" });
       onChanged();
     } catch (error) {
       toast({
@@ -100,70 +103,55 @@ export function TodayTab({
   if (loading) {
     return (
       <div className="space-y-3">
-        {MEAL_TYPES.map((t) => (
-          <Skeleton key={t} className="h-28 w-full" />
-        ))}
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      {MEAL_TYPES.map((mealType) => {
-        const items = byType.get(mealType) ?? [];
-        const kcal = items.reduce((sum, i) => sum + i.kcal, 0);
+      <Button size="lg" className="w-full sm:w-auto" onClick={() => setDialogMeal(guessMealType())}>
+        <Plus />
+        Añadir alimento
+      </Button>
 
-        return (
-          <Card key={mealType} className="p-4">
-            <SectionHeader
-              title={MEAL_LABELS[mealType]}
-              description={
-                items.length > 0
-                  ? `${items.length} ${items.length === 1 ? "alimento" : "alimentos"} · ${formatNumber(kcal)} kcal`
-                  : "Sin registros"
-              }
-              action={
+      {/* Una sola lista con las cuatro comidas: las vacías ocupan una línea. */}
+      <Card className="divide-y divide-border">
+        {MEAL_TYPES.map((mealType) => {
+          const items = byType.get(mealType) ?? [];
+          const kcal = items.reduce((sum, i) => sum + i.kcal, 0);
+
+          return (
+            <section key={mealType} className="px-4 py-2">
+              <div className="flex min-h-10 items-center gap-3">
+                <h2 className="min-w-0 flex-1 text-sm font-medium text-text">{MEAL_LABELS[mealType]}</h2>
+                {items.length > 0 ? (
+                  <span className="font-mono text-sm text-text">{formatNumber(kcal)} kcal</span>
+                ) : (
+                  <span className="text-xs text-text-3">Sin registros</span>
+                )}
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="icon-sm"
                   aria-label={`Añadir alimento a ${MEAL_LABELS[mealType]}`}
                   onClick={() => setDialogMeal(mealType)}
                 >
                   <Plus />
                 </Button>
-              }
-            />
+              </div>
 
-            {items.length > 0 ? (
-              <ul className="mt-3">
-                {items.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    onDelete={() => void deleteItem(item.id)}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <EmptyState
-                icon={UtensilsCrossed}
-                title="Nada registrado todavía"
-                className="py-6"
-                action={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDialogMeal(mealType)}
-                  >
-                    <Plus />
-                    Añadir alimento
-                  </Button>
-                }
-              />
-            )}
-          </Card>
-        );
-      })}
+              {items.length > 0 ? (
+                <ul>
+                  {items.map((item) => (
+                    <ItemRow key={item.id} item={item} onDelete={() => void deleteItem(item)} />
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          );
+        })}
+      </Card>
 
       {dialogMeal ? (
         <FoodSearchDialog

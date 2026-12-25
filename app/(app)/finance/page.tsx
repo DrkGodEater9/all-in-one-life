@@ -4,7 +4,7 @@ import { FinanceClient } from "@/components/modules/finance/finance-client";
 
 export const metadata: Metadata = {
   title: "Finanzas",
-  description: "Saldos, transacciones, deudas y activos.",
+  description: "Saldos, movimientos, deudas y activos.",
 };
 
 export default function FinancePage() {
@@ -12,7 +12,7 @@ export default function FinancePage() {
     <>
       <PageHeader
         title="Finanzas"
-        description="Saldos, transacciones, deudas y activos."
+        description="Saldos, movimientos, deudas y activos."
       />
       <FinanceClient />
     </>

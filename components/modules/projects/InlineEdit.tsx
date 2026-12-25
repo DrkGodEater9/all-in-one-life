@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,6 +34,7 @@ export function InlineEdit({
   const [draft, setDraft] = useState(value);
   const [saving, setSaving] = useState(false);
   const skipBlur = useRef(false);
+  const inFlight = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -47,12 +50,14 @@ export function InlineEdit({
   }, [draft, editing]);
 
   async function commit() {
+    if (inFlight.current) return;
     const next = draft.trim();
     if (next === value.trim()) {
       setEditing(false);
       setDraft(value);
       return;
     }
+    inFlight.current = true;
     setSaving(true);
     try {
       await onSave(next);
@@ -61,6 +66,7 @@ export function InlineEdit({
       setDraft(value);
       setEditing(false);
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -88,15 +94,25 @@ export function InlineEdit({
         }}
         aria-label={`Editar ${label}`}
         className={cn(
-          "-mx-2 block w-full rounded-md px-2 py-1 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent",
-          multiline ? "whitespace-pre-wrap" : "truncate",
+          "group -mx-2 flex w-full items-start gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent",
           !value ? "text-text-3" : undefined,
           displayClassName
         )}
       >
-        {value || placeholder}
+        <span className={cn("min-w-0 flex-1 break-words", multiline && "whitespace-pre-wrap")}>
+          {value || placeholder}
+        </span>
+        <Pencil className="hover-reveal mt-1 h-3.5 w-3.5 shrink-0 text-text-3" aria-hidden />
       </button>
     );
+  }
+
+  function handleBlur() {
+    if (skipBlur.current) {
+      skipBlur.current = false;
+      return;
+    }
+    void commit();
   }
 
   const commonProps = {
@@ -105,42 +121,70 @@ export function InlineEdit({
     maxLength,
     value: draft,
     "aria-label": label,
-    onBlur: () => {
-      if (skipBlur.current) {
-        skipBlur.current = false;
-        return;
-      }
-      void commit();
-    },
   };
 
   if (multiline) {
+    // Se guarda al salir del conjunto campo + botones, no al pasar entre ellos.
     return (
-      <textarea
-        {...commonProps}
-        ref={textareaRef}
-        rows={3}
-        placeholder={placeholder}
-        className={cn(sharedClass, "resize-none text-sm leading-relaxed")}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            cancel();
-          }
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            skipBlur.current = true;
-            void commit();
-          }
+      <div
+        className="space-y-2"
+        onBlur={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget)) return;
+          handleBlur();
         }}
-      />
+      >
+        <textarea
+          {...commonProps}
+          ref={textareaRef}
+          rows={3}
+          placeholder={placeholder}
+          className={cn(sharedClass, "resize-none text-sm leading-relaxed")}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              cancel();
+            }
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              skipBlur.current = true;
+              void commit();
+            }
+          }}
+        />
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={saving}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={cancel}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={saving}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              skipBlur.current = true;
+              void commit();
+            }}
+          >
+            {saving ? "Guardando..." : "Guardar cambios"}
+          </Button>
+        </div>
+      </div>
     );
   }
 
   return (
     <input
       {...commonProps}
+      onBlur={handleBlur}
       type="text"
       placeholder={placeholder}
       className={cn(sharedClass, displayClassName)}

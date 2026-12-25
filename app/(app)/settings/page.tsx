@@ -4,7 +4,7 @@ import { SettingsClient } from "@/components/modules/settings/settings-client";
 
 export const metadata: Metadata = {
   title: "Configuración — Personal OS",
-  description: "Metas nutricionales, zona horaria, agua y tema.",
+  description: "Módulos, apariencia, metas y conexiones.",
 };
 
 export default function SettingsPage() {
@@ -12,7 +12,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="Configuración"
-        description="Metas nutricionales, zona horaria, objetivo de agua y tema."
+        description="Módulos, apariencia, metas y conexiones."
       />
       <SettingsClient />
     </>

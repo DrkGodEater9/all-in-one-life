@@ -3,14 +3,14 @@
 import * as React from "react";
 import { BookOpen, Dumbbell, GraduationCap, Briefcase, Library, NotebookPen, Trophy } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
-import { Badge, EmptyState, Progress } from "@/components/ui";
+import { Badge, Progress } from "@/components/ui";
 import type { BlogPost } from "@/components/modules/blog/types";
 import type { CourseSummary } from "@/components/modules/courses/types";
 import type { JobApplication } from "@/components/modules/jobs/types";
 import type { Hackathon } from "@/components/modules/hackathons/types";
-import { HACKATHON_STATUS_LABEL, HACKATHON_STATUS_TONE } from "@/components/modules/hackathons/constants";
+import { HACKATHON_STATUS_LABEL, HACKATHON_STATUS_TONE, HACKATHON_TZ } from "@/components/modules/hackathons/constants";
 import { summarize, type PensumProgress } from "@/components/modules/pensum/utils";
-import { WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
+import { WidgetEmpty, WidgetError, WidgetShell, WidgetSkeleton } from "./widget-shell";
 
 type State<T> =
   | { status: "loading" }
@@ -46,7 +46,7 @@ function Big({ value, label }: { value: React.ReactNode; label: string }) {
 }
 
 function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString("es", { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("es", { day: "numeric", month: "short", timeZone: HACKATHON_TZ });
 }
 
 // ── Gym ──────────────────────────────────────────────────────────────────
@@ -68,10 +68,18 @@ export function GymWidget() {
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" && (
         <div className="space-y-3">
-          <Big value={state.data.daysTrained} label={`de ${state.data.daysInMonth} días entrenados este mes`} />
-          <Progress value={(state.data.daysTrained / state.data.daysInMonth) * 100} className="h-1.5" />
+          <Big
+            value={state.data.daysTrained}
+            label={state.data.daysTrained === 1 ? "día entrenado este mes" : "días entrenados este mes"}
+          />
+          <Progress
+            value={(state.data.daysTrained / new Date().getDate()) * 100}
+            className="h-1.5"
+            aria-label="Días entrenados de los que van del mes"
+          />
           <p className="text-xs text-text-3">
-            {state.data.workoutCount} {state.data.workoutCount === 1 ? "entrenamiento" : "entrenamientos"}
+            De {new Date().getDate()} que van · {state.data.workoutCount}{" "}
+            {state.data.workoutCount === 1 ? "entrenamiento" : "entrenamientos"}
           </p>
         </div>
       )}
@@ -88,10 +96,9 @@ export function BlogWidget() {
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" &&
         (state.data.length === 0 ? (
-          <EmptyState title="Aún no hay notas" className="py-4" />
+          <WidgetEmpty title="Aún no hay notas" href="/blog" action="Abrir el blog" />
         ) : (
-          <div className="space-y-3">
-            <Big value={state.data.length} label={state.data.length === 1 ? "nota" : "notas"} />
+          <div className="space-y-2">
             <ul className="space-y-1.5">
               {[...state.data]
                 .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt))
@@ -103,6 +110,9 @@ export function BlogWidget() {
                   </li>
                 ))}
             </ul>
+            <p className="text-xs text-text-3">
+              {state.data.length} {state.data.length === 1 ? "nota" : "notas"} en total
+            </p>
           </div>
         ))}
     </WidgetShell>
@@ -130,17 +140,15 @@ export function ConceptsWidget() {
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" &&
         (state.data.length === 0 ? (
-          <EmptyState title="Aún no hay conceptos" className="py-4" />
+          <WidgetEmpty title="Aún no hay conceptos" href="/concepts" action="Abrir conceptos" />
         ) : (
           (() => {
             const c = pick(state.data);
             return (
               <div className="space-y-2">
-                <p className="text-[11px] uppercase tracking-wide text-text-3">
-                  Concepto del día · {state.data.length} en total
-                </p>
-                <p className="text-base text-text">{c.term}</p>
+                <p className="text-base font-medium text-text">{c.term}</p>
                 <p className="line-clamp-4 text-sm text-text-2">{c.definition}</p>
+                <p className="text-xs text-text-3">Concepto del día · {state.data.length} en total</p>
               </div>
             );
           })()
@@ -158,26 +166,26 @@ export function CoursesWidget() {
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" &&
         (state.data.length === 0 ? (
-          <EmptyState title="Aún no hay cursos" className="py-4" />
+          <WidgetEmpty title="Aún no hay cursos" href="/courses" action="Abrir cursos" />
         ) : (
-          <ul className="space-y-3">
-            {[...state.data]
-              .filter((c) => c.progress.percent < 100)
-              .sort((a, b) => b.progress.percent - a.progress.percent)
-              .slice(0, 3)
-              .map((c) => (
-                <li key={c.id} className="space-y-1">
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="truncate text-text">{c.name}</span>
-                    <span className="shrink-0 font-mono text-xs text-text-3">{Math.round(c.progress.percent)}%</span>
-                  </div>
-                  <Progress value={c.progress.percent} className="h-1.5" />
-                </li>
-              ))}
-            {state.data.every((c) => c.progress.percent >= 100) && (
-              <li className="text-sm text-text-2">Terminaste todos tus cursos 🎉</li>
-            )}
-          </ul>
+          (() => {
+            const open = state.data.filter((c) => c.progress.percent < 100).sort((a, b) => b.progress.percent - a.progress.percent);
+            if (open.length === 0) return <WidgetEmpty title="Terminaste todos tus cursos" />;
+            return (
+              <ul className="space-y-3">
+                {open.slice(0, 3).map((c) => (
+                  <li key={c.id} className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2 text-sm">
+                      <span className="truncate text-text">{c.name}</span>
+                      <span className="shrink-0 font-mono text-xs text-text-3">{Math.round(c.progress.percent)}%</span>
+                    </div>
+                    <Progress value={c.progress.percent} className="h-1.5" aria-label={`Avance de ${c.name}`} />
+                  </li>
+                ))}
+                {open.length > 3 ? <li className="text-xs text-text-3">+{open.length - 3} más en curso</li> : null}
+              </ul>
+            );
+          })()
         ))}
     </WidgetShell>
   );
@@ -197,7 +205,7 @@ export function JobsWidget() {
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" &&
         (state.data.length === 0 ? (
-          <EmptyState title="Aún no hay postulaciones" className="py-4" />
+          <WidgetEmpty title="Aún no hay postulaciones" href="/jobs" action="Abrir empleo" />
         ) : (
           (() => {
             const active = state.data.filter((a) => IN_PROGRESS.has(a.status)).length;
@@ -207,8 +215,14 @@ export function JobsWidget() {
               <div className="space-y-3">
                 <Big value={active} label={active === 1 ? "postulación en curso" : "postulaciones en curso"} />
                 <div className="flex flex-wrap gap-1.5">
-                  <Badge variant="warning">{interviews} entrevistas/pruebas</Badge>
-                  <Badge variant="success">{offers} ofertas</Badge>
+                  {interviews > 0 && (
+                    <Badge variant="warning">{interviews} en entrevista o prueba</Badge>
+                  )}
+                  {offers > 0 && (
+                    <Badge variant="success">
+                      {offers} {offers === 1 ? "oferta" : "ofertas"}
+                    </Badge>
+                  )}
                   <Badge variant="neutral">{state.data.length} en total</Badge>
                 </div>
               </div>
@@ -231,18 +245,24 @@ export function HackathonsWidget() {
           const now = new Date().toISOString();
           const next = state.data
             .filter((h) => h.status !== "finalizado" && h.status !== "descartado")
-            .map((h) => ({ h, when: h.startsAt ?? h.signupClosesAt ?? h.signupOpensAt }))
-            .filter((x): x is { h: Hackathon; when: string } => x.when !== null && x.when >= now)
+            .map((h) => ({
+              h,
+              when: h.startsAt ?? h.signupClosesAt ?? h.signupOpensAt,
+              what: h.startsAt ? "Empieza" : h.signupClosesAt ? "Cierra inscripción" : "Abre inscripción",
+            }))
+            .filter((x): x is { h: Hackathon; when: string; what: string } => x.when !== null && x.when >= now)
             .sort((a, b) => a.when.localeCompare(b.when))
             .slice(0, 3);
-          if (next.length === 0) return <EmptyState title="Sin hackatones próximos" className="py-4" />;
+          if (next.length === 0) return <WidgetEmpty title="Sin hackatones próximos" href="/hackathons" action="Abrir hackatones" />;
           return (
             <ul className="space-y-2">
-              {next.map(({ h, when }) => (
+              {next.map(({ h, when, what }) => (
                 <li key={h.id} className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm text-text">{h.name}</p>
-                    <p className="text-xs text-text-3">{shortDate(when)}</p>
+                    <p className="text-xs text-text-3">
+                      {what} {shortDate(when)}
+                    </p>
                   </div>
                   <Badge variant={HACKATHON_STATUS_TONE[h.status]}>{HACKATHON_STATUS_LABEL[h.status]}</Badge>
                 </li>
@@ -264,7 +284,8 @@ export function PensumWidget() {
       {state.status === "ready" &&
         (() => {
           const s = summarize(state.data);
-          if (!s.periods.length) return <EmptyState title="Aún no marcas materias" className="py-4" />;
+          if (!s.periods.length)
+            return <WidgetEmpty title="Aún no marcas materias" href="/pensum" action="Abrir el pensum" />;
           return (
             <div className="space-y-3">
               <Big value={s.average === null ? "—" : s.average.toFixed(2)} label="promedio acumulado" />

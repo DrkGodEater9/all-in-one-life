@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Card, CardContent } from "@/components/ui";
+import { Button, Card, CardContent, Progress } from "@/components/ui";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PENSUM_SLOTS, SLOT_LEVEL, TOTAL_CREDITS, resolveSlot, type PensumSlot } from "./catalog";
 import { TYPE_COLOR } from "./PensumGrid";
 import { plannedRows, summarize, type PensumProgress } from "./utils";
@@ -13,9 +14,14 @@ import { plannedRows, summarize, type PensumProgress } from "./utils";
 export function PensumPlanner({
   progress,
   onOpen,
+  onPlan,
+  onGoToMalla,
 }: {
   progress: PensumProgress;
   onOpen: (slot: PensumSlot) => void;
+  /** Abre una materia sin marcar, lista para planearla. */
+  onPlan: (slot: PensumSlot) => void;
+  onGoToMalla: () => void;
 }) {
   const planned = plannedRows(progress);
   const byPeriod = new Map<number, typeof planned>();
@@ -31,19 +37,32 @@ export function PensumPlanner({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-text-2">
-        Aprobado + en curso + planeado:{" "}
-        <span className="font-mono text-text">
-          {coveredCredits}/{TOTAL_CREDITS}
-        </span>{" "}
-        créditos. Marca materias como “Quiero verla” en la malla o en las electivas para armar tu
-        ruta.
-      </p>
+      <div className="space-y-1.5">
+        <p className="text-sm text-text-2">
+          Con lo aprobado, en curso y planeado cubres{" "}
+          <span className="font-mono text-text">
+            {coveredCredits}/{TOTAL_CREDITS}
+          </span>{" "}
+          créditos.
+        </p>
+        <Progress value={(coveredCredits / TOTAL_CREDITS) * 100} aria-label="Créditos cubiertos por tu plan" />
+      </div>
 
       {periods.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border px-3 py-4 text-sm text-text-2">
-          Todavía no has planeado materias.
-        </p>
+        <EmptyState
+          className="rounded-md border border-dashed border-border py-6"
+          title="Todavía no has planeado materias"
+          description={
+            unplaced.length > 0
+              ? "Elige una de la lista de abajo y ponle semestre."
+              : "Marca materias como “Quiero verla” en la malla."
+          }
+          action={
+            <Button variant="outline" onClick={onGoToMalla}>
+              Ir a la malla
+            </Button>
+          }
+        />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {periods.map(([period, rows]) => (
@@ -61,10 +80,10 @@ export function PensumPlanner({
                       <button
                         type="button"
                         onClick={() => onOpen(slot)}
-                        className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm text-text hover:bg-surface-2"
+                        className="flex min-h-10 w-full items-center gap-2 rounded px-1 py-1 text-left text-sm text-text hover:bg-surface-2"
                       >
                         <span className="h-4 w-1 shrink-0 rounded-full" style={{ background: TYPE_COLOR[slot.type] }} />
-                        <span className="min-w-0 flex-1 truncate">{name(slot)}</span>
+                        <span className="min-w-0 flex-1">{name(slot)}</span>
                         <span className="text-xs text-text-3">{slot.credits} cr</span>
                       </button>
                     </li>
@@ -77,21 +96,22 @@ export function PensumPlanner({
       )}
 
       {unplaced.length > 0 && (
-        <details className="rounded-md border border-border bg-surface px-3 py-2">
-          <summary className="cursor-pointer text-sm text-text">
-            Sin ubicar ({unplaced.length} materias, {unplaced.reduce((s, x) => s + x.credits, 0)} cr)
+        <details className="rounded-md border border-border bg-surface px-3 py-2" open={periods.length === 0 || undefined}>
+          <summary className="min-h-8 cursor-pointer text-sm font-medium text-text">
+            Sin planear ({unplaced.length} {unplaced.length === 1 ? "materia" : "materias"},{" "}
+            {unplaced.reduce((s, x) => s + x.credits, 0)} cr)
           </summary>
           <ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
             {unplaced.map((slot) => (
               <li key={slot.key}>
                 <button
                   type="button"
-                  onClick={() => onOpen(slot)}
-                  className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm text-text-2 hover:bg-surface-2 hover:text-text"
+                  onClick={() => onPlan(slot)}
+                  className="flex min-h-10 w-full items-center gap-2 rounded px-1 py-1 text-left text-sm text-text-2 hover:bg-surface-2 hover:text-text"
                 >
                   <span className="h-4 w-1 shrink-0 rounded-full" style={{ background: TYPE_COLOR[slot.type] }} />
-                  <span className="min-w-0 flex-1 truncate">{name(slot)}</span>
-                  <span className="text-xs text-text-3">N{SLOT_LEVEL.get(slot.key)}</span>
+                  <span className="min-w-0 flex-1">{name(slot)}</span>
+                  <span className="shrink-0 text-xs text-text-3">Nivel {SLOT_LEVEL.get(slot.key)}</span>
                 </button>
               </li>
             ))}

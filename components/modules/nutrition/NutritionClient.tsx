@@ -26,10 +26,10 @@ import type {
 import { useUrlTab } from "@/lib/use-url-tab";
 import { ErrorState } from "@/components/ui/error-state";
 
-const TABS = ["recipes", "shopping", "today", "weight", "water"] as const;
+const TABS = ["today", "recipes", "shopping", "water", "weight"] as const;
 
 export function NutritionClient() {
-  const [tab, setTab] = useUrlTab(TABS, "recipes");
+  const [tab, setTab] = useUrlTab(TABS, "today");
   // La fecha se fija en el cliente para respetar el huso del usuario.
   const [date, setDate] = React.useState<string | null>(null);
   React.useEffect(() => setDate(toDateKey()), []);
@@ -163,36 +163,42 @@ export function NutritionClient() {
   }, [date, loadWater]);
 
   return (
-    <div className="space-y-5">
-      <NutritionHeader
-        summary={summary}
-        streak={streak}
-        loading={loadingDay || !date}
-      />
-
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="max-w-full overflow-x-auto">
-          <TabsTrigger value="recipes">Recetas</TabsTrigger>
-          <TabsTrigger value="shopping">
-            Compras{plan.length > 0 ? ` (${plan.length})` : ""}
+    <Tabs value={tab} onValueChange={setTab}>
+      {/* Lo diario primero: registrar lo que se come. En celular las pestañas ocupan todo el ancho. */}
+      <TabsList className="flex w-full sm:inline-flex sm:w-auto">
+        {[
+          ["today", "Hoy"],
+          ["recipes", "Recetas"],
+          ["shopping", "Compras"],
+          ["water", "Agua"],
+          ["weight", "Peso"],
+        ].map(([value, label]) => (
+          <TabsTrigger key={value} value={value} className="flex-auto px-2 sm:flex-none sm:px-4">
+            {label}
+            {value === "shopping" && plan.length > 0 ? (
+              <span className="font-mono text-text-3" aria-label={`${plan.length} recetas elegidas`}>
+                {plan.length}
+              </span>
+            ) : null}
           </TabsTrigger>
-          <TabsTrigger value="today">Hoy</TabsTrigger>
-          <TabsTrigger value="weight">Peso</TabsTrigger>
-          <TabsTrigger value="water">Agua</TabsTrigger>
-        </TabsList>
+        ))}
+      </TabsList>
 
-        <TabsContent value="today">
-          {dayFailed && !log ? (
-            <ErrorState title="No se pudo cargar el día" onRetry={refreshDay} />
-          ) : (
+      <TabsContent value="today">
+        {dayFailed && !log ? (
+          <ErrorState title="No se pudo cargar el día" onRetry={refreshDay} />
+        ) : (
+          <div className="space-y-3">
+            <NutritionHeader summary={summary} streak={streak} loading={!date || (loadingDay && !summary)} />
             <TodayTab
               date={date ?? ""}
               log={log}
-              loading={loadingDay || !date}
+              loading={!date || (loadingDay && !log)}
               onChanged={refreshDay}
             />
-          )}
-        </TabsContent>
+          </div>
+        )}
+      </TabsContent>
 
         <TabsContent value="recipes">
           {recipesFailed && !recipes?.length ? (
@@ -210,7 +216,14 @@ export function NutritionClient() {
         </TabsContent>
 
         <TabsContent value="shopping">
-          <ShoppingTab recipes={recipes} plan={plan} onChange={updatePlan} />
+          <ShoppingTab
+            recipes={recipes}
+            recipesFailed={recipesFailed && !recipes?.length}
+            onRetryRecipes={() => void loadRecipes()}
+            onGoToRecipes={() => setTab("recipes")}
+            plan={plan}
+            onChange={updatePlan}
+          />
         </TabsContent>
 
         <TabsContent value="weight">
@@ -220,7 +233,7 @@ export function NutritionClient() {
             <WeightTab
               date={date ?? ""}
               logs={weights}
-              loading={loadingWeight || !date}
+              loading={!date || (loadingWeight && weights.length === 0)}
               onChanged={loadWeights}
             />
           )}
@@ -233,13 +246,12 @@ export function NutritionClient() {
             <WaterTab
               date={date ?? ""}
               water={water}
-              loading={loadingWater || !date}
+              loading={!date || (loadingWater && !water)}
               onChanged={refreshWater}
             />
           )}
         </TabsContent>
-      </Tabs>
-    </div>
+    </Tabs>
   );
 }
 

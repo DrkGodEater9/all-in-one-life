@@ -53,7 +53,7 @@ export function GymClient() {
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="grid w-full grid-cols-4">
         <TabsTrigger value="rutinas">Rutinas</TabsTrigger>
-        <TabsTrigger value="entrenos">Entrenos</TabsTrigger>
+        <TabsTrigger value="entrenos">Historial</TabsTrigger>
         <TabsTrigger value="progreso">Progreso</TabsTrigger>
         <TabsTrigger value="medidas">Medidas</TabsTrigger>
       </TabsList>
@@ -66,7 +66,7 @@ export function GymClient() {
         )}
       </TabsContent>
       <TabsContent value="entrenos">
-        <WorkoutsTab />
+        <WorkoutsTab onGoToRoutines={() => setTab("rutinas")} />
       </TabsContent>
       <TabsContent value="progreso">
         <ProgressTab />

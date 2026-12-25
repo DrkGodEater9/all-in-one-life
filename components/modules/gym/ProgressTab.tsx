@@ -9,8 +9,8 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Label,
   Progress,
-  SectionHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -26,10 +26,13 @@ import {
   formatAmount,
   formatDate,
   formatDateShort,
+  formatDuration,
   formatKg,
+  formatMonth,
   type ExerciseOption,
   type ExerciseRecords,
   type ExerciseSession,
+  type ExerciseType,
   type Streak,
 } from "@/components/modules/gym/types";
 import { ErrorState } from "@/components/ui/error-state";
@@ -43,7 +46,9 @@ export function ProgressTab() {
   const [loadingList, setLoadingList] = React.useState(true);
   const [loadingExercise, setLoadingExercise] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
+  const [exerciseFailed, setExerciseFailed] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
+  const [exerciseAttempt, setExerciseAttempt] = React.useState(0);
 
   React.useEffect(() => {
     let active = true;
@@ -88,6 +93,7 @@ export function ProgressTab() {
     if (!selected) return;
     let active = true;
     setLoadingExercise(true);
+    setExerciseFailed(false);
     (async () => {
       const encoded = encodeURIComponent(selected);
       try {
@@ -100,6 +106,7 @@ export function ProgressTab() {
         setRecords(record);
       } catch (error) {
         if (active) {
+          setExerciseFailed(true);
           toast({
             variant: "destructive",
             title: "No se pudo cargar el ejercicio",
@@ -114,77 +121,30 @@ export function ProgressTab() {
     return () => {
       active = false;
     };
-  }, [selected]);
+  }, [selected, exerciseAttempt]);
 
-  const chartData = React.useMemo(
-    () =>
-      sessions
-        .filter((session) => session.maxWeightKg !== null)
-        .map((session) => ({
-          label: formatDateShort(session.date),
-          peso: session.maxWeightKg ?? 0,
-          volumen: session.totalVolume,
-        })),
-    [sessions]
-  );
+  const type: ExerciseType =
+    exercises.find((exercise) => exercise.name === selected)?.type ?? "weight";
 
-  const streakPct =
-    streak && streak.daysInMonth > 0
-      ? Math.round((streak.daysTrained / streak.daysInMonth) * 100)
-      : 0;
+  if (loadingList) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-full sm:w-72" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <ErrorState title="No se pudo cargar el progreso" onRetry={() => setAttempt((n) => n + 1)} />
+    );
+  }
 
   return (
     <div className="space-y-4">
-      <SectionHeader
-        title="Progreso"
-        description="Evolución por ejercicio y racha del mes."
-        action={
-          exercises.length ? (
-            <Select value={selected} onValueChange={setSelected}>
-              <SelectTrigger className="w-[190px]" aria-label="Ejercicio">
-                <SelectValue placeholder="Ejercicio" />
-              </SelectTrigger>
-              <SelectContent>
-                {exercises.map((exercise) => (
-                  <SelectItem key={exercise.name} value={exercise.name}>
-                    {exercise.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null
-        }
-      />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Racha del mes</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {streak ? (
-            <>
-              <Stat
-                label="días entrenados este mes"
-                value={
-                  <span className="font-mono tabular-nums">
-                    {streak.daysTrained}
-                    <span className="text-text-3">/{streak.daysInMonth}</span>
-                  </span>
-                }
-              />
-              <Progress value={streakPct} />
-            </>
-          ) : (
-            <Skeleton className="h-16 w-full" />
-          )}
-        </CardContent>
-      </Card>
-
-      {loadingList ? (
-        <Skeleton className="h-64 w-full" />
-      ) : failed ? (
-        <ErrorState title="No se pudo cargar el progreso" onRetry={() => setAttempt((n) => n + 1)} />
-      ) : exercises.length === 0 ? (
+      {exercises.length === 0 ? (
         <EmptyState
           icon={TrendingUp}
           title="Sin datos de progreso"
@@ -192,74 +152,184 @@ export function ProgressTab() {
         />
       ) : (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Peso máximo por sesión</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {loadingExercise ? (
-                <Skeleton className="h-56 w-full" />
-              ) : chartData.length === 0 ? (
-                <EmptyState
-                  icon={LineChartIcon}
-                  title="Sin series con peso registradas"
-                  description="Registra series de este ejercicio para ver la gráfica."
-                />
-              ) : (
-                <div className="h-56 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart
-                      data={chartData}
-                      margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
-                    >
-                      <XAxis dataKey="label" {...axisProps} />
-                      <YAxis width={44} unit=" kg" {...axisProps} />
-                      <Tooltip {...tooltipProps} />
-                      <Line type="monotone" dataKey="peso" name="Peso máx." {...lineProps} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <div className="space-y-1.5 sm:max-w-xs">
+            <Label htmlFor="progress-exercise">Ejercicio</Label>
+            <Select value={selected} onValueChange={setSelected}>
+              <SelectTrigger id="progress-exercise" className="h-11 w-full">
+                <SelectValue placeholder="Elige un ejercicio" />
+              </SelectTrigger>
+              <SelectContent>
+                {exercises.map((exercise) => (
+                  <SelectItem key={exercise.name} value={exercise.name}>
+                    {exercise.name}
+                    {exercise.logged ? "" : " (sin series)"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Records personales</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {loadingExercise || !records ? (
-                <Skeleton className="h-20 w-full" />
-              ) : (
-                <div className="grid grid-cols-2 gap-4">
-                  <Stat
-                    label="Mejor peso"
-                    valueClassName="font-mono tabular-nums"
-                    value={
-                      records.bestWeight ? `${formatKg(records.bestWeight.value)} kg` : "—"
-                    }
-                    sub={
-                      records.bestWeight ? formatDate(records.bestWeight.date) : "Sin registro"
-                    }
-                  />
-                  <Stat
-                    label="Mejor volumen"
-                    valueClassName="font-mono tabular-nums"
-                    value={
-                      records.bestVolume
-                        ? `${formatAmount(records.bestVolume.value)} kg`
-                        : "—"
-                    }
-                    sub={
-                      records.bestVolume ? formatDate(records.bestVolume.date) : "Sin registro"
-                    }
-                  />
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          {exerciseFailed ? (
+            <ErrorState
+              title="No se pudo cargar el ejercicio"
+              onRetry={() => setExerciseAttempt((n) => n + 1)}
+            />
+          ) : loadingExercise || !records ? (
+            <>
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-64 w-full" />
+            </>
+          ) : sessions.length === 0 ? (
+            <EmptyState
+              icon={LineChartIcon}
+              title={`Aún no registras series de ${selected}`}
+              description="Anota una serie en un entreno y verás aquí tus marcas y la gráfica."
+            />
+          ) : (
+            <ExerciseProgress type={type} sessions={sessions} records={records} />
+          )}
         </>
       )}
+
+      {streak ? <MonthSummary streak={streak} /> : null}
+    </div>
+  );
+}
+
+/** Marcas y gráfica según el tipo: kg, repeticiones o distancia/tiempo. */
+function ExerciseProgress({
+  type,
+  sessions,
+  records,
+}: {
+  type: ExerciseType;
+  sessions: ExerciseSession[];
+  records: ExerciseRecords;
+}) {
+  const hasDistance = sessions.some((session) => session.totalDistanceKm > 0);
+
+  const chart =
+    type === "bodyweight"
+      ? {
+          title: "Repeticiones por sesión",
+          name: "Reps",
+          unit: "",
+          value: (session: ExerciseSession) => session.totalReps,
+        }
+      : type === "cardio"
+        ? hasDistance
+          ? {
+              title: "Distancia por sesión",
+              name: "Distancia",
+              unit: " km",
+              value: (session: ExerciseSession) => session.totalDistanceKm,
+            }
+          : {
+              title: "Minutos por sesión",
+              name: "Tiempo",
+              unit: " min",
+              value: (session: ExerciseSession) => Math.round(session.totalDurationSecs / 60),
+            }
+        : {
+            title: "Peso máximo por sesión",
+            name: "Peso máx.",
+            unit: " kg",
+            value: (session: ExerciseSession) => session.maxWeightKg,
+          };
+
+  const data = sessions
+    .map((session) => ({ label: formatDateShort(session.date), valor: chart.value(session) }))
+    .filter((point) => point.valor !== null);
+
+  const record = (label: string, value: string | null, date?: string) => (
+    <Stat
+      key={label}
+      label={label}
+      valueClassName="font-mono tabular-nums"
+      value={value ?? "—"}
+      sub={date ? formatDate(date) : value === null ? "Sin registro" : undefined}
+    />
+  );
+
+  const { bestWeight, bestVolume, bestReps } = records;
+  const longest = Math.max(...sessions.map((session) => session.totalDurationSecs));
+  const farthest = Math.max(...sessions.map((session) => session.totalDistanceKm));
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Récords personales</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 gap-4">
+          {type === "cardio" ? (
+            <>
+              {record("Sesión más larga", longest > 0 ? formatDuration(longest) : null)}
+              {record("Mayor distancia", farthest > 0 ? `${formatAmount(farthest, 2)} km` : null)}
+            </>
+          ) : type === "bodyweight" ? (
+            <>
+              {record("Mejor serie", bestReps ? `${bestReps.value} reps` : null, bestReps?.date)}
+              {record("Sesiones", String(records.sessionCount))}
+            </>
+          ) : (
+            <>
+              {record(
+                "Mejor peso",
+                bestWeight ? `${formatKg(bestWeight.value)} kg` : null,
+                bestWeight?.date
+              )}
+              {record(
+                "Mejor volumen",
+                bestVolume ? `${formatAmount(bestVolume.value)} kg` : null,
+                bestVolume?.date
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{chart.title}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {data.length === 0 ? (
+            <EmptyState
+              icon={LineChartIcon}
+              title="Sin series con peso registradas"
+              description="Registra series de este ejercicio para ver la gráfica."
+            />
+          ) : (
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+                  <XAxis dataKey="label" {...axisProps} />
+                  <YAxis width={52} unit={chart.unit} {...axisProps} />
+                  <Tooltip {...tooltipProps} />
+                  <Line type="monotone" dataKey="valor" name={chart.name} {...lineProps} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+function MonthSummary({ streak }: { streak: Streak }) {
+  const pct =
+    streak.daysInMonth > 0 ? Math.round((streak.daysTrained / streak.daysInMonth) * 100) : 0;
+
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-surface p-4">
+      <p className="text-sm text-text">
+        {formatMonth(streak.month)}: entrenaste {streak.daysTrained}{" "}
+        {streak.daysTrained === 1 ? "día" : "días"}
+        <span className="text-text-3"> de {streak.daysInMonth}</span>
+      </p>
+      <Progress value={pct} aria-label="Días entrenados este mes" />
     </div>
   );
 }

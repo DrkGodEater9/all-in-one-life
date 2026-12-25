@@ -4,7 +4,6 @@ import * as React from "react";
 import { useForm, type Path, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useTheme } from "next-themes";
 import { Loader2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import {
@@ -22,9 +21,14 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
-  Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   toast,
 } from "@/components/ui";
+import { ErrorState } from "@/components/ui/error-state";
+import { useUrlTab } from "@/lib/use-url-tab";
 import type { Goal } from "@/components/modules/nutrition/types";
 import { DEFAULT_WATER_GOAL_ML, usePreferences } from "./use-preferences";
 import { ModulesSection } from "./ModulesSection";
@@ -39,7 +43,7 @@ function digitsOnly<T extends Record<string, unknown>>(form: UseFormReturn<T>, n
   return {
     ...reg,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      e.target.value = e.target.value.replace(/D/g, "");
+      e.target.value = e.target.value.replace(/\D/g, "");
       return reg.onChange(e);
     },
   };
@@ -57,17 +61,42 @@ const goalsSchema = z.object({
 });
 type GoalsValues = z.infer<typeof goalsSchema>;
 
+const GOAL_FIELDS = [
+  { name: "kcal", label: "Calorías (kcal)", maxLength: 5 },
+  { name: "proteinG", label: "Proteína (g)", maxLength: 4 },
+  { name: "carbsG", label: "Carbohidratos (g)", maxLength: 4 },
+  { name: "fatG", label: "Grasa (g)", maxLength: 3 },
+] as const;
+
+/** Acción principal de un formulario: a todo el ancho en celular y avisa si hay cambios pendientes. */
+function SaveRow({ label, dirty, saving = false }: { label: string; dirty: boolean; saving?: boolean }) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+      <Button type="submit" className="w-full sm:w-auto" disabled={saving || !dirty}>
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {saving ? "Guardando…" : label}
+      </Button>
+      {dirty && !saving ? <p className="text-xs text-warning">Tienes cambios sin guardar.</p> : null}
+    </div>
+  );
+}
+
 function NutritionGoalsSection() {
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
 
   const form = useForm<GoalsValues>({
+    mode: "onTouched",
     resolver: zodResolver(goalsSchema),
     defaultValues: { kcal: 2000, proteinG: 150, carbsG: 200, fatG: 60 },
   });
 
   React.useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setFailed(false);
     api
       .get<Goal>("/nutrition/goals")
       .then((goal) => {
@@ -79,13 +108,9 @@ function NutritionGoalsSection() {
           fatG: goal.fatG,
         });
       })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        toast({
-          variant: "destructive",
-          title: "No se pudieron cargar las metas nutricionales",
-          description: error instanceof ApiClientError ? error.message : undefined,
-        });
+      .catch(() => {
+        // Sin las metas reales no se muestra el formulario: guardarlo las pisaría.
+        if (!cancelled) setFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -94,7 +119,7 @@ function NutritionGoalsSection() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   async function onSubmit(values: GoalsValues) {
     setSaving(true);
@@ -106,7 +131,7 @@ function NutritionGoalsSection() {
         carbsG: goal.carbsG,
         fatG: goal.fatG,
       });
-      toast({ title: "Metas nutricionales actualizadas" });
+      toast({ title: "Metas guardadas" });
     } catch (error) {
       toast({
         variant: "destructive",
@@ -118,94 +143,50 @@ function NutritionGoalsSection() {
     }
   }
 
+  const { errors, isDirty } = form.formState;
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Metas nutricionales</CardTitle>
-        <CardDescription>
-          Se usan en el resumen diario de Nutrición y en el widget de calorías del home.
-        </CardDescription>
+        <CardTitle role="heading" aria-level={2}>Metas diarias de nutrición</CardTitle>
+        <CardDescription>Se usan en el resumen de Nutrición y en la card de calorías del Home.</CardDescription>
       </CardHeader>
       <CardContent>
-        {loading ? (
-          <div className="grid gap-4 sm:grid-cols-4">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
+        {failed ? (
+          <ErrorState compact title="No se pudieron cargar tus metas" onRetry={() => setAttempt((n) => n + 1)} />
+        ) : loading ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {GOAL_FIELDS.map((f) => (
+              <Skeleton key={f.name} className="h-16 w-full" />
+            ))}
           </div>
         ) : (
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="kcal">Calorías (kcal)</Label>
-                <Input
-                  id="kcal"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  autoComplete="off"
-                  maxLength={5}
-                  className="font-mono"
-                  {...digitsOnly(form, "kcal")}
-                />
-                {form.formState.errors.kcal ? (
-                  <p role="alert" className="text-xs text-danger">{form.formState.errors.kcal.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="proteinG">Proteína (g)</Label>
-                <Input
-                  id="proteinG"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  autoComplete="off"
-                  maxLength={4}
-                  className="font-mono"
-                  {...digitsOnly(form, "proteinG")}
-                />
-                {form.formState.errors.proteinG ? (
-                  <p role="alert" className="text-xs text-danger">{form.formState.errors.proteinG.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="carbsG">Carbohidratos (g)</Label>
-                <Input
-                  id="carbsG"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  autoComplete="off"
-                  maxLength={4}
-                  className="font-mono"
-                  {...digitsOnly(form, "carbsG")}
-                />
-                {form.formState.errors.carbsG ? (
-                  <p role="alert" className="text-xs text-danger">{form.formState.errors.carbsG.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="fatG">Grasa (g)</Label>
-                <Input
-                  id="fatG"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  autoComplete="off"
-                  maxLength={3}
-                  className="font-mono"
-                  {...digitsOnly(form, "fatG")}
-                />
-                {form.formState.errors.fatG ? (
-                  <p role="alert" className="text-xs text-danger">{form.formState.errors.fatG.message}</p>
-                ) : null}
-              </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {GOAL_FIELDS.map(({ name, label, maxLength }) => (
+                <div key={name} className="space-y-1.5">
+                  <Label htmlFor={name}>{label}</Label>
+                  <Input
+                    id={name}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
+                    maxLength={maxLength}
+                    className="font-mono"
+                    aria-invalid={errors[name] ? true : undefined}
+                    aria-describedby={errors[name] ? `${name}-error` : undefined}
+                    {...digitsOnly(form, name)}
+                  />
+                  {errors[name] ? (
+                    <p id={`${name}-error`} role="alert" className="text-xs text-danger">
+                      {errors[name]?.message}
+                    </p>
+                  ) : null}
+                </div>
+              ))}
             </div>
-            <Button type="submit" disabled={saving || !form.formState.isDirty}>
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Guardar metas
-            </Button>
+            <SaveRow label="Guardar metas" dirty={isDirty} saving={saving} />
           </form>
         )}
       </CardContent>
@@ -253,6 +234,7 @@ function PreferencesSection() {
   const timezones = useTimezoneOptions();
 
   const form = useForm<PreferencesValues>({
+    mode: "onTouched",
     resolver: zodResolver(preferencesSchema),
     defaultValues: { timezone: preferences.timezone, waterGoalMl: preferences.waterGoalMl },
   });
@@ -269,16 +251,16 @@ function PreferencesSection() {
   function onSubmit(values: PreferencesValues) {
     update(values);
     form.reset(values);
-    toast({ title: "Preferencias guardadas" });
+    toast({ title: "Agua y zona horaria guardadas" });
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Zona horaria y agua</CardTitle>
+        <CardTitle role="heading" aria-level={2}>Agua y zona horaria</CardTitle>
         <CardDescription>
-          Se guardan en este navegador: el schema de fase 1 no tiene una tabla de
-          configuración, así que no hay dónde persistirlas en la base de datos todavía.
+          Se guardan solo en este navegador. Por ahora el resto de la app todavía no usa estos dos valores:
+          el registro de agua sigue con {DEFAULT_WATER_GOAL_ML} ml.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -291,24 +273,6 @@ function PreferencesSection() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="timezone">Zona horaria</Label>
-                <Select
-                  value={form.watch("timezone")}
-                  onValueChange={(value) => form.setValue("timezone", value, { shouldDirty: true })}
-                >
-                  <SelectTrigger id="timezone">
-                    <SelectValue placeholder="Selecciona una zona horaria" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {timezones.map((tz) => (
-                      <SelectItem key={tz} value={tz}>
-                        {tz}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
                 <Label htmlFor="waterGoalMl">Objetivo de agua diario (ml)</Label>
                 <Input
                   id="waterGoalMl"
@@ -318,6 +282,7 @@ function PreferencesSection() {
                   autoComplete="off"
                   maxLength={5}
                   className="font-mono"
+                  aria-invalid={form.formState.errors.waterGoalMl ? true : undefined}
                   {...digitsOnly(form, "waterGoalMl")}
                 />
                 {form.formState.errors.waterGoalMl ? (
@@ -328,10 +293,29 @@ function PreferencesSection() {
                   <p className="text-xs text-text-3">Por defecto {DEFAULT_WATER_GOAL_ML} ml.</p>
                 )}
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="timezone">Zona horaria</Label>
+                <Select
+                  value={form.watch("timezone")}
+                  onValueChange={(value) => form.setValue("timezone", value, { shouldDirty: true })}
+                >
+                  <SelectTrigger id="timezone">
+                    <SelectValue placeholder="Selecciona una zona horaria" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(timezones.includes(preferences.timezone)
+                      ? timezones
+                      : [preferences.timezone, ...timezones]
+                    ).map((tz) => (
+                      <SelectItem key={tz} value={tz}>
+                        {tz.replace(/_/g, " ")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <Button type="submit" disabled={!form.formState.isDirty}>
-              Guardar preferencias
-            </Button>
+            <SaveRow label="Guardar agua y zona horaria" dirty={form.formState.isDirty} />
           </form>
         )}
       </CardContent>
@@ -340,54 +324,61 @@ function PreferencesSection() {
 }
 
 // ─────────────────────────────────────────
-// Apariencia — next-themes
+// Pantalla: una pestaña por tarea
 // ─────────────────────────────────────────
 
-function AppearanceSection() {
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
+const TABS = ["modulos", "apariencia", "metas", "conexiones"] as const;
+const TAB_LABEL: Record<(typeof TABS)[number], string> = {
+  modulos: "Módulos",
+  apariencia: "Apariencia",
+  metas: "Metas",
+  conexiones: "Conexiones",
+};
 
-  React.useEffect(() => setMounted(true), []);
-
-  const isLight = theme === "light";
-
+/**
+ * Los paneles quedan montados (`forceMount`) para que cambiar de pestaña no
+ * borre lo escrito, el token recién creado ni la espera del enlace de Telegram.
+ */
+function Panel({ value, children }: { value: (typeof TABS)[number]; children: React.ReactNode }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Apariencia</CardTitle>
-        <CardDescription>Oscuro por defecto, como pide el sistema visual.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center justify-between gap-4 rounded-md border border-border px-4 py-3">
-          <div>
-            <p className="text-sm text-text">Tema oscuro</p>
-            <p className="text-xs text-text-2">
-              {mounted ? (isLight ? "Tema claro activo" : "Tema oscuro activo") : "Cargando…"}
-            </p>
-          </div>
-          <Switch
-            checked={mounted ? !isLight : true}
-            onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-            disabled={!mounted}
-            aria-label="Alternar tema oscuro/claro"
-          />
-        </div>
-      </CardContent>
-    </Card>
+    <TabsContent value={value} forceMount className="space-y-4 data-[state=inactive]:hidden">
+      {children}
+    </TabsContent>
   );
 }
 
 export function SettingsClient() {
+  const [tab, setTab] = useUrlTab(TABS, "modulos");
+
   return (
-    <div className="space-y-6 pb-24 md:pb-8">
-      <NutritionGoalsSection />
-      <ModulesSection />
-      <PreferencesSection />
-      <AppearanceSection />
-      <PaletteSection />
-      <AgentSection />
-      <TelegramSection />
-      <McpSection />
-    </div>
+    <Tabs value={tab} onValueChange={setTab} className="max-w-3xl pb-24 md:pb-8">
+      <TabsList className="flex w-full sm:inline-flex sm:w-auto [@media(pointer:coarse)]:h-11">
+        {TABS.map((t) => (
+          <TabsTrigger
+            key={t}
+            value={t}
+            className="flex-1 px-2 sm:flex-none sm:px-4 [@media(pointer:coarse)]:min-h-9"
+          >
+            {TAB_LABEL[t]}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+
+      <Panel value="modulos">
+        <ModulesSection />
+      </Panel>
+      <Panel value="apariencia">
+        <PaletteSection />
+      </Panel>
+      <Panel value="metas">
+        <NutritionGoalsSection />
+        <PreferencesSection />
+      </Panel>
+      <Panel value="conexiones">
+        <AgentSection />
+        <TelegramSection />
+        <McpSection />
+      </Panel>
+    </Tabs>
   );
 }

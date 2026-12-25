@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { Bookmark, Check, Clock } from "lucide-react";
+import { Bookmark, Check, ChevronDown, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   COURSE_TYPES,
@@ -64,50 +64,53 @@ function CourseTile({
       )}
       style={{ borderLeftColor: TYPE_COLOR[slot.type] }}
     >
-      <span className="flex items-center justify-between gap-2 text-[11px] text-text-3">
-        <span className="font-mono">{code ?? "—"}</span>
-        <span>{slot.credits} cr</span>
+      <span className="text-[13px] font-medium leading-snug text-text">{label}</span>
+      <span className="mt-0.5 flex-1 text-[11px] text-text-3">
+        {slot.kind === "free" && taken?.name ? `${name} · ` : ""}
+        {code ? <span className="font-mono">{code} · </span> : null}
+        {slot.credits} cr
       </span>
-      <span className="mt-1 flex-1 text-[13px] leading-snug text-text">
-        {label}
-        {slot.kind === "free" && taken?.name && (
-          <span className="block text-[11px] text-text-3">{name}</span>
-        )}
-      </span>
-      <span className="mt-1.5 flex items-center justify-between text-xs">
-        {taken ? (
-          <>
-            <span className="text-text-3">Sem. {taken.period}</span>
-            {planned ? (
-              <span className="inline-flex items-center gap-1 text-accent">
-                <Bookmark className="h-3 w-3" /> Quiero verla
-              </span>
-            ) : taken.status === "cursando" || taken.grade === null ? (
-              <span className="inline-flex items-center gap-1 text-warning">
-                <Clock className="h-3 w-3" /> En curso
-              </span>
-            ) : (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 font-mono tabular-nums",
-                  failed ? "text-danger" : "text-success"
-                )}
-              >
-                {!failed && <Check className="h-3 w-3" />}
-                {taken.grade.toFixed(1)}
-              </span>
-            )}
-          </>
-        ) : emptyFree ? (
-          <span className="text-text-3">Arrastra una aquí</span>
-        ) : (
-          <span className="hover-reveal text-text-3 transition-opacity">
-            Marcar como vista
-          </span>
-        )}
-      </span>
+      {(taken || emptyFree) && (
+        <span className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+          {taken ? (
+            <>
+              <span className="text-text-3">Sem. {taken.period}</span>
+              {planned ? (
+                <span className="inline-flex items-center gap-1 text-accent">
+                  <Bookmark className="h-3 w-3" /> Quiero verla
+                </span>
+              ) : taken.status === "cursando" || taken.grade === null ? (
+                <span className="inline-flex items-center gap-1 text-warning">
+                  <Clock className="h-3 w-3" /> En curso
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 font-mono tabular-nums",
+                    failed ? "text-danger" : "text-success"
+                  )}
+                >
+                  {failed ? <span className="font-sans">Perdida</span> : <Check className="h-3 w-3" />}
+                  {taken.grade.toFixed(1)}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-text-3">Casilla libre</span>
+          )}
+        </span>
+      )}
     </button>
   );
+}
+
+/** En pantallas angostas: se abren los niveles que estás cursando o el primero con materias sin marcar. */
+function initialOpen(progress: PensumProgress) {
+  const current = PENSUM_LEVELS.filter((l) =>
+    l.slots.some((s) => progress.courses[s.key]?.status === "cursando")
+  );
+  const next = current.length ? current : PENSUM_LEVELS.filter((l) => l.slots.some((s) => !progress.courses[s.key])).slice(0, 1);
+  return new Set(next.map((l) => l.level));
 }
 
 export function PensumGrid({
@@ -117,8 +120,17 @@ export function PensumGrid({
   progress: PensumProgress;
   onOpen: (slot: PensumSlot) => void;
 }) {
+  const [open, setOpen] = React.useState(() => initialOpen(progress));
+  const toggle = (level: number) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(level)) next.add(level);
+      return next;
+    });
+
   return (
     <div className="space-y-4">
+      <p className="text-sm text-text-2">Toca una materia para anotar su estado y su nota.</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-text-2">
         {COURSE_TYPES.map((t) => (
           <span key={t} className="inline-flex items-center gap-1.5">
@@ -128,22 +140,34 @@ export function PensumGrid({
         ))}
       </div>
 
-      {/* En pantallas anchas, un nivel por columna como la malla oficial (con scroll horizontal). */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:overflow-x-auto lg:pb-2">
+      {/* Ancho: un nivel por columna, como la malla oficial. Angosto: un nivel plegable por fila. */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:gap-3 lg:overflow-x-auto lg:pb-2">
         {PENSUM_LEVELS.map((level) => {
           const credits = level.slots.reduce((s, x) => s + x.credits, 0);
           const done = level.slots.filter(
             (s) => progress.courses[s.key] && progress.courses[s.key].status !== "planeada"
           ).length;
+          const expanded = open.has(level.level);
+          const meta = `${done} de ${level.slots.length} · ${credits} cr`;
           return (
             <section key={level.level} aria-label={`Nivel ${level.level}`} className="space-y-2 lg:w-[172px] lg:shrink-0">
-              <header className="flex items-baseline justify-between px-0.5">
-                <h3 className="text-sm font-medium text-text">Nivel {level.level}</h3>
-                <span className="font-mono text-[11px] text-text-3">
-                  {done}/{level.slots.length} · {credits} cr
+              <h3 className="text-sm font-medium text-text">
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => toggle(level.level)}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-md border border-border bg-surface px-3 text-left lg:hidden"
+                >
+                  <span className="flex-1">Nivel {level.level}</span>
+                  <span className="font-mono text-[11px] font-normal text-text-3">{meta}</span>
+                  <ChevronDown aria-hidden className={cn("h-4 w-4 text-text-3 transition-transform", expanded && "rotate-180")} />
+                </button>
+                <span className="hidden px-0.5 lg:block">
+                  Nivel {level.level}
+                  <span className="block font-mono text-[11px] font-normal text-text-3">{meta}</span>
                 </span>
-              </header>
-              <div className="space-y-2">
+              </h3>
+              <div className={cn("gap-2 sm:grid-cols-2 lg:grid lg:grid-cols-1", expanded ? "grid" : "hidden")}>
                 {level.slots.map((slot) => (
                   <CourseTile key={slot.key} slot={slot} progress={progress} onOpen={onOpen} />
                 ))}

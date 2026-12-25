@@ -1,66 +1,52 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
-import { StatusBadge } from "./StatusBadge";
 import { ViabilityDot } from "./ViabilityDot";
 import type { Project } from "./types";
-import { formatDate } from "./utils";
+import { formatRelative } from "./utils";
 
-/** Contenido visual de una card de proyecto, reutilizado por lista y kanban. */
-export function ProjectCardBody({
-  project,
-  compact = false,
-  showStatus = true,
-}: {
-  project: Project;
-  compact?: boolean;
-  showStatus?: boolean;
-}) {
-  const tags = project.tags.map((t) => t.tag);
+const MAX_TAGS = 3;
+
+/** Datos clave de un proyecto, siempre en el mismo orden: categoría, etiquetas, última actividad. */
+export function ProjectMeta({ project }: { project: Project }) {
+  const hidden = project.tags.length - MAX_TAGS;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-2">
-        <h3
-          className={cn(
-            "min-w-0 leading-tight text-text",
-            compact ? "text-base" : "text-lg"
-          )}
-        >
-          {project.title}
-        </h3>
-        <ViabilityDot viability={project.viability} className="mt-1.5" />
-      </div>
-
-      {project.description ? (
-        <p className="line-clamp-2 text-xs leading-relaxed text-text-2">
-          {project.description}
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        {showStatus ? <StatusBadge status={project.status} /> : null}
-        {project.category ? (
-          <Badge variant="outline">{project.category.name}</Badge>
-        ) : null}
-        {tags.map((tag) => (
-          <Badge key={tag.id}>{tag.name}</Badge>
-        ))}
-      </div>
-
-      <p className="text-[11px] text-text-3">{formatDate(project.createdAt)}</p>
+    <div className="flex flex-wrap items-center gap-1.5">
+      {project.category ? <Badge variant="outline">{project.category.name}</Badge> : null}
+      {project.tags.slice(0, MAX_TAGS).map(({ tag }) => (
+        <Badge key={tag.id}>{tag.name}</Badge>
+      ))}
+      {hidden > 0 ? <Badge variant="neutral">+{hidden}</Badge> : null}
+      <span className="text-[11px] text-text-3">Actualizado {formatRelative(project.updatedAt)}</span>
     </div>
   );
 }
 
-/** Card de la pestaña Lista: enlaza al detalle. */
-export function ProjectListCard({ project }: { project: Project }) {
+/** Fila de la vista Lista: toda la fila enlaza al detalle. */
+export function ProjectListRow({ project }: { project: Project }) {
   return (
-    <Link
-      href={`/projects/${project.id}`}
-      className="block rounded-lg border border-border bg-surface p-4 transition-colors hover:border-accent/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:border-accent"
-    >
-      <ProjectCardBody project={project} />
-    </Link>
+    <li>
+      <Link
+        href={`/projects/${project.id}`}
+        className="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent lg:flex-row lg:items-center lg:justify-between lg:gap-6"
+      >
+        <div className="min-w-0 lg:flex-1">
+          <div className="flex items-start gap-2">
+            <h3 className="line-clamp-2 min-w-0 break-words text-base leading-snug text-text">
+              {project.title}
+            </h3>
+            <ViabilityDot viability={project.viability} className="mt-2" />
+          </div>
+          {project.description ? (
+            <p className="mt-0.5 line-clamp-1 break-words text-xs text-text-2">
+              {project.description}
+            </p>
+          ) : null}
+        </div>
+        <div className="lg:max-w-[45%] lg:shrink-0">
+          <ProjectMeta project={project} />
+        </div>
+      </Link>
+    </li>
   );
 }

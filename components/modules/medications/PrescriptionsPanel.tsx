@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   Badge,
@@ -12,6 +12,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Input,
   Label,
   Textarea,
@@ -22,6 +26,7 @@ import { prescriptionValidUntil } from "./alerts";
 import { COLOR_HEX } from "./schedule";
 import { errorText, todayKey, type Prescription } from "./types";
 import { confirmAction } from "@/components/ui/confirm";
+import { shortDate } from "./format";
 
 function PrescriptionDialog({
   open,
@@ -41,9 +46,12 @@ function PrescriptionDialog({
   const [controlDate, setControlDate] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  // Los errores aparecen al intentar guardar, junto a su campo.
+  const [tried, setTried] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
+    setTried(false);
     setDoctor(initial?.doctor ?? "");
     setCenter(initial?.center ?? "");
     setIssuedDate(initial?.issuedDate ?? todayKey());
@@ -53,14 +61,18 @@ function PrescriptionDialog({
   }, [open, initial]);
 
   const days = Number(validDays);
-  const errors: string[] = [];
-  if (!issuedDate) errors.push("Pon la fecha en que se expidió la fórmula.");
-  if (!Number.isInteger(days) || days < 1 || days > 730) errors.push("La vigencia debe ser entre 1 y 730 días.");
-  if (controlDate && issuedDate && controlDate < issuedDate) errors.push("El control no puede ser antes de la fecha de la fórmula.");
+  const errors = {
+    date: !issuedDate ? "Pon la fecha en que se expidió la fórmula." : null,
+    valid: !Number.isInteger(days) || days < 1 || days > 730 ? "La vigencia debe ser entre 1 y 730 días." : null,
+    control: controlDate && issuedDate && controlDate < issuedDate ? "El control no puede ser antes de la fecha de la fórmula." : null,
+  };
+  const invalid = Object.values(errors).some(Boolean);
+  const fieldError = (msg: string | null) => (tried && msg ? <p role="alert" className="text-xs text-danger">{msg}</p> : null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (errors.length) return;
+    setTried(true);
+    if (invalid) return;
     setSaving(true);
     try {
       const body = { doctor: doctor.trim(), center: center.trim(), issuedDate, validDays: days, controlDate: controlDate || null, notes: notes.trim() };
@@ -81,43 +93,42 @@ function PrescriptionDialog({
         <DialogHeader>
           <DialogTitle>{initial ? "Editar fórmula" : "Nueva fórmula"}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
           <DialogBody className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="rx-doctor">Médico</Label>
+              <Label htmlFor="rx-doctor">Médico (opcional)</Label>
               <Input id="rx-doctor" maxLength={120} value={doctor} onChange={(e) => setDoctor(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="rx-center">Centro</Label>
+              <Label htmlFor="rx-center">Centro (opcional)</Label>
               <Input id="rx-center" maxLength={120} value={center} onChange={(e) => setCenter(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rx-date">Fecha de la fórmula</Label>
               <Input id="rx-date" type="date" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} />
+              {fieldError(errors.date)}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rx-valid">Vigencia (días)</Label>
               <Input id="rx-valid" type="number" inputMode="numeric" min={1} max={730} value={validDays} onChange={(e) => setValidDays(e.target.value)} />
+              {fieldError(errors.valid)}
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="rx-control">Fecha de control</Label>
+              <Label htmlFor="rx-control">Fecha de control (opcional)</Label>
               <Input id="rx-control" type="date" value={controlDate} onChange={(e) => setControlDate(e.target.value)} />
+              {fieldError(errors.control)}
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="rx-notes">Notas</Label>
+              <Label htmlFor="rx-notes">Notas (opcional)</Label>
               <Textarea id="rx-notes" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
-            {errors.length > 0 && (
-              <ul className="space-y-1 rounded-md bg-danger/10 px-3 py-2 text-xs text-danger sm:col-span-2">
-                {errors.map((m) => (
-                  <li key={m}>{m}</li>
-                ))}
-              </ul>
-            )}
           </DialogBody>
           <DialogFooter>
-            <Button type="submit" disabled={saving || errors.length > 0}>
-              {saving ? "Guardando…" : "Guardar"}
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Guardando…" : initial ? "Guardar cambios" : "Agregar fórmula"}
             </Button>
           </DialogFooter>
         </form>
@@ -148,11 +159,11 @@ export function PrescriptionsPanel({
   }
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm text-text">Fórmulas médicas</h3>
+    <section className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm text-text">Fórmulas médicas</h2>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           onClick={() => {
             setEditing(null);
@@ -160,55 +171,63 @@ export function PrescriptionsPanel({
           }}
         >
           <Plus className="h-3.5 w-3.5" />
-          Fórmula
+          Nueva fórmula
         </Button>
       </div>
       {prescriptions.length === 0 ? (
-        <p className="text-xs text-text-3">
+        <p className="rounded-lg border border-dashed border-border p-3 text-xs text-text-3">
           Agrupa tus medicamentos bajo la fórmula del médico y te aviso cuando esté por vencer o se acerque el control.
         </p>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
           {prescriptions.map((p) => {
             const left = diffDays(prescriptionValidUntil(p), today);
             const control = p.controlDate ? diffDays(p.controlDate, today) : null;
+            const name = p.doctor || "Fórmula";
             return (
-              <li key={p.id} className="min-w-0 space-y-2 rounded-lg border border-border bg-surface p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <FileText className="h-4 w-4 shrink-0 text-text-3" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm text-text">{p.doctor || "Fórmula"}</p>
-                      <p className="truncate text-xs text-text-3">
-                        {p.center ? `${p.center} · ` : ""}
-                        {p.issuedDate}
-                      </p>
-                    </div>
+              <li key={p.id} className="min-w-0 space-y-1.5 p-3">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm text-text">{name}</p>
+                    <p className="break-words text-xs text-text-3">
+                      {p.center ? `${p.center} · ` : ""}
+                      expedida {shortDate(p.issuedDate, today)}
+                    </p>
                   </div>
-                  <div className="flex shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Editar fórmula"
-                      onClick={() => {
-                        setEditing(p);
-                        setOpen(true);
-                      }}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="icon-sm" aria-label="Eliminar fórmula" onClick={() => void remove(p)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon-sm" aria-label={`Opciones de la fórmula ${name}`}>
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          setEditing(p);
+                          setOpen(true);
+                        }}
+                      >
+                        <Pencil />
+                        Editar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-danger [&_svg]:text-danger" onSelect={() => void remove(p)}>
+                        <Trash2 />
+                        Eliminar
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant={left < 0 ? "danger" : left <= 7 ? "warning" : "neutral"}>
-                    {left < 0 ? `Vencida hace ${-left} d` : `Vigente ${left} d más`}
+                    {left < 0 ? `Venció hace ${-left} ${left === -1 ? "día" : "días"}` : left === 0 ? "Vence hoy" : `Vence en ${left} ${left === 1 ? "día" : "días"}`}
                   </Badge>
                   {control !== null && (
                     <Badge variant={control < 0 ? "danger" : control <= 7 ? "warning" : "neutral"}>
-                      {control < 0 ? `Control pasó hace ${-control} d` : control === 0 ? "Control hoy" : `Control en ${control} d`}
+                      {control < 0
+                        ? `Control pasó hace ${-control} ${control === -1 ? "día" : "días"}`
+                        : control === 0
+                          ? "Control hoy"
+                          : `Control en ${control} ${control === 1 ? "día" : "días"}`}
                     </Badge>
                   )}
                 </div>
@@ -222,6 +241,7 @@ export function PrescriptionsPanel({
                     ))}
                   </ul>
                 )}
+                {p.notes && <p className="whitespace-pre-wrap break-words text-xs text-text-3">{p.notes}</p>}
               </li>
             );
           })}
