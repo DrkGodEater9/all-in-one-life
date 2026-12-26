@@ -4,6 +4,8 @@ import * as React from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LIGHT_THEME_DISABLED_TITLE, LIGHT_THEME_ENABLED } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
@@ -11,16 +13,23 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   React.useEffect(() => setMounted(true), []);
 
-  const isLight = theme === "light";
+  const isLight = LIGHT_THEME_ENABLED && theme === "light";
 
   return (
     <Button
       variant="ghost"
       size="icon-sm"
-      className={className}
+      // Deshabilitado pero con puntero activo, para que se vea el título.
+      className={cn(
+        !LIGHT_THEME_ENABLED && "disabled:pointer-events-auto disabled:cursor-not-allowed disabled:hover:bg-transparent",
+        className
+      )}
+      disabled={!LIGHT_THEME_ENABLED}
       onClick={() => setTheme(isLight ? "dark" : "light")}
-      aria-label={isLight ? "Activar tema oscuro" : "Activar tema claro"}
-      title={isLight ? "Tema oscuro" : "Tema claro"}
+      aria-label={
+        !LIGHT_THEME_ENABLED ? LIGHT_THEME_DISABLED_TITLE : isLight ? "Activar tema oscuro" : "Activar tema claro"
+      }
+      title={!LIGHT_THEME_ENABLED ? LIGHT_THEME_DISABLED_TITLE : isLight ? "Tema oscuro" : "Tema claro"}
     >
       {/* Sin icono hasta montar: evita el mismatch de hidratación. */}
       {mounted ? (

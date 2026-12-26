@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { PALETTE_INIT_SCRIPT } from "@/lib/palette";
+import { LIGHT_THEME_ENABLED } from "@/lib/theme";
 import "./globals.css";
 
 const inter = Inter({
@@ -69,6 +70,7 @@ export default function RootLayout({
           attribute="class"
           defaultTheme="dark"
           enableSystem={false}
+          forcedTheme={LIGHT_THEME_ENABLED ? undefined : "dark"}
           disableTransitionOnChange
         >
           {children}

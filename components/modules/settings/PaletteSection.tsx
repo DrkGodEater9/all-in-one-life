@@ -5,10 +5,11 @@ import { Check } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Switch } from "@/components/ui";
 import { PALETTES, type PaletteInfo } from "@/lib/palette";
+import { LIGHT_THEME_DISABLED_TITLE, LIGHT_THEME_ENABLED } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { usePalette } from "./use-palette";
 
-/** Miniatura de cómo se ve la paleta: fondo aurora, un bloque de vidrio y el botón. */
+/** Miniatura de cómo se ve la paleta: fondo aurora, un bloque translúcido y el botón. */
 function Swatch({ p }: { p: PaletteInfo }) {
   const { bg, blobs, accent, onAccent } = p.preview;
   const aurora = p.id !== "clasico";
@@ -45,12 +46,23 @@ function ThemeRow() {
   React.useEffect(() => setMounted(true), []);
 
   return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-md border border-border px-4 py-2">
-      <span className="text-sm text-text">Tema oscuro</span>
+    <label
+      title={LIGHT_THEME_ENABLED ? undefined : LIGHT_THEME_DISABLED_TITLE}
+      className={cn(
+        "flex min-h-11 items-center justify-between gap-4 rounded-md border border-border px-4 py-2",
+        LIGHT_THEME_ENABLED ? "cursor-pointer" : "cursor-not-allowed"
+      )}
+    >
+      <span className="min-w-0">
+        <span className="block text-sm text-text">Tema oscuro</span>
+        {LIGHT_THEME_ENABLED ? null : (
+          <span className="block text-xs text-text-2">{LIGHT_THEME_DISABLED_TITLE}</span>
+        )}
+      </span>
       <Switch
-        checked={mounted ? theme !== "light" : true}
+        checked={!LIGHT_THEME_ENABLED || !mounted || theme !== "light"}
         onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-        disabled={!mounted}
+        disabled={!LIGHT_THEME_ENABLED || !mounted}
         aria-label="Alternar tema oscuro/claro"
       />
     </label>
@@ -72,7 +84,9 @@ export function PaletteSection() {
         <div className="space-y-1">
           <h3 className="text-sm font-medium text-text">Estilo</h3>
           <p className="text-xs text-text-2">
-            Con tema oscuro cambia fondo, botones y el acomodo del Home; con tema claro solo el color de acento.
+            {LIGHT_THEME_ENABLED
+              ? "Con tema oscuro cambia fondo, botones y el acomodo del Home; con tema claro solo el color de acento."
+              : "Cambia fondo, botones y el acomodo del Home."}
           </p>
         </div>
         <div role="radiogroup" aria-label="Estilo" className="grid gap-3 sm:grid-cols-2">

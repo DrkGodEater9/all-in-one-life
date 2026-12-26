@@ -304,7 +304,7 @@ export function BlogDetailClient({ postId }: { postId: number }) {
           <TagPicker value={draftTags} onChange={setDraftTags} maxTags={10} />
         </div>
         {/* Siempre a la vista: en celular queda sobre la barra de navegación. */}
-        <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex justify-end gap-2 border-t border-border bg-bg px-4 py-3 md:bottom-0 md:mx-0 md:px-0">
+        <div data-liquid="bar" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex justify-end gap-2 border-t border-border bg-bg px-4 py-3 md:bottom-0 md:mx-0 md:px-0">
           <Button type="button" variant="secondary" onClick={() => void cancelEditing()} disabled={saving}>
             Cancelar
           </Button>

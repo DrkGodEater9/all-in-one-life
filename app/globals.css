@@ -198,7 +198,7 @@
  *
  * Las superficies siguen siendo OPACAS (--color-surface): menús, diálogos y
  * avisos flotan sobre contenido y deben leerse. El vidrio se aplica aparte,
- * solo a lo que lleva data-glass (tarjetas, widgets, menú lateral).
+ * a tarjetas, paneles, barras y controles (ver "Esmerilado mate").
  * Aurora y vidrio solo en tema oscuro; en claro cambia únicamente el acento.
  * Los colores de la miniatura de Configuración están en lib/palette.ts.
  */
@@ -212,11 +212,16 @@ html[data-palette="atardecer"]:not(.light) {
   --color-on-accent: #1a0f0a;
   --color-text: #f2eef3;
   --color-text-2: #b9b6c9;
-  --color-text-3: #9d9ab3;
+  --color-text-3: #b0adc4;
+  --color-danger: #fb8d8d;
   --color-cat-work: #e6a584;
   --aurora-a: #b8604a;
   --aurora-b: #8a4a66;
   --aurora-c: #3b4670;
+  /* Intensidad de cada mancha: el tope que deja el texto en ≥4,5:1. */
+  --aurora-ka: 34%;
+  --aurora-kb: 45%;
+  --aurora-kc: 62%;
 }
 html[data-palette="oceano"]:not(.light) {
   --color-bg: #0a1224;
@@ -228,11 +233,16 @@ html[data-palette="oceano"]:not(.light) {
   --color-on-accent: #07121f;
   --color-text: #eef3fa;
   --color-text-2: #b0bdd3;
-  --color-text-3: #94a3bd;
+  --color-text-3: #a2b0c8;
+  --color-danger: #fb8d8d;
   --color-cat-work: #8fb4d6;
   --aurora-a: #35617f;
   --aurora-b: #3a4a80;
   --aurora-c: #2f6470;
+  /* Intensidad de cada mancha: el tope que deja el texto en ≥4,5:1. */
+  --aurora-ka: 46%;
+  --aurora-kb: 58%;
+  --aurora-kc: 44%;
 }
 html[data-palette="ciruela"]:not(.light) {
   --color-bg: #17101f;
@@ -244,11 +254,16 @@ html[data-palette="ciruela"]:not(.light) {
   --color-on-accent: #1f1405;
   --color-text: #f4eef7;
   --color-text-2: #c4b6d0;
-  --color-text-3: #a898b8;
+  --color-text-3: #bcadcb;
+  --color-danger: #fb8d8d;
   --color-cat-work: #d9a95e;
   --aurora-a: #5a3a6a;
   --aurora-b: #8a4a6e;
   --aurora-c: #a87a3a;
+  /* Intensidad de cada mancha: el tope que deja el texto en ≥4,5:1. */
+  --aurora-ka: 62%;
+  --aurora-kb: 44%;
+  --aurora-kc: 32%;
 }
 /* Tema claro: solo el acento (texto blanco encima, ≥4,5:1). */
 html[data-palette="atardecer"].light {
@@ -267,7 +282,7 @@ html[data-palette="ciruela"].light {
   --color-cat-work: #9a5b00;
 }
 
-/* Fondo aurora: manchas apagadas, fijas y de bajo contraste (sin brillo ni movimiento). */
+/* Fondo aurora: manchas amplias, mates y fijas (sin brillo ni movimiento). */
 html[data-palette]:not(.light) body::before {
   content: "";
   position: fixed;
@@ -275,78 +290,94 @@ html[data-palette]:not(.light) body::before {
   z-index: -1;
   pointer-events: none;
   background-image:
-    radial-gradient(60% 45% at 12% 0%, color-mix(in srgb, var(--aurora-a) 30%, transparent), transparent 70%),
-    radial-gradient(50% 40% at 100% 30%, color-mix(in srgb, var(--aurora-b) 26%, transparent), transparent 70%),
-    radial-gradient(55% 40% at 30% 100%, color-mix(in srgb, var(--aurora-c) 24%, transparent), transparent 70%);
+    radial-gradient(80% 65% at 12% 0%, color-mix(in srgb, var(--aurora-a) var(--aurora-ka), transparent), transparent 75%),
+    radial-gradient(70% 65% at 100% 35%, color-mix(in srgb, var(--aurora-b) var(--aurora-kb), transparent), transparent 75%),
+    radial-gradient(85% 65% at 30% 100%, color-mix(in srgb, var(--aurora-c) var(--aurora-kc), transparent), transparent 75%);
 }
 html[data-palette]:not(.light) .app-shell {
   background-color: transparent;
 }
 
 /*
- * Vidrio mate: translúcido con un desenfoque suave y un borde fino. Sin brillos,
- * sin saturar y sin luz interior. Bento = esquinas amplias en tarjetas y widgets.
+ * Esmerilado mate: superficies semitransparentes con desenfoque y un borde fino
+ * parejo. Sin brillos, degradados, filos de luz ni sombras internas.
+ * Bento = esquinas amplias en tarjetas y widgets.
  */
 html[data-palette]:not(.light) [data-glass] {
-  background-color: color-mix(in srgb, var(--color-surface) 66%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(110%);
-  backdrop-filter: blur(14px) saturate(110%);
+  background-color: color-mix(in srgb, var(--color-surface) 48%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border-color: color-mix(in srgb, #ffffff 10%, transparent);
-  border-top-color: color-mix(in srgb, #ffffff 22%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent),
-    0 10px 28px -22px #000000;
+  box-shadow: none;
 }
 html[data-palette]:not(.light) [data-glass]:not([data-glass="bar"]) {
   border-radius: 1.125rem;
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html[data-palette]:not(.light) [data-glass] {
-    background-color: var(--color-surface);
-  }
-}
 
 /*
- * Vidrio líquido, en versión sobria: botones, pestañas y campos translúcidos con
- * un filo de luz arriba y esquinas amplias. Sin resplandor de color, sin saturar
- * y sin animación.
+ * Paneles y listas de los módulos que no usan <Card>: misma translucidez. Van sin
+ * backdrop-filter: detrás solo está el fondo (ya difuso) y así no se crean
+ * contextos de apilamiento que recorten menús ni penalicen listas largas.
  */
+html[data-palette]:not(.light) main .bg-surface.border:is(.rounded-md, .rounded-lg, .rounded-xl):not([data-glass], [data-liquid], [data-variant], .absolute, .fixed, .sticky, .shadow-lg, input, textarea, [role="combobox"], .recharts-wrapper *),
+html[data-palette]:not(.light) main .bg-border.gap-px > .bg-surface {
+  background-color: color-mix(in srgb, var(--color-surface) 48%, transparent);
+}
+@media (min-width: 1024px) {
+  html[data-palette]:not(.light) main [class~="lg:bg-surface"] {
+    background-color: color-mix(in srgb, var(--color-surface) 48%, transparent);
+  }
+}
+/* Panel dentro de otro panel: capa más ligera para no apilar dos opacidades. */
+html[data-palette]:not(.light) main :is([data-glass], .bg-surface.border) .bg-surface.border:is(.rounded-md, .rounded-lg, .rounded-xl):not([data-glass], [data-liquid], [data-variant], .absolute, .fixed, .sticky, .shadow-lg, input, textarea, [role="combobox"], .recharts-wrapper *) {
+  background-color: color-mix(in srgb, var(--color-surface) 28%, transparent);
+}
+html[data-palette]:not(.light) main :is(button, a).bg-surface.border:is(.rounded-md, .rounded-lg, .rounded-xl):not([data-glass], [data-liquid], [data-variant], .absolute, .fixed, .sticky, .shadow-lg, input, textarea, [role="combobox"], .recharts-wrapper *):hover {
+  background-color: color-mix(in srgb, var(--color-surface-2) 70%, transparent);
+}
+html[data-palette]:not(.light) main .bg-border.gap-px {
+  background-color: color-mix(in srgb, #ffffff 9%, transparent);
+}
+
+/* Barras fijas (encabezado, navegación inferior, acciones): con contenido detrás. */
+html[data-palette]:not(.light) [data-liquid="bar"] {
+  background-color: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* Flotantes: apenas translúcidos, porque tapan texto y formularios. */
+html[data-palette]:not(.light) [role="dialog"].bg-surface,
+html[data-palette]:not(.light) [role="menu"].bg-surface,
+html[data-palette]:not(.light) [role="listbox"].bg-surface {
+  background-color: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* Botones, pestañas y campos: el mismo acabado mate. */
 html[data-palette]:not(.light) button[data-variant="default"],
 html[data-palette]:not(.light) button[data-variant="secondary"],
 html[data-palette]:not(.light) button[data-variant="outline"] {
   border-radius: 0.875rem;
 }
-/* Principal: sólido del color de la paleta, con el filo de luz arriba. */
-html[data-palette]:not(.light) button[data-variant="default"] {
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 35%, transparent);
-}
-/* Secundarios: vidrio. */
+/* Principal: sólido del color de la paleta. Secundarios: translúcidos. */
 html[data-palette]:not(.light) button[data-variant="secondary"],
 html[data-palette]:not(.light) button[data-variant="outline"] {
-  background-color: color-mix(in srgb, #ffffff 7%, transparent);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, #ffffff 9%, transparent),
-    color-mix(in srgb, #ffffff 2%, transparent)
-  );
-  -webkit-backdrop-filter: blur(10px) saturate(115%);
-  backdrop-filter: blur(10px) saturate(115%);
-  border-color: color-mix(in srgb, #ffffff 12%, transparent);
-  border-top-color: color-mix(in srgb, #ffffff 26%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
+  background-color: color-mix(in srgb, #ffffff 6%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-color: color-mix(in srgb, #ffffff 11%, transparent);
 }
 html[data-palette]:not(.light) button[data-variant="secondary"]:hover,
 html[data-palette]:not(.light) button[data-variant="outline"]:hover {
-  background-color: color-mix(in srgb, #ffffff 12%, transparent);
+  background-color: color-mix(in srgb, #ffffff 11%, transparent);
 }
-/* Pestañas: barra de vidrio y pestaña activa como una pastilla de vidrio más clara. */
 html[data-palette]:not(.light) [data-liquid="tabs"] {
-  background-color: color-mix(in srgb, var(--color-surface) 60%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(115%);
-  backdrop-filter: blur(12px) saturate(115%);
+  background-color: color-mix(in srgb, var(--color-surface) 42%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border-color: color-mix(in srgb, #ffffff 10%, transparent);
-  border-top-color: color-mix(in srgb, #ffffff 22%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent);
   border-radius: 0.875rem;
   height: 2.5rem;
 }
@@ -354,18 +385,42 @@ html[data-palette]:not(.light) [data-liquid="tabs"] [role="tab"] {
   border-radius: 0.625rem;
 }
 html[data-palette]:not(.light) [data-liquid="tabs"] [role="tab"][data-state="active"] {
-  background-color: color-mix(in srgb, #ffffff 13%, transparent);
-  border: 1px solid color-mix(in srgb, #ffffff 14%, transparent);
-  border-top-color: color-mix(in srgb, #ffffff 30%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 14%, transparent);
+  background-color: color-mix(in srgb, #ffffff 11%, transparent);
 }
-/* Campos de texto: cristal oscuro con el mismo filo. */
 html[data-palette]:not(.light) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 html[data-palette]:not(.light) textarea,
 html[data-palette]:not(.light) [role="combobox"] {
-  background-color: color-mix(in srgb, var(--color-surface-2) 55%, transparent);
-  border-top-color: color-mix(in srgb, #ffffff 18%, transparent);
+  background-color: color-mix(in srgb, var(--color-surface-2) 42%, transparent);
   border-radius: 0.75rem;
+}
+
+/* Sin desenfoque disponible: superficies sólidas. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-palette]:not(.light) :is([data-glass], [data-liquid="tabs"], [role="dialog"].bg-surface, [role="menu"].bg-surface, [role="listbox"].bg-surface) {
+    background-color: var(--color-surface);
+  }
+  html[data-palette]:not(.light) [data-liquid="bar"] {
+    background-color: var(--color-bg);
+  }
+}
+/* El sistema pide menos transparencia: todo sólido y sin desenfoque. */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-palette]:not(.light) :is([data-glass], [data-liquid="tabs"], [role="dialog"].bg-surface, [role="menu"].bg-surface, [role="listbox"].bg-surface),
+  html[data-palette]:not(.light) main :is([data-glass], .bg-surface, [class~="lg:bg-surface"]):is(*, #_) {
+    background-color: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-palette]:not(.light) [data-liquid="bar"] {
+    background-color: var(--color-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-palette]:not(.light) :is(button[data-variant="secondary"], button[data-variant="outline"], input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [role="combobox"]) {
+    background-color: var(--color-surface-2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* Respeta la preferencia del sistema: sin animaciones ni transiciones largas. */

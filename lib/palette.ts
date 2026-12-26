@@ -32,19 +32,19 @@ export const PALETTES: readonly PaletteInfo[] = [
   {
     id: "atardecer",
     name: "Atardecer",
-    description: "Bento con vidrio mate. Azul noche con tonos arcilla y vino; cálida y sobria.",
+    description: "Bento translúcido mate. Azul noche con tonos arcilla y vino; cálida y sobria.",
     preview: { bg: "#0e1020", blobs: ["#b8604a", "#8a4a66", "#3b4670"], accent: "#e6a584", onAccent: "#1a0f0a" },
   },
   {
     id: "oceano",
     name: "Océano profundo",
-    description: "Bento con vidrio mate. Azul marino con azul acero; la más tranquila.",
+    description: "Bento translúcido mate. Azul marino con azul acero; la más tranquila.",
     preview: { bg: "#0a1224", blobs: ["#35617f", "#3a4a80", "#2f6470"], accent: "#8fb4d6", onAccent: "#07121f" },
   },
   {
     id: "ciruela",
     name: "Ciruela y ámbar",
-    description: "Bento con vidrio mate. Ciruela oscuro con vino y ocre; la más intensa.",
+    description: "Bento translúcido mate. Ciruela oscuro con vino y ocre; la más intensa.",
     preview: { bg: "#17101f", blobs: ["#5a3a6a", "#8a4a6e", "#a87a3a"], accent: "#d9a95e", onAccent: "#1f1405" },
   },
 ] as const;

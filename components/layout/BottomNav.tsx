@@ -99,6 +99,7 @@ export function BottomNav() {
       ) : null}
 
       <nav
+        data-liquid="bar"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-[color-mix(in_srgb,var(--color-bg)_95%,transparent)] backdrop-blur md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >

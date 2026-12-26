@@ -239,7 +239,7 @@ export function ConceptsClient() {
       )}
     >
       <span className="truncate">{label}</span>
-      <span className="tabular-nums opacity-70">{count}</span>
+      <span className="tabular-nums">{count}</span>
     </button>
   );
 
