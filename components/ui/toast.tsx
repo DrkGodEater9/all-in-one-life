@@ -27,7 +27,7 @@ ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 const toastVariants = cva(
   cn(
     "group pointer-events-auto relative flex w-full items-start justify-between gap-3 overflow-hidden",
-    "rounded-lg border p-4 pr-8 transition-all",
+    "rounded-lg border p-3 pr-8 transition-all sm:p-4 sm:pr-8",
     "data-[state=open]:animate-scale-in data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)]",
     "data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)]",
     "data-[state=closed]:opacity-0"

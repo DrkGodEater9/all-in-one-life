@@ -26,6 +26,7 @@ import {
   ELECTIVE_SLOT_KEYS,
   MAX_GRADE,
   MAX_PERIOD,
+  PASSING_GRADE,
   PENSUM_ROUTES,
   PENSUM_SLOTS,
   TOTAL_CREDITS,
@@ -171,7 +172,8 @@ function SummaryCard({
   route: string;
   onRoute: (route: string) => void;
 }) {
-  const last = summary.periods.at(-1);
+  // El semestre en curso aún no tiene promedio: se muestra el último que sí.
+  const last = summary.periods.filter((p) => p.average !== null).at(-1);
   const pct = Math.round((summary.approvedCredits / TOTAL_CREDITS) * 100);
   return (
     <Card>
@@ -267,8 +269,11 @@ function CurrentCourses({ progress, onOpen }: { progress: PensumProgress; onOpen
                   ) : (
                     <>
                       Llevas <span className="font-mono text-text">{cs.earned.toFixed(2)}</span>
-                      {cs.neededToPass !== null &&
-                        (cs.neededToPass <= 0
+                      {cs.neededToPass === null
+                        ? cs.earned >= PASSING_GRADE
+                          ? " · ya pasaste"
+                          : " · no alcanzó 3.0"
+                        : (cs.neededToPass <= 0
                           ? " · ya pasaste"
                           : cs.neededToPass > MAX_GRADE
                             ? " · ya no alcanza para 3.0"
@@ -433,7 +438,8 @@ export function PensumClient() {
         slot={editing?.slot ?? null}
         route={progress.route}
         current={editing ? progress.courses[editing.slot.key] : undefined}
-        suggestedPeriod={editing?.status === "planeada" ? nextPeriod : suggestedPeriod}
+        // Lo que aún no has visto (desde "Mi plan" o el banco) va para el semestre que sigue.
+        suggestedPeriod={editing?.status === "planeada" || editing?.name ? nextPeriod : suggestedPeriod}
         presetName={editing?.name ?? null}
         presetStatus={editing?.status}
         onClose={close}

@@ -169,7 +169,7 @@ export const TaskCard = React.forwardRef<
         <div className="min-w-0 flex-1">
           <p
             className={cn(
-              "break-words text-sm leading-snug text-text",
+              "text-sm leading-snug text-text [overflow-wrap:anywhere]",
               task.status === "done" && "line-through decoration-text-3"
             )}
           >

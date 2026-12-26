@@ -110,7 +110,7 @@ export function StreakDialog({ open, onOpenChange, onCreated }: StreakDialogProp
 
             <div className="space-y-2">
               <Label>Color</Label>
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-wrap gap-2">
                 {STREAK_COLORS.map((c) => (
                   <button
                     key={c}
@@ -128,7 +128,7 @@ export function StreakDialog({ open, onOpenChange, onCreated }: StreakDialogProp
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="flex flex-col items-start gap-2">
               <Label>Tipo de racha</Label>
               <Segmented
                 value={mode}

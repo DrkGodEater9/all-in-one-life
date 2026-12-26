@@ -185,9 +185,9 @@ export function CalendarClient() {
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs value={view} onValueChange={setView} className="sm:order-2">
-          <TabsList className="flex w-full sm:inline-flex sm:w-auto">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <Tabs value={view} onValueChange={setView} className="lg:order-2">
+          <TabsList className="flex w-full lg:inline-flex lg:w-auto">
             <TabsTrigger value="month" className="flex-1">Mes</TabsTrigger>
             <TabsTrigger value="week" className="flex-1">Semana</TabsTrigger>
             <TabsTrigger value="day" className="flex-1">Día</TabsTrigger>
@@ -198,7 +198,7 @@ export function CalendarClient() {
           <Button variant="ghost" size="icon-sm" onClick={() => step(-1)} aria-label="Anterior">
             <ChevronLeft />
           </Button>
-          <h2 className="min-w-0 flex-1 text-center text-base font-medium text-text sm:min-w-[13rem] sm:flex-none" aria-live="polite">
+          <h2 className="min-w-0 flex-1 text-balance text-center text-sm font-medium text-text sm:text-base lg:min-w-[13rem] lg:flex-none" aria-live="polite">
             {label}
           </h2>
           <Button variant="ghost" size="icon-sm" onClick={() => step(1)} aria-label="Siguiente">
@@ -242,6 +242,7 @@ export function CalendarClient() {
           cursor={cursor}
           events={events}
           tasks={taskDays}
+          failed={failed}
           onSelectDay={openDay}
           onSelectEvent={(event) => openEdit(toEditable(event))}
         />

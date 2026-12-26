@@ -158,7 +158,7 @@ export function ProgressTab() {
               <SelectTrigger id="progress-exercise" className="h-11 w-full">
                 <SelectValue placeholder="Elige un ejercicio" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="max-w-[calc(100vw-2rem)]">
                 {exercises.map((exercise) => (
                   <SelectItem key={exercise.name} value={exercise.name}>
                     {exercise.name}
@@ -245,7 +245,7 @@ function ExerciseProgress({
     <Stat
       key={label}
       label={label}
-      valueClassName="font-mono tabular-nums"
+      valueClassName="break-words font-mono text-xl tabular-nums sm:text-3xl"
       value={value ?? "—"}
       sub={date ? formatDate(date) : value === null ? "Sin registro" : undefined}
     />
@@ -303,9 +303,9 @@ function ExerciseProgress({
           ) : (
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+                <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                   <XAxis dataKey="label" {...axisProps} />
-                  <YAxis width={52} unit={chart.unit} {...axisProps} />
+                  <YAxis width={60} unit={chart.unit} {...axisProps} />
                   <Tooltip {...tooltipProps} />
                   <Line type="monotone" dataKey="valor" name={chart.name} {...lineProps} />
                 </LineChart>

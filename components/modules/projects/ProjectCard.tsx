@@ -12,9 +12,15 @@ export function ProjectMeta({ project }: { project: Project }) {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {project.category ? <Badge variant="outline">{project.category.name}</Badge> : null}
+      {project.category ? (
+        <Badge variant="outline" className="max-w-full" title={project.category.name}>
+          <span className="truncate">{project.category.name}</span>
+        </Badge>
+      ) : null}
       {project.tags.slice(0, MAX_TAGS).map(({ tag }) => (
-        <Badge key={tag.id}>{tag.name}</Badge>
+        <Badge key={tag.id} className="max-w-full" title={tag.name}>
+          <span className="truncate">{tag.name}</span>
+        </Badge>
       ))}
       {hidden > 0 ? <Badge variant="neutral">+{hidden}</Badge> : null}
       <span className="text-[11px] text-text-3">Actualizado {formatRelative(project.updatedAt)}</span>

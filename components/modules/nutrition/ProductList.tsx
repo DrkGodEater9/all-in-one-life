@@ -57,7 +57,7 @@ export function ProductList() {
         <span className="font-mono text-sm text-text">Total {formatCop(total)}</span>
       </div>
 
-      <div className="grid items-start gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         {stores.map(([store, list]) => (
           <Card key={store} className="p-4">
             <SectionHeader

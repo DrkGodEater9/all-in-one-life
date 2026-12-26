@@ -52,6 +52,17 @@ function scopeText(scope: string) {
   return `${label} (${LEVEL_LABEL[level as Level]?.toLowerCase() ?? level})`;
 }
 
+/** Si todos los módulos tienen el mismo nivel se resume; si no, se listan. */
+function scopesText(scopes: string[]) {
+  if (scopes.length === 0) return "Acceso total";
+  for (const level of ["read", "write"] as const) {
+    if (scopes.length === TOKEN_MODULES.length && TOKEN_MODULES.every((m) => scopes.includes(`${m}:${level}`))) {
+      return `${LEVEL_LABEL[level]} en todos los módulos`;
+    }
+  }
+  return scopes.map(scopeText).join(", ");
+}
+
 /** Tokens personales para conectar clientes externos (servidor MCP, agentes de IA) a tu cuenta. */
 export function McpSection() {
   const [tokens, setTokens] = React.useState<TokenRow[] | null>(null);
@@ -62,6 +73,12 @@ export function McpSection() {
   const [creating, setCreating] = React.useState(false);
   const [levels, setLevels] = React.useState<Record<TokenModule, Level>>(() => allLevels("write"));
   const [custom, setCustom] = React.useState(false);
+
+  // El botón "Nuevo token" queda debajo de la lista: hay que llevar la vista al token recién creado.
+  const freshRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (fresh) freshRef.current?.scrollIntoView?.({ block: "center" });
+  }, [fresh]);
 
   const [failed, setFailed] = React.useState(false);
   const load = React.useCallback(() => {
@@ -132,7 +149,7 @@ export function McpSection() {
       </CardHeader>
       <CardContent className="space-y-4">
         {fresh ? (
-          <div role="status" className="space-y-2 rounded-md border border-accent/40 bg-accent-soft p-3">
+          <div ref={freshRef} role="status" className="space-y-2 rounded-md border border-accent/40 bg-accent-soft p-3">
             <p className="text-sm text-text">Token creado. Cópialo ahora: no se vuelve a mostrar.</p>
             <code className="block select-all break-all font-mono text-xs text-text">{fresh}</code>
             <div className="flex flex-wrap gap-2">
@@ -159,9 +176,9 @@ export function McpSection() {
             {tokens.map((t) => (
               <li key={t.id} className="flex items-start justify-between gap-3 px-3 py-2.5">
                 <div className="min-w-0 space-y-0.5">
-                  <p className="truncate text-sm font-medium text-text">{t.name}</p>
+                  <p className="break-words text-sm font-medium text-text">{t.name}</p>
                   <p className="text-xs text-text-2">
-                    {t.scopes.length === 0 ? "Acceso total" : t.scopes.map(scopeText).join(", ")}
+                    {scopesText(t.scopes)}
                   </p>
                   <p className="text-xs text-text-3">
                     Último uso: {fmtLastUse(t.lastUsedAt)} · Creado: {fmtDate(t.createdAt)}

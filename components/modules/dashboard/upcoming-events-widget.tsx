@@ -86,7 +86,7 @@ export function UpcomingEventsWidget() {
                     <span className="block font-mono text-xs text-text-3">{timeOf(event.time)}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-text">{event.title}</span>
+                    <span className="line-clamp-2 break-words text-sm text-text">{event.title}</span>
                     <span className="flex items-center gap-1.5 text-xs text-text-3">
                       <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} aria-hidden />
                       {meta.label}

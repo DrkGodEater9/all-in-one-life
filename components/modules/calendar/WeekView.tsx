@@ -22,15 +22,17 @@ interface WeekViewProps {
   cursor: Date;
   events: CalendarEventDTO[];
   tasks?: TaskDayDTO[];
+  /** Falló la carga de eventos: un día sin nada no se puede dar por libre. */
+  failed?: boolean;
   onSelectDay: (date: Date) => void;
   onSelectEvent: (event: CalendarEventDTO) => void;
 }
 
 /**
- * 7 columnas desde `lg`. Debajo, una fila por día (fecha a la izquierda): los
+ * 7 columnas desde `xl` (antes quedan tan angostas que cortan las palabras). Debajo, una fila por día (fecha a la izquierda): los
  * días libres ocupan una línea en vez de un bloque vacío.
  */
-export function WeekView({ cursor, events, tasks = [], onSelectDay, onSelectEvent }: WeekViewProps) {
+export function WeekView({ cursor, events, tasks = [], failed = false, onSelectDay, onSelectEvent }: WeekViewProps) {
   const days = React.useMemo(
     () =>
       eachDayOfInterval({
@@ -57,20 +59,20 @@ export function WeekView({ cursor, events, tasks = [], onSelectDay, onSelectEven
   }, [events, tasks]);
 
   return (
-    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-cols-7">
+    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border xl:grid-cols-7">
       {days.map((day) => {
         const key = toDateKey(day);
         const entries = byDay.get(key) ?? [];
         const today = isToday(day);
 
         return (
-          <div key={key} className="flex min-w-0 bg-surface lg:min-h-[14rem] lg:flex-col">
+          <div key={key} className="flex min-w-0 bg-surface xl:min-h-[14rem] xl:flex-col">
             <button
               type="button"
               onClick={() => onSelectDay(day)}
               aria-label={`Ver ${format(day, "EEEE d 'de' LLLL", { locale: es })}`}
               aria-current={today ? "date" : undefined}
-              className="flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 border-r border-border py-2 transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 lg:w-full lg:border-b lg:border-r-0"
+              className="flex w-16 shrink-0 flex-col items-center justify-start gap-0.5 border-r border-border py-2 transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 xl:w-full xl:justify-center xl:border-b xl:border-r-0"
             >
               <span className="text-[11px] uppercase tracking-wide text-text-3">
                 {format(day, "EEE", { locale: es })}
@@ -85,8 +87,8 @@ export function WeekView({ cursor, events, tasks = [], onSelectDay, onSelectEven
               </span>
             </button>
 
-            <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-2 lg:justify-start">
-              {entries.length === 0 ? <p className="px-1 text-xs text-text-3">Libre</p> : null}
+            <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-2 xl:justify-start">
+              {entries.length === 0 ? <p className="px-1 text-xs text-text-3">{failed ? "Sin datos" : "Libre"}</p> : null}
               {entries.map(({ time, event, task }) =>
                 event ? (
                   <button

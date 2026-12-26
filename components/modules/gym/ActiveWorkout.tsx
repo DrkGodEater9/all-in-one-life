@@ -201,7 +201,7 @@ export function ActiveWorkout({ workoutId }: ActiveWorkoutProps) {
   ).length;
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-4">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-3 mb-1">
           <Link href="/gym">
@@ -210,9 +210,10 @@ export function ActiveWorkout({ workoutId }: ActiveWorkoutProps) {
           </Link>
         </Button>
         <div className="rounded-lg border border-border bg-surface p-4">
-          <div className="flex items-start justify-between gap-3">
+          {/* En celular el título usa todo el ancho: un nombre largo no compite con el cronómetro. */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <h1 className="break-words text-2xl leading-tight text-text">
+              <h1 className="break-words text-xl leading-tight text-text sm:text-2xl">
                 {workout.routineName}
               </h1>
               <p className="mt-0.5 text-xs text-text-2">{formatDate(workout.date)}</p>
@@ -224,7 +225,7 @@ export function ActiveWorkout({ workoutId }: ActiveWorkoutProps) {
               ) : null}
             </div>
 
-            <div className="shrink-0 text-right">
+            <div className="flex shrink-0 items-baseline gap-2 sm:block sm:text-right">
               <WorkoutTimer startedAt={workout.startedAt} finishedAt={workout.finishedAt} />
               <p className="text-[11px] text-text-3">{finished ? "duración" : "en curso"}</p>
             </div>

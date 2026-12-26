@@ -37,11 +37,11 @@ export function MacroLine({ recipe }: { recipe: Recipe }) {
     <p className="font-mono text-xs text-text-3">
       <span className="text-sm text-text">{formatNumber(Math.round(t.kcal))} kcal</span>
       {" · "}
-      <span className="text-green">P {formatNumber(Math.round(t.proteinG))}</span>
+      <span className="whitespace-nowrap text-green">P {formatNumber(Math.round(t.proteinG))}</span>
       {" · "}
-      <span className="text-yellow">C {formatNumber(Math.round(t.carbsG))}</span>
+      <span className="whitespace-nowrap text-yellow">C {formatNumber(Math.round(t.carbsG))}</span>
       {" · "}
-      <span className="text-accent">G {formatNumber(Math.round(t.fatG))}</span>
+      <span className="whitespace-nowrap text-accent">G {formatNumber(Math.round(t.fatG))}</span>
     </p>
   );
 }

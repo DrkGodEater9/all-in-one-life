@@ -53,11 +53,22 @@ function digitsOnly<T extends Record<string, unknown>>(form: UseFormReturn<T>, n
 // Metas nutricionales — GET/PUT /api/nutrition/goals (ya existe)
 // ─────────────────────────────────────────
 
+/** Un campo vacío no es un cero: `z.coerce` lo convertiría en 0 y se guardaría sin avisar. */
+const goal = (min: number, max: number) =>
+  z.preprocess(
+    (v) => (v === "" ? undefined : Number(v)),
+    z
+      .number({ required_error: "Escribe un valor", invalid_type_error: "Ingresa solo números" })
+      .int("Debe ser entero")
+      .min(min, `Mínimo ${min}`)
+      .max(max, `Máximo ${max}`)
+  ) as z.ZodType<number, z.ZodTypeDef, number>;
+
 const goalsSchema = z.object({
-  kcal: z.coerce.number({ invalid_type_error: "Ingresa solo números" }).int("Debe ser entero").min(500, "Mínimo 500").max(10000, "Máximo 10000"),
-  proteinG: z.coerce.number({ invalid_type_error: "Ingresa solo números" }).int("Debe ser entero").min(0, "Mínimo 0").max(1000, "Máximo 1000"),
-  carbsG: z.coerce.number({ invalid_type_error: "Ingresa solo números" }).int("Debe ser entero").min(0, "Mínimo 0").max(2000, "Máximo 2000"),
-  fatG: z.coerce.number({ invalid_type_error: "Ingresa solo números" }).int("Debe ser entero").min(0, "Mínimo 0").max(500, "Máximo 500"),
+  kcal: goal(500, 10000),
+  proteinG: goal(0, 1000),
+  carbsG: goal(0, 2000),
+  fatG: goal(0, 500),
 });
 type GoalsValues = z.infer<typeof goalsSchema>;
 

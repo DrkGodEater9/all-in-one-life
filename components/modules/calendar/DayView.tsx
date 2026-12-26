@@ -155,7 +155,7 @@ export function DayView({ dateKey, refreshKey, onChanged, onEditEvent, onCreate 
                   {item.urgent && item.status !== "done" ? <Badge variant="danger">Urgente</Badge> : null}
                 </div>
                 {item.description ? (
-                  <p className="mt-1 line-clamp-2 text-xs text-text-3">{item.description}</p>
+                  <p className="mt-1 line-clamp-2 break-words text-xs text-text-3">{item.description}</p>
                 ) : null}
               </div>
             </li>
@@ -202,9 +202,9 @@ export function DayView({ dateKey, refreshKey, onChanged, onEditEvent, onCreate 
                   {meta.label}
                 </span>
                 {item.location ? (
-                  <span className="inline-flex min-w-0 items-center gap-1">
+                  <span className="inline-flex min-w-0 max-w-full items-center gap-1">
                     <MapPin className="h-3 w-3 shrink-0" aria-hidden />
-                    <span className="break-words">{item.location}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{item.location}</span>
                   </span>
                 ) : null}
                 {recurring ? (

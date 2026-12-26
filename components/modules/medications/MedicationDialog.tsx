@@ -346,7 +346,7 @@ export function MedicationDialog({
                   onChange={(e) => set("doseUnit", e.target.value)}
                 />
                 <datalist id="med-unit-hints">
-                  {["atomizaciones", "gotas", "aplicación", "lavado", ...unitHints].map((u) => (
+                  {[...new Set(["atomizaciones", "gotas", "aplicación", "lavado", ...unitHints])].map((u) => (
                     <option key={u} value={u} />
                   ))}
                 </datalist>

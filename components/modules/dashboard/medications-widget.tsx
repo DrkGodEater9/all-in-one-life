@@ -81,9 +81,9 @@ export function MedicationsWidget() {
                     {d.time}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-text">{d.name}</span>
+                    <span className="line-clamp-2 break-words text-sm text-text">{d.name}</span>
                     {d.dose || d.late || d.status === "snoozed" ? (
-                      <span className="block truncate text-xs text-text-3">
+                      <span className="line-clamp-2 break-words text-xs text-text-3">
                         {[
                           d.dose ? [d.dose, d.doseUnit].filter(Boolean).join(" ") : null,
                           d.status === "snoozed" && d.snoozedUntil ? `Pospuesta hasta ${d.snoozedUntil}` : null,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -166,9 +166,10 @@ export function CourseFormDialog({
               </div>
             </fieldset>
 
-            <details open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
-              <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium text-text">
+            <details className="group" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-text [&::-webkit-details-marker]:hidden">
                 Descripción e imagen (opcional)
+                <ChevronDown className="h-4 w-4 shrink-0 text-text-2 group-open:rotate-180" aria-hidden />
               </summary>
               <div className="space-y-3 pt-2">
                 <div className="space-y-1.5">

@@ -201,7 +201,7 @@ export function MeasurementsTab() {
           </Button>
 
           {/* Último valor de cada medida; tocar una la muestra en la gráfica. */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label="Medida">
+          <div className="grid grid-cols-3 gap-2 lg:grid-cols-5" role="group" aria-label="Medida">
             {MEASUREMENT_FIELDS.map((field) => {
               const points = seriesOf(field.key);
               const last = points[points.length - 1];
@@ -214,7 +214,7 @@ export function MeasurementsTab() {
                   aria-pressed={metric === field.key}
                   onClick={() => setMetric(field.key)}
                   className={cn(
-                    "rounded-lg border bg-surface p-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                    "min-w-0 rounded-lg border bg-surface p-2.5 text-left sm:p-3 transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
                     metric === field.key ? "border-accent" : "border-border"
                   )}
                 >
@@ -252,10 +252,10 @@ export function MeasurementsTab() {
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                       data={chartData}
-                      margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
+                      margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
                     >
                       <XAxis dataKey="label" {...axisProps} />
-                      <YAxis width={52} unit=" cm" domain={["auto", "auto"]} {...axisProps} />
+                      <YAxis width={60} unit=" cm" domain={["auto", "auto"]} {...axisProps} />
                       <Tooltip {...tooltipProps} />
                       <Line type="monotone" dataKey="valor" name={metricLabel} {...lineProps} />
                     </LineChart>

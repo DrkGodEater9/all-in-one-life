@@ -46,6 +46,8 @@ export function formatMonthLabel(month: string): string {
   const long = new Intl.DateTimeFormat("es-CO", {
     month: "long",
     year: "numeric",
+    // El mes se arma en UTC: sin esto, en husos negativos (Colombia) sale el anterior.
+    timeZone: "UTC",
   }).format(new Date(Date.UTC(year, m - 1, 1)));
   return long;
 }

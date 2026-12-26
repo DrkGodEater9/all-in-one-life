@@ -215,7 +215,7 @@ export function AgentSection() {
                   setApiKey(e.target.value);
                   setSaveError(null);
                 }}
-                placeholder={sameProvider ? "Déjala vacía para conservar la guardada" : "Pega tu API key"}
+                placeholder={sameProvider ? "Vacía: se conserva la actual" : "Pega tu API key"}
                 aria-describedby="ai-key-help"
                 className="font-mono"
               />

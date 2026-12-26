@@ -354,7 +354,7 @@ export function HackathonDialog({
           <DialogDescription>Solo el nombre es obligatorio. Lo demás puedes completarlo después.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <DialogBody className="space-y-6">
+          <DialogBody className="relative space-y-6">
             <div className="space-y-4">
               {field("hk-name", "Nombre (obligatorio)", "name", {
                 maxLength: 200,

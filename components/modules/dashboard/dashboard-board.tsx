@@ -193,7 +193,7 @@ function SortableCard({ id, wide = false, controls }: { id: string; wide?: boole
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("min-w-0", wide && "sm:col-span-2", isDragging && "opacity-40")}
+      className={cn("min-w-0", wide && "sm:col-span-2 md:col-span-1 min-[900px]:col-span-2", isDragging && "opacity-40")}
     >
       <OrganizeContext.Provider value={organize}>
         <WidgetRetryContext.Provider value={retry}>
@@ -553,6 +553,7 @@ export function DashboardBoard() {
         />
       ) : bento ? (
         <DndContext
+          key="bento"
           sensors={sensors}
           collisionDetection={closestCorners}
           onDragStart={onDragStart}
@@ -560,7 +561,7 @@ export function DashboardBoard() {
           onDragCancel={() => setActiveId(null)}
         >
           <SortableContext items={visible(order)} strategy={rectSortingStrategy}>
-            <div className="grid grid-cols-1 gap-4 [grid-auto-flow:dense] sm:grid-cols-2 min-[1100px]:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 [grid-auto-flow:dense] sm:grid-cols-2 md:grid-cols-1 min-[900px]:grid-cols-2 min-[1100px]:grid-cols-3">
               {visible(order).map((id) => (
                 <SortableCard key={id} id={id} wide={wideIds.includes(id)} controls={listControls(id)} />
               ))}
@@ -570,6 +571,7 @@ export function DashboardBoard() {
         </DndContext>
       ) : wide ? (
         <DndContext
+          key="columns"
           sensors={sensors}
           collisionDetection={closestCorners}
           onDragStart={onDragStart}
@@ -586,6 +588,7 @@ export function DashboardBoard() {
         </DndContext>
       ) : (
         <DndContext
+          key="list"
           sensors={sensors}
           collisionDetection={closestCorners}
           onDragStart={onDragStart}

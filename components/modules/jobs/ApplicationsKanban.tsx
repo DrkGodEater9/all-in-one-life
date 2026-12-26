@@ -189,12 +189,12 @@ function Column({
       ref={setNodeRef}
       aria-label={KANBAN_COLUMN_LABEL[column]}
       className={cn(
-        "flex-col transition-colors md:flex md:min-h-[16rem] md:rounded-lg md:border md:border-border md:bg-surface md:p-3",
+        "min-w-0 flex-col transition-colors lg:flex lg:min-h-[16rem] lg:rounded-lg lg:border lg:border-border lg:bg-surface lg:p-3",
         selected ? "flex" : "hidden"
       )}
       style={isOver ? { backgroundColor: `color-mix(in srgb, ${color} 7%, transparent)` } : undefined}
     >
-      <header className="mb-3 hidden items-center gap-2 md:flex">
+      <header className="mb-3 hidden items-center gap-2 lg:flex">
         <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
         <h3 className="flex-1 text-base leading-none tracking-tight text-text">
           {KANBAN_COLUMN_LABEL[column]}
@@ -203,7 +203,7 @@ function Column({
       </header>
 
       <div
-        className="flex flex-1 flex-col gap-2 rounded-md transition-colors md:border md:border-dashed md:p-2"
+        className="flex flex-1 flex-col gap-2 rounded-md transition-colors lg:border lg:border-dashed lg:p-2"
         style={{
           borderColor: `color-mix(in srgb, ${color} ${isOver ? 85 : dragging ? 45 : 22}%, transparent)`,
         }}
@@ -327,7 +327,7 @@ export function ApplicationsKanban({
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
-      <div className="mb-3 grid grid-cols-3 gap-2 md:hidden">
+      <div className="mb-3 grid grid-cols-3 gap-2 lg:hidden">
         {KANBAN_COLUMNS.map((column) => (
           <ColumnSwitch
             key={column}
@@ -339,7 +339,7 @@ export function ApplicationsKanban({
         ))}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {KANBAN_COLUMNS.map((column) => (
           <Column
             key={column}

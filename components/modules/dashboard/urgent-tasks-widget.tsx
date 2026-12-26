@@ -55,7 +55,7 @@ export function UrgentTasksWidget() {
             {state.data.slice(0, MAX_VISIBLE).map((task) => (
               <li key={task.id} className="flex items-baseline gap-2">
                 <span className={cn("h-1.5 w-1.5 shrink-0 self-center rounded-full", DO.dotClass)} aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-sm text-text">{task.title}</span>
+                <span className="line-clamp-2 min-w-0 flex-1 break-words text-sm text-text">{task.title}</span>
                 {task.date ? (
                   <span className={cn("shrink-0 text-xs", isOverdue(task.date) ? "font-medium text-danger" : "text-text-3")}>
                     {isOverdue(task.date) ? "Vencida · " : ""}

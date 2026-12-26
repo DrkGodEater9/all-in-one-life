@@ -82,9 +82,8 @@ function FoodRow({
         <span className="min-w-0">
           <span className="line-clamp-2 block break-words text-sm text-text">{food.name}</span>
           <span className="mt-0.5 block font-mono text-xs text-text-3">
-            {formatNumber(food.kcal100g)} kcal/100 g · P{" "}
-            {formatNumber(food.protein100g)} · C {formatNumber(food.carbs100g)} · G{" "}
-            {formatNumber(food.fat100g)}
+            {/* Espacios duros: cada letra se queda junto a su cifra al partir la línea. */}
+            {`${formatNumber(food.kcal100g)} kcal/100\u00a0g · P\u00a0${formatNumber(food.protein100g)} · C\u00a0${formatNumber(food.carbs100g)} · G\u00a0${formatNumber(food.fat100g)}`}
           </span>
         </span>
         {food.source === "favorite" && !onDelete ? (

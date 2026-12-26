@@ -104,12 +104,12 @@ export function WaterTab({
   const logs = [...water.logs].reverse();
 
   return (
-    <div className="grid items-start gap-3 lg:grid-cols-[2fr_1fr]">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Card className="p-4 sm:p-5">
-        <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+        <div className="flex flex-col items-center gap-5 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-8">
           <WaterRing totalMl={water.totalMl} goalMl={water.goalMl} />
 
-          <div className="w-full min-w-0 flex-1 space-y-3 text-center sm:text-left">
+          <div className="w-full min-w-0 flex-1 space-y-3 text-center sm:min-w-[18rem] sm:text-left">
             <h2 className="text-lg font-semibold text-text">
               {missing <= 0 ? "Objetivo cumplido" : `Te faltan ${formatNumber(missing)} ml`}
             </h2>
@@ -124,7 +124,7 @@ export function WaterTab({
                   disabled={saving !== null}
                 >
                   <span className="flex items-center gap-1">
-                    {saving === q.amountMl ? <Loader2 className="animate-spin" /> : <Droplet />}
+                    {saving === q.amountMl ? <Loader2 className="animate-spin" /> : <Droplet className="max-[359px]:hidden" />}
                     {q.label}
                   </span>
                   <span className="text-[11px] font-normal opacity-80">{q.hint}</span>

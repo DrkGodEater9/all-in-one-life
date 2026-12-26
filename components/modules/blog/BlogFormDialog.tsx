@@ -121,7 +121,7 @@ export function BlogFormDialog({
             </div>
 
             <div role="group" aria-labelledby="blog-tags-label" className="space-y-1.5">
-              <p id="blog-tags-label" className="text-sm font-medium text-text">
+              <p id="blog-tags-label" className="text-xs font-medium uppercase tracking-wide text-text-2">
                 Etiquetas <span className="font-normal text-text-3">(opcional)</span>
               </p>
               <TagPicker

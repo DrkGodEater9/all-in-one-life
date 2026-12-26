@@ -347,9 +347,19 @@ export function ApplicationsTab({ reloadKey }: { reloadKey: number }) {
   const interviews = counts.entrevista + counts.prueba;
 
   const needle = fold(query.trim());
-  const visible = needle
-    ? items.filter((a) => fold(`${a.company} ${a.position} ${a.source ?? ""}`).includes(needle))
-    : items;
+  const matching = (text: string) =>
+    text ? items.filter((a) => fold(`${a.company} ${a.position} ${a.source ?? ""}`).includes(text)) : items;
+  const visible = matching(needle);
+  const shortQuery = query.trim().length > 30 ? `${query.trim().slice(0, 30)}…` : query.trim();
+
+  /** En celular solo se ve una columna: al buscar se salta a una que tenga resultados. */
+  function search(value: string) {
+    setQuery(value);
+    const found = matching(fold(value.trim()));
+    if (found.length && !found.some((a) => statusColumn(a.status) === column)) {
+      setColumn(statusColumn(found[0].status));
+    }
+  }
 
   function openNew() {
     setEditing(null);
@@ -396,7 +406,7 @@ export function ApplicationsTab({ reloadKey }: { reloadKey: number }) {
                 placeholder="Buscar empresa, cargo o portal"
                 className="pl-9"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => search(e.target.value)}
               />
             </div>
             <Button className="h-11 sm:h-9" onClick={openNew}>
@@ -418,10 +428,10 @@ export function ApplicationsTab({ reloadKey }: { reloadKey: number }) {
       ) : null}
 
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Skeleton className="h-40 w-full md:h-56" />
-          <Skeleton className="h-40 w-full md:h-56" />
-          <Skeleton className="hidden h-56 w-full md:block" />
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Skeleton className="h-40 w-full lg:h-56" />
+          <Skeleton className="h-40 w-full lg:h-56" />
+          <Skeleton className="hidden h-56 w-full lg:block" />
         </div>
       ) : failed && items.length === 0 ? (
         <ErrorState title="No se pudieron cargar las postulaciones" onRetry={load} />
@@ -440,7 +450,7 @@ export function ApplicationsTab({ reloadKey }: { reloadKey: number }) {
       ) : visible.length === 0 ? (
         <EmptyState
           icon={Search}
-          title={`Nada coincide con «${query.trim()}»`}
+          title={`Nada coincide con «${shortQuery}»`}
           description="Prueba con el nombre de la empresa, el cargo o el portal."
           action={
             <Button variant="outline" size="sm" onClick={() => setQuery("")}>

@@ -160,7 +160,12 @@ export function AssetsTab({ reloadKey, onChanged, onAdd }: AssetsTabProps) {
                   <span className="line-clamp-2 break-words text-sm text-text">{asset.title}</span>
                   <span className="block font-mono text-xs tabular-nums text-text-2">
                     {quantityLabel(asset)}
-                    {asset.priceEach != null ? ` · ${formatMoney(asset.priceEach)} c/u` : null}
+                    {asset.priceEach != null ? (
+                      <>
+                        {" · "}
+                        <span className="whitespace-nowrap">{formatMoney(asset.priceEach)} c/u</span>
+                      </>
+                    ) : null}
                   </span>
                   {asset.notes ? (
                     <span className="block truncate text-xs text-text-3">{asset.notes}</span>

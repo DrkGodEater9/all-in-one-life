@@ -32,6 +32,11 @@ function errorDescription(e: unknown) {
   return e instanceof ApiClientError ? e.message : "Intenta de nuevo";
 }
 
+/** Nombres largos no caben en el título de un diálogo en celular. */
+function shorten(text: string) {
+  return text.length > 60 ? `${text.slice(0, 60).trimEnd()}…` : text;
+}
+
 function BackLink() {
   return (
     <Link
@@ -115,7 +120,10 @@ export function BlogDetailClient({ postId }: { postId: number }) {
     e.preventDefault();
     if (!draftTitle.trim()) {
       setTitleError(true);
-      document.getElementById("edit-title")?.focus();
+      const field = document.getElementById("edit-title");
+      field?.focus({ preventScroll: true });
+      // Al centro: el encabezado fijo taparía el campo y su aviso.
+      field?.scrollIntoView({ block: "center" });
       return;
     }
     setSaving(true);
@@ -160,7 +168,7 @@ export function BlogDetailClient({ postId }: { postId: number }) {
     if (!post) return;
     const docs = post.links.length;
     const ok = await confirmAction({
-      title: `¿Borrar la entrada «${post.title}»?`,
+      title: `¿Borrar la entrada «${shorten(post.title)}»?`,
       description:
         docs > 0
           ? `También se borran sus ${docs === 1 ? "enlace a 1 documento" : `enlaces a ${docs} documentos`}. No se puede deshacer.`
@@ -193,7 +201,7 @@ export function BlogDetailClient({ postId }: { postId: number }) {
 
   async function handleDeleteLink(link: BlogLink) {
     const ok = await confirmAction({
-      title: `¿Quitar el documento «${link.title || hostnameOf(link.url)}»?`,
+      title: `¿Quitar el documento «${shorten(link.title || hostnameOf(link.url))}»?`,
       description: "Se borra el enlace de esta entrada; el documento original no se toca.",
       confirmLabel: "Quitar documento",
     });
@@ -290,7 +298,7 @@ export function BlogDetailClient({ postId }: { postId: number }) {
           />
         </div>
         <div role="group" aria-labelledby="edit-tags-label" className="space-y-1.5">
-          <p id="edit-tags-label" className="text-sm font-medium text-text">
+          <p id="edit-tags-label" className="text-xs font-medium uppercase tracking-wide text-text-2">
             Etiquetas <span className="font-normal text-text-3">(opcional)</span>
           </p>
           <TagPicker value={draftTags} onChange={setDraftTags} maxTags={10} />
@@ -350,12 +358,16 @@ export function BlogDetailClient({ postId }: { postId: number }) {
             </span>
           ) : null}
           <span>Actualizada {formatDateTime(post.updatedAt)}</span>
-          {post.tags.map((t) => (
-            <Badge key={t} variant="neutral">
-              {t}
-            </Badge>
-          ))}
         </div>
+        {post.tags.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {post.tags.map((t) => (
+              <Badge key={t} variant="neutral" className="max-w-full break-all">
+                {t}
+              </Badge>
+            ))}
+          </div>
+        ) : null}
       </header>
 
       {post.content ? (

@@ -234,9 +234,9 @@ export function PrescriptionsPanel({
                 {p.medications && p.medications.length > 0 && (
                   <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-2">
                     {p.medications.map((m) => (
-                      <li key={m.id} className="flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: COLOR_HEX[m.color] }} aria-hidden />
-                        {m.name}
+                      <li key={m.id} className="flex min-w-0 items-start gap-1.5">
+                        <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: COLOR_HEX[m.color] }} aria-hidden />
+                        <span className="min-w-0 break-words">{m.name}</span>
                       </li>
                     ))}
                   </ul>

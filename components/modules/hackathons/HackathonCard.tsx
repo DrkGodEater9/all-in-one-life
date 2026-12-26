@@ -201,8 +201,8 @@ export function HackathonCard({
                   className="group/item flex w-full items-start gap-2 rounded-md py-1 text-left text-sm text-text-2 hover:text-text [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center"
                   aria-label={`Marcar hecho: ${item}`}
                 >
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-border bg-surface-2 group-hover/item:border-accent">
-                    <Check className="h-3 w-3 text-accent opacity-0 group-hover/item:opacity-100" />
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-border bg-surface-2 [@media(hover:hover)]:group-hover/item:border-accent">
+                    <Check className="h-3 w-3 text-accent opacity-0 group-focus-visible/item:opacity-100 [@media(hover:hover)]:group-hover/item:opacity-100" />
                   </span>
                   <span className="min-w-0 break-words">{item}</span>
                 </button>
@@ -266,7 +266,7 @@ export function HackathonCard({
       ) : null}
 
       {h.url || hasDetails ? (
-        <footer className="mt-auto flex items-center justify-between gap-2 pt-1">
+        <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           {h.url ? (
             <Button asChild variant="secondary" size="sm">
               <a href={h.url} target="_blank" rel="noreferrer">

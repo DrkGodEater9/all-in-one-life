@@ -146,8 +146,8 @@ export function ConceptsWidget() {
             const c = pick(state.data);
             return (
               <div className="space-y-2">
-                <p className="text-base font-medium text-text">{c.term}</p>
-                <p className="line-clamp-4 text-sm text-text-2">{c.definition}</p>
+                <p className="break-words text-base font-medium text-text">{c.term}</p>
+                <p className="line-clamp-4 break-words text-sm text-text-2">{c.definition}</p>
                 <p className="text-xs text-text-3">Concepto del día · {state.data.length} en total</p>
               </div>
             );
@@ -259,7 +259,7 @@ export function HackathonsWidget() {
               {next.map(({ h, when, what }) => (
                 <li key={h.id} className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-sm text-text">{h.name}</p>
+                    <p className="line-clamp-2 break-words text-sm text-text">{h.name}</p>
                     <p className="text-xs text-text-3">
                       {what} {shortDate(when)}
                     </p>

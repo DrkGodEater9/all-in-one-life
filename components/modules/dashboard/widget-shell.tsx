@@ -123,7 +123,7 @@ export function WidgetShell({ href, title, icon: Icon, children, className }: Wi
               type="button"
               onClick={organize.size.toggle}
               aria-label={`${title}: ${organize.size.wide ? "ocupar 1 columna" : "ocupar 2 columnas"}`}
-              className={cn(ICON_BUTTON, "ml-auto hidden w-auto gap-1.5 px-2 text-xs sm:flex")}
+              className={cn(ICON_BUTTON, "ml-auto hidden w-auto gap-1.5 px-2 text-xs sm:flex md:hidden min-[900px]:flex")}
             >
               {organize.size.wide ? <Square className="h-4 w-4" aria-hidden /> : <Columns2 className="h-4 w-4" aria-hidden />}
               {organize.size.wide ? "Angosta" : "Ancha"}

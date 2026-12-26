@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { EmptyState } from "@/components/ui";
 import { PieChart as PieIcon } from "lucide-react";
 import { categoryColor } from "./constants";
@@ -72,7 +72,13 @@ export function ExpenseDonut({ data, total }: ExpenseDonutProps) {
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono text-sm tabular-nums text-text">
+          <span
+            className={cn(
+              "font-mono tabular-nums text-text",
+              // El hueco de la dona mide ~118px: las cifras largas bajan de tamaño.
+              formatMoney(total).length > 13 ? "text-[11px]" : "text-sm"
+            )}
+          >
             {formatMoney(total)}
           </span>
           <span className="text-[11px] uppercase tracking-wide text-text-3">

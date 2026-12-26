@@ -90,7 +90,7 @@ export function CreditLinesTab({ reloadKey, onChanged, onAdd }: CreditLinesTabPr
   // Solo en la primera carga: recargar no desmonta las tarjetas ni el detalle abierto.
   if (loading && lines.length === 0) {
     content = (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-32 w-full" />
       </div>
@@ -109,7 +109,7 @@ export function CreditLinesTab({ reloadKey, onChanged, onAdd }: CreditLinesTabPr
     );
   } else {
     content = (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
         {lines.map((line) => (
           <CreditLineCard
             key={line.id}

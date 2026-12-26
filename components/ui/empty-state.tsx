@@ -26,7 +26,7 @@ function EmptyState({
       {...props}
     >
       {Icon ? <Icon className="h-6 w-6 text-text-3" strokeWidth={1.5} /> : null}
-      <p className="text-sm text-text-2">{title}</p>
+      <p className="max-w-full text-sm text-text-2 [overflow-wrap:anywhere]">{title}</p>
       {description ? (
         <p className="max-w-sm text-xs text-text-3">{description}</p>
       ) : null}

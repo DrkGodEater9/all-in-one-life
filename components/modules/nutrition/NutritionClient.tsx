@@ -62,6 +62,10 @@ export function NutritionClient() {
   const togglePlan = (id: number) =>
     updatePlan(plan.some((p) => p.id === id) ? plan.filter((p) => p.id !== id) : [...plan, { id, servings: 1 }]);
 
+  // El aviso solo hace falta si ya hay datos en pantalla (recarga fallida);
+  // en la primera carga cada pestaña muestra su propio error con "Reintentar".
+  const loaded = React.useRef({ recipes: false, day: false, weight: false, water: false });
+
   const [recipesFailed, setRecipesFailed] = React.useState(false);
   const [dayFailed, setDayFailed] = React.useState(false);
   const [weightFailed, setWeightFailed] = React.useState(false);
@@ -71,14 +75,17 @@ export function NutritionClient() {
     setRecipesFailed(false);
     try {
       setRecipes(await api.get<Recipe[]>("/nutrition/recipes"));
+      loaded.current.recipes = true;
     } catch (error) {
       setRecipes([]);
       setRecipesFailed(true);
-      toast({
-        title: "No se pudieron cargar las recetas",
-        description: error instanceof Error ? error.message : undefined,
-        variant: "destructive",
-      });
+      if (loaded.current.recipes) {
+        toast({
+          title: "No se pudieron cargar las recetas",
+          description: error instanceof Error ? error.message : undefined,
+          variant: "destructive",
+        });
+      }
     }
   }, []);
   React.useEffect(() => {
@@ -101,13 +108,16 @@ export function NutritionClient() {
       setSummary(s);
       setLog(l);
       setStreak(st);
+      loaded.current.day = true;
     } catch (error) {
       setDayFailed(true);
-      toast({
-        title: "No se pudo cargar el día",
-        description: error instanceof Error ? error.message : undefined,
-        variant: "destructive",
-      });
+      if (loaded.current.day) {
+        toast({
+          title: "No se pudo cargar el día",
+          description: error instanceof Error ? error.message : undefined,
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoadingDay(false);
     }
@@ -118,13 +128,16 @@ export function NutritionClient() {
     setWeightFailed(false);
     try {
       setWeights(await api.get<WeightLog[]>("/nutrition/weight"));
+      loaded.current.weight = true;
     } catch (error) {
       setWeightFailed(true);
-      toast({
-        title: "No se pudo cargar el peso",
-        description: error instanceof Error ? error.message : undefined,
-        variant: "destructive",
-      });
+      if (loaded.current.weight) {
+        toast({
+          title: "No se pudo cargar el peso",
+          description: error instanceof Error ? error.message : undefined,
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoadingWeight(false);
     }
@@ -135,13 +148,16 @@ export function NutritionClient() {
     setWaterFailed(false);
     try {
       setWater(await api.get<WaterDay>(`/nutrition/water${qs({ date: key })}`));
+      loaded.current.water = true;
     } catch (error) {
       setWaterFailed(true);
-      toast({
-        title: "No se pudo cargar el agua",
-        description: error instanceof Error ? error.message : undefined,
-        variant: "destructive",
-      });
+      if (loaded.current.water) {
+        toast({
+          title: "No se pudo cargar el agua",
+          description: error instanceof Error ? error.message : undefined,
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoadingWater(false);
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ export function InlineEdit({
   value,
   onSave,
   multiline = false,
+  wrap = false,
   placeholder = "Sin contenido",
   label,
   displayClassName,
@@ -24,6 +25,8 @@ export function InlineEdit({
   value: string;
   onSave: (next: string) => Promise<void>;
   multiline?: boolean;
+  /** Una sola línea lógica que se ve completa: Enter guarda, el texto se ajusta. */
+  wrap?: boolean;
   placeholder?: string;
   label: string;
   displayClassName?: string;
@@ -181,25 +184,33 @@ export function InlineEdit({
     );
   }
 
-  return (
-    <input
-      {...commonProps}
-      onBlur={handleBlur}
-      type="text"
-      placeholder={placeholder}
-      className={cn(sharedClass, displayClassName)}
-      onChange={(e) => setDraft(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          cancel();
-        }
-        if (e.key === "Enter") {
-          e.preventDefault();
-          skipBlur.current = true;
-          void commit();
-        }
-      }}
+  const fieldProps = {
+    ...commonProps,
+    onBlur: handleBlur,
+    placeholder,
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setDraft(e.target.value.replace(/[\r\n]+/g, " ")),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        cancel();
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        skipBlur.current = true;
+        void commit();
+      }
+    },
+  };
+
+  return wrap ? (
+    <textarea
+      {...fieldProps}
+      ref={textareaRef}
+      rows={1}
+      className={cn(sharedClass, "block resize-none overflow-hidden", displayClassName)}
     />
+  ) : (
+    <input {...fieldProps} type="text" className={cn(sharedClass, displayClassName)} />
   );
 }

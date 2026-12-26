@@ -19,6 +19,9 @@ export const tooltipProps = {
   },
   labelStyle: { color: "var(--color-text-2)", fontSize: 11 },
   itemStyle: { color: "var(--color-text)" },
+  // Coma decimal, como en el resto del módulo.
+  formatter: (value: unknown) =>
+    typeof value === "number" ? value.toLocaleString("es-CO", { maximumFractionDigits: 2 }) : String(value),
 } as const;
 
 export const lineProps = {

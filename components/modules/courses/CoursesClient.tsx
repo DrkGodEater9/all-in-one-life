@@ -22,7 +22,16 @@ import { errorDescription, type CourseFormValues, type CourseSummary } from "./t
 import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 
-function CourseCard({ course: c, onOpen }: { course: CourseSummary; onOpen: () => void }) {
+function CourseCard({
+  course: c,
+  tall,
+  onOpen,
+}: {
+  course: CourseSummary;
+  /** Alguna tarjeta de la sección tiene portada: todas reservan el mismo alto. */
+  tall: boolean;
+  onOpen: () => void;
+}) {
   const { done, total, percent } = c.progress;
   return (
     <button
@@ -34,7 +43,7 @@ function CourseCard({ course: c, onOpen }: { course: CourseSummary; onOpen: () =
       <div
         className={cn(
           "relative w-20 shrink-0 bg-surface-2 sm:w-full",
-          c.imageUrl ? "sm:aspect-[16/9]" : "sm:h-20"
+          tall ? "sm:aspect-[16/9]" : "sm:h-20"
         )}
       >
         {c.imageUrl ? (
@@ -175,7 +184,11 @@ export function CoursesClient({ initialOpenId = null }: { initialOpenId?: number
             <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {section.items.map((c) => (
                 <li key={c.id} className="min-w-0">
-                  <CourseCard course={c} onOpen={() => setOpenId(c.id)} />
+                  <CourseCard
+                    course={c}
+                    tall={section.items.some((i) => Boolean(i.imageUrl))}
+                    onOpen={() => setOpenId(c.id)}
+                  />
                 </li>
               ))}
             </ul>
@@ -193,7 +206,7 @@ export function CoursesClient({ initialOpenId = null }: { initialOpenId?: number
           }}
         >
           <DialogHeader>
-            <DialogTitle className="break-words text-lg">{openCourse?.name ?? "Curso"}</DialogTitle>
+            <DialogTitle className="break-words pr-4 text-base sm:text-lg">{openCourse?.name ?? "Curso"}</DialogTitle>
             <DialogDescription className="sr-only">Contenido y avance del curso</DialogDescription>
           </DialogHeader>
           <DialogBody className="px-3 sm:px-5">

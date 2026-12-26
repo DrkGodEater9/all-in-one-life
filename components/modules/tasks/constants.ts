@@ -101,8 +101,8 @@ export const QUADRANT_META: Record<QuadrantKey, QuadrantMeta> = {
     key: "eliminate",
     title: "Eliminar",
     hint: "Ni urgente ni importante",
-    cssVar: "var(--color-border)",
-    dotClass: "bg-border",
+    cssVar: "var(--color-text-3)",
+    dotClass: "bg-text-3",
     textClass: "text-text-2",
   },
 };

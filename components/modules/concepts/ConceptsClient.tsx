@@ -165,6 +165,11 @@ export function ConceptsClient() {
       setNewDraft(EMPTY_DRAFT);
       setFormOpen(false);
       toast({ title: "Concepto guardado", description: created.term });
+      // Después de que el diálogo devuelva el foco, que si no vuelve a subir la página.
+      setTimeout(
+        () => document.getElementById(`concept-${created.id}`)?.scrollIntoView({ block: "nearest" }),
+        100
+      );
     } catch (e) {
       toast({
         variant: "destructive",
@@ -227,13 +232,14 @@ export function ConceptsClient() {
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "h-8 shrink-0 rounded-sm border px-3 text-xs transition-colors [@media(pointer:coarse)]:h-10",
+        "inline-flex h-8 max-w-[min(18rem,100%)] shrink-0 items-center gap-1 rounded-sm border px-3 text-xs transition-colors [@media(pointer:coarse)]:h-10",
         active
           ? "border-accent/50 bg-accent-soft text-accent"
           : "border-border text-text-2 hover:text-text"
       )}
     >
-      {label} <span className="tabular-nums opacity-70">{count}</span>
+      <span className="truncate">{label}</span>
+      <span className="tabular-nums opacity-70">{count}</span>
     </button>
   );
 
@@ -309,6 +315,7 @@ export function ConceptsClient() {
       ) : visible.length === 0 ? (
         <EmptyState
           icon={SearchX}
+          className="[overflow-wrap:anywhere]"
           title={[
             "Ningún concepto coincide",
             query ? ` con «${search.trim()}»` : "",
@@ -349,7 +356,7 @@ export function ConceptsClient() {
             {visible.map((c) => {
               const open = expanded.has(c.id);
               return (
-                <li key={c.id} className="min-w-0">
+                <li key={c.id} id={`concept-${c.id}`} className="min-w-0 scroll-my-24">
                   <h3>
                     <button
                       type="button"
@@ -362,7 +369,9 @@ export function ConceptsClient() {
                           <span className="break-words text-base font-medium leading-tight text-text [overflow-wrap:anywhere]">
                             {c.term}
                           </span>
-                          {c.topic && !topic ? <Badge variant="outline">{c.topic}</Badge> : null}
+                          {c.topic && !topic ? <Badge variant="outline" className="max-w-full whitespace-normal [overflow-wrap:anywhere]">
+                              {c.topic}
+                            </Badge> : null}
                         </span>
                         {open ? null : (
                           <span className="mt-1 line-clamp-2 break-words text-sm font-normal text-text-2 [overflow-wrap:anywhere]">

@@ -59,8 +59,8 @@ export function TagPicker({
       {value.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {value.map((name) => (
-            <Badge key={name} className="pr-1">
-              {name}
+            <Badge key={name} className="max-w-full pr-1" title={name}>
+              <span className="min-w-0 truncate">{name}</span>
               <button
                 type="button"
                 disabled={disabled}

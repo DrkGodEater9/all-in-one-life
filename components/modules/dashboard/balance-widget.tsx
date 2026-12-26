@@ -43,13 +43,13 @@ export function BalanceWidget() {
       {state.status === "loading" && <WidgetSkeleton />}
       {state.status === "error" && <WidgetError message={state.message} />}
       {state.status === "ready" && (
-        <div className="space-y-3">
+        <div className="space-y-3 [container-type:inline-size]">
           <Stat
             label="Diario"
             value={formatMoney(state.data.daily)}
-            valueClassName={cn("text-3xl", state.data.daily < 0 && "text-danger")}
+            valueClassName={cn("text-[clamp(1.125rem,9cqw,1.875rem)]", state.data.daily < 0 && "text-danger")}
           />
-          <p className="flex items-baseline justify-between gap-2 border-t border-border pt-2 text-sm">
+          <p className="flex flex-wrap items-baseline justify-between gap-x-2 border-t border-border pt-2 text-sm">
             <span className="text-text-3">Ahorros</span>
             <span className="font-mono tabular-nums text-text-2">{formatMoney(state.data.savings)}</span>
           </p>

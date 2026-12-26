@@ -97,9 +97,10 @@ function SlotRow({
     else onChange({ kind, count: 3 });
   };
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface p-2">
+    <div className="flex items-start gap-1 rounded-md border border-border bg-surface p-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
       <Select value={slot.kind} onValueChange={(v) => changeKind(v as Slot["kind"])}>
-        <SelectTrigger className="h-9 w-auto min-w-40">
+        <SelectTrigger className="h-10 min-w-32 flex-1 sm:w-auto sm:min-w-40 sm:flex-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -173,12 +174,13 @@ function SlotRow({
           veces entre {moments.wake} y {moments.bed}
         </span>
       )}
+      </div>
 
       <Button
         type="button"
         variant="ghost"
         size="icon-sm"
-        className="ml-auto"
+        className="mt-0.5 shrink-0"
         aria-label="Quitar hora"
         disabled={total === 1}
         onClick={onRemove}

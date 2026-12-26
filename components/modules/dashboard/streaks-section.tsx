@@ -102,11 +102,11 @@ export function StreaksSection() {
           <p className="mb-2 text-xs text-text-2" aria-live="polite">
             {due > 0 ? `${due} por marcar hoy` : "Nada urgente por marcar hoy"}
           </p>
-          <ul className="space-y-1.5">
+          <ul className="space-y-1.5 [container-type:inline-size]">
             {streaks.map((s) => (
               <li
                 key={s.id}
-                className="flex items-center gap-2.5 rounded-lg py-1.5 pl-2.5 pr-2"
+                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg py-1.5 pl-2.5 pr-2"
                 style={{ backgroundColor: `color-mix(in srgb, ${s.color} 13%, transparent)` }}
               >
                 <Flame
@@ -114,14 +114,15 @@ export function StreaksSection() {
                   style={{ color: s.color }}
                   aria-hidden
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-text">{s.name}</p>
-                  <p className="truncate text-xs text-text-3">
+                {/* En cards angostas el nombre ocupa su propia línea y los controles bajan. */}
+                <div className="min-w-0 flex-1 [@container(max-width:17rem)]:basis-[calc(100%-2rem)]">
+                  <p className="line-clamp-2 break-words text-sm text-text">{s.name}</p>
+                  <p className="text-xs text-text-3">
                     {STATUS_LABEL[s.status]} · mejor {s.best}
                   </p>
                 </div>
 
-                <span className="shrink-0 text-right font-mono text-lg tabular-nums text-text" title="Racha actual">
+                <span className="shrink-0 text-right font-mono text-lg tabular-nums text-text [@container(max-width:17rem)]:ml-auto" title="Racha actual">
                   <span className="sr-only">Racha actual: </span>
                   {s.current}
                 </span>

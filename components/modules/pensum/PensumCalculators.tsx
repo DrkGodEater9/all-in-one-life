@@ -136,7 +136,7 @@ function TargetCalculator({ progress }: { progress: PensumProgress }) {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="calc-target">Acumulado que quieres</Label>
+          <Label htmlFor="calc-target">Meta acumulada</Label>
           <Input
             id="calc-target"
             inputMode="decimal"
@@ -148,7 +148,7 @@ function TargetCalculator({ progress }: { progress: PensumProgress }) {
           {t === null && <FieldError>Escribe un promedio de 0.0 a 5.0.</FieldError>}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="calc-pending">Créditos que vas a ver</Label>
+          <Label htmlFor="calc-pending">Créditos por ver</Label>
           <Input
             id="calc-pending"
             type="number"
@@ -162,7 +162,9 @@ function TargetCalculator({ progress }: { progress: PensumProgress }) {
         </div>
       </div>
       <p className="text-xs text-text-3">
-        Hoy tu acumulado es {formatAvg(summary.average)} con {credits} créditos calificados.
+        {credits > 0
+          ? `Hoy tu acumulado es ${formatAvg(summary.average)} con ${credits} créditos calificados.`
+          : "Todavía no tienes créditos calificados."}
       </p>
       {verdict && (
         <p

@@ -130,7 +130,10 @@ export function PensumGrid({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-text-2">Toca una materia para anotar su estado y su nota.</p>
+      <p className="text-sm text-text-2">
+        Toca una materia para anotar su estado y su nota.
+        <span className="hidden lg:inline"> La malla se desplaza hacia los lados hasta el nivel {PENSUM_LEVELS.length}.</span>
+      </p>
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-text-2">
         {COURSE_TYPES.map((t) => (
           <span key={t} className="inline-flex items-center gap-1.5">

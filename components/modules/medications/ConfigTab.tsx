@@ -74,6 +74,7 @@ export function ConfigTab({ onChanged, openSettings = false }: { onChanged?: () 
   const [asCopy, setAsCopy] = React.useState(false);
   const [expanded, setExpanded] = React.useState<number | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const loaded = React.useRef(false);
   const today = todayKey();
 
   const load = React.useCallback(() => {
@@ -84,13 +85,15 @@ export function ConfigTab({ onChanged, openSettings = false }: { onChanged?: () 
       api.get<MedSettings>("/medications/settings"),
     ])
       .then(([m, p, s]) => {
+        loaded.current = true;
         setMeds(m);
         setPrescriptions(p);
         setSettings(s);
       })
       .catch((e: unknown) => {
         setFailed(true);
-        toast({ variant: "destructive", title: "No se pudieron cargar", description: errorText(e) });
+        // Sin nada en pantalla basta el estado de error; el aviso es para cuando falla una recarga.
+        if (loaded.current) toast({ variant: "destructive", title: "No se pudieron cargar", description: errorText(e) });
       })
       .finally(() => setLoading(false));
   }, []);
@@ -421,7 +424,7 @@ export function ConfigTab({ onChanged, openSettings = false }: { onChanged?: () 
           if (f) void importJson(f);
         }}
       />
-      {!empty && (
+      {!empty && !blocked && (
         <div className="flex items-center justify-end gap-2">
           <Button className="h-11 flex-1 sm:h-9 sm:flex-none" onClick={() => openDialog(null)}>
             <Plus className="h-4 w-4" />

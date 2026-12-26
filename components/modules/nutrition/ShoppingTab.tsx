@@ -98,7 +98,7 @@ export function ShoppingTab({
       }
     />
   ) : (
-    <div className="grid items-start gap-3 lg:grid-cols-[2fr_1fr]">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Card className="p-4">
         <SectionHeader
           title={`${bought} de ${lines.length} comprados`}

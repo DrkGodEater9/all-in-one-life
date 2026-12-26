@@ -301,7 +301,7 @@ export function PortalsTab({ onChanged }: { onChanged?: () => void }) {
 
   const summary = PORTAL_STATUSES.map((status) => {
     const n = portals.filter((p) => p.status === status).length;
-    return n ? `${n} ${PORTAL_STATUS_LABEL[status].toLowerCase()}` : null;
+    return n ? `${PORTAL_STATUS_LABEL[status].toLowerCase()}: ${n}` : null;
   })
     .filter(Boolean)
     .join(" · ");
@@ -311,7 +311,7 @@ export function PortalsTab({ onChanged }: { onChanged?: () => void }) {
       {portals.length > 0 ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-text-2">
-            {portals.length} {portals.length === 1 ? "portal" : "portales"}: {summary}
+            {portals.length} {portals.length === 1 ? "portal" : "portales"} · {summary}
           </p>
           <Button className="h-11 sm:h-9" onClick={() => openNew()}>
             <Plus className="h-4 w-4" />
@@ -350,7 +350,7 @@ export function PortalsTab({ onChanged }: { onChanged?: () => void }) {
           }
         />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {portals.map((p) => (
             <li key={p.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4">
               <div className="flex items-start justify-between gap-2">

@@ -189,7 +189,7 @@ export function CourseDialog({
                     ? "Semestre en que la verás"
                     : status === "cursando"
                       ? "Semestre que cursas"
-                      : "Semestre en que la viste"}
+                      : "Semestre cursado"}
                 </Label>
                 <Input
                   id="pensum-period"
@@ -241,6 +241,11 @@ export function CourseDialog({
             {status === "cursando" && (
               <fieldset className="space-y-2">
                 <legend className="mb-1 text-sm text-text">Notas por corte (opcional)</legend>
+                {!cutsOk && (
+                  <p role="alert" className="text-xs text-danger">
+                    Revisa los cortes: notas de 0.0 a 5.0 y pesos de 0 a 100.
+                  </p>
+                )}
                 <div className="grid grid-cols-[2.5rem_1fr_1fr_auto] gap-2 text-xs text-text-2">
                   <span />
                   <span>Peso %</span>
@@ -303,9 +308,6 @@ export function CourseDialog({
                     </p>
                   )}
                 </div>
-                {!cutsOk && (
-                  <p className="text-xs text-danger">Revisa los cortes: notas de 0.0 a 5.0 y pesos de 0 a 100.</p>
-                )}
                 {Math.abs(weightSum - 100) > 0.01 && (
                   <p className="text-xs text-warning">Los pesos suman {weightSum}%, no 100%.</p>
                 )}

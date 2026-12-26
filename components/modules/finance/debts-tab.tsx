@@ -120,9 +120,10 @@ function DebtList({ debts, onSelect }: { debts: Debt[]; onSelect: (debt: Debt) =
           >
             <span className="flex items-start justify-between gap-3">
               <span className="min-w-0">
-                <span className="block truncate text-sm text-text">{debt.person}</span>
-                <span className="block truncate text-xs text-text-2">
-                  {debt.reason} · {formatDateLabel(debt.date)}
+                <span className="line-clamp-2 break-words text-sm text-text">{debt.person}</span>
+                <span className="flex gap-1 text-xs text-text-2">
+                  <span className="truncate">{debt.reason}</span>
+                  <span className="shrink-0">· {formatDateLabel(debt.date)}</span>
                 </span>
               </span>
               <span className="shrink-0 text-right">

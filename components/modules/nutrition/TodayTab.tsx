@@ -34,13 +34,13 @@ function ItemRow({
     <li className="flex items-center gap-2 border-t border-border py-2.5">
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 break-words text-sm text-text">{item.foodName}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-text-3">
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-text-3">
           <span>
             {formatNumber(item.amountG)} g
             {item.state !== "unknown" ? ` · ${STATE_LABELS[item.state]}` : ""}
           </span>
           <span className="font-mono">
-            · P {formatNumber(item.proteinG)} · C {formatNumber(item.carbsG)} · G {formatNumber(item.fatG)}
+            {`P\u00a0${formatNumber(item.proteinG)} · C\u00a0${formatNumber(item.carbsG)} · G\u00a0${formatNumber(item.fatG)}`}
           </span>
           {item.isEstimated ? <Badge variant="neutral">estimado</Badge> : null}
         </p>

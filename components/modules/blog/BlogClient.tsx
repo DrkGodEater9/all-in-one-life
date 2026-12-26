@@ -49,20 +49,18 @@ function PostRow({ post }: { post: BlogPost }) {
           {post.content ? (
             <p className="mt-1 line-clamp-2 break-words text-sm text-text-2">{post.content}</p>
           ) : null}
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-text-3">
-            <span>{formatDate(post.updatedAt)}</span>
-            {post.links.length > 0 ? (
-              <span>
-                · {post.links.length} {post.links.length === 1 ? "documento" : "documentos"}
-              </span>
-            ) : null}
-            {post.tags.length > 0 ? (
-              <span className="min-w-0 break-words">
-                · {post.tags.slice(0, MAX_ROW_TAGS).join(", ")}
-                {extraTags > 0 ? ` +${extraTags}` : ""}
-              </span>
-            ) : null}
+          <p className="mt-1.5 text-[11px] text-text-3">
+            {formatDate(post.updatedAt)}
+            {post.links.length > 0
+              ? ` · ${post.links.length} ${post.links.length === 1 ? "documento" : "documentos"}`
+              : ""}
           </p>
+          {post.tags.length > 0 ? (
+            <p className="mt-0.5 flex gap-1 text-[11px] text-text-3">
+              <span className="truncate">{post.tags.slice(0, MAX_ROW_TAGS).join(", ")}</span>
+              {extraTags > 0 ? <span className="shrink-0">+{extraTags}</span> : null}
+            </p>
+          ) : null}
         </div>
         <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-text-3 group-hover:text-accent" />
       </Link>
@@ -214,10 +212,11 @@ export function BlogClient() {
             </div>
           ) : null}
 
-          {hasFilters ? (
+          {hasFilters && visible.length > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p role="status" className="text-xs text-text-2">
                 {visible.length} de {posts.length} {posts.length === 1 ? "entrada" : "entradas"}
+                {tag ? ` con la etiqueta ${tag}` : ""}
               </p>
               <Button variant="ghost" size="sm" onClick={clearFilters}>
                 Quitar filtros

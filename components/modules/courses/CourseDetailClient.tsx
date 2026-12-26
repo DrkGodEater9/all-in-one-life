@@ -210,8 +210,9 @@ function AddForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex gap-2">
+    <form onSubmit={submit} className="flex flex-wrap justify-end gap-2">
       <Input
+        className="basis-full sm:w-auto sm:flex-1 sm:basis-0"
         value={title}
         maxLength={300}
         onChange={(e) => setTitle(e.target.value)}
@@ -333,10 +334,15 @@ function NodeRow({ node, actions }: { node: TreeNode; actions: NodeActions }) {
             ) : (
               node.title
             )}
+            {isGroup ? (
+              <span className="inline-block w-full text-xs font-normal tabular-nums text-text-3 sm:hidden">
+                {progress.done}/{progress.total}
+              </span>
+            ) : null}
           </span>
         )}
         {isGroup ? (
-          <span className="shrink-0 text-xs tabular-nums text-text-3">
+          <span className="hidden shrink-0 text-xs tabular-nums text-text-3 sm:inline">
             {progress.done}/{progress.total}
           </span>
         ) : null}
@@ -454,7 +460,7 @@ function NodeRow({ node, actions }: { node: TreeNode; actions: NodeActions }) {
       ) : null}
 
       {open && (isGroup || adding) ? (
-        <ul className="ml-2 mt-0.5 space-y-0.5 border-l border-border pl-2 sm:ml-3 sm:pl-3">
+        <ul className="ml-1.5 mt-0.5 space-y-0.5 border-l border-border pl-1 sm:ml-3 sm:pl-3">
           {node.children.map((c) => (
             <NodeRow key={c.id} node={c} actions={actions} />
           ))}
@@ -625,7 +631,7 @@ export function CourseDetailClient({
           <img src={course.imageUrl} alt="" className="h-24 w-full object-cover sm:h-40" />
         ) : null}
         <div className="space-y-3 p-4">
-          <div className="flex items-start gap-2">
+          <div className={cn("flex gap-2", embedded ? "items-center" : "items-start")}>
             <div className="min-w-0 flex-1">
               {embedded ? null : (
                 <h1 className="break-words text-2xl leading-tight text-text">{course.name}</h1>

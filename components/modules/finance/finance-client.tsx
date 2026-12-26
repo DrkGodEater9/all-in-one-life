@@ -134,12 +134,12 @@ export function FinanceClient() {
             {balanceFailed && !balance ? (
               <ErrorState title="No se pudo cargar tu saldo" onRetry={() => void loadBalance()} />
             ) : loadingBalance && !balance ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                 <Skeleton className="h-28 w-full" />
                 <Skeleton className="h-28 w-full" />
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                 {[
                   { source: daily, label: "Diario" },
                   { source: savings, label: "Ahorros" },

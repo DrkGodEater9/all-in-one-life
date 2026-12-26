@@ -310,7 +310,9 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
   async function handleDeleteProject() {
     if (!project) return;
     const ok = await confirmAction({
-      title: `¿Eliminar el proyecto «${project.title}»?`,
+      title: `¿Eliminar el proyecto «${
+        project.title.length > 80 ? `${project.title.slice(0, 80)}…` : project.title
+      }»?`,
       description: `Se perderán sus notas (${project.notes.length}), enlaces (${project.links.length}) y etiquetas asignadas. No se puede deshacer.`,
       confirmLabel: "Eliminar proyecto",
     });
@@ -371,11 +373,12 @@ export function ProjectDetailClient({ projectId }: { projectId: number }) {
         <div className="flex items-start justify-between gap-3">
           <h1 className="min-w-0 flex-1">
             <InlineEdit
+              wrap
               label="título del proyecto"
               value={project.title}
               maxLength={200}
               placeholder="Sin título"
-              displayClassName="text-2xl leading-tight tracking-tight sm:text-3xl"
+              displayClassName="text-xl leading-tight tracking-tight sm:text-3xl"
               onSave={(next) => {
                 if (!next) {
                   toast({ variant: "destructive", title: "El título no puede quedar vacío" });

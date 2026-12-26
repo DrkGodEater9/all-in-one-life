@@ -316,13 +316,13 @@ export function RecipesTab({
                 {group === NO_GROUP && groups.length === 1 ? null : (
                   <h3 className="flex items-baseline gap-2 text-sm font-medium text-text-2">
                     {group === NO_GROUP ? null : (
-                      <span className="font-mono text-xs text-text-3">Grupo {gi + 1}</span>
+                      <span className="shrink-0 whitespace-nowrap font-mono text-xs text-text-3">Grupo {gi + 1}</span>
                     )}
                     {group}
                     <span className="font-mono text-xs font-normal text-text-3">{list.length}</span>
                   </h3>
                 )}
-                <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
                   {list.map((recipe) => (
                     <button
                       key={recipe.id}

@@ -254,7 +254,7 @@ export function TaskDialog({
 
   const statusField = (
     <fieldset>
-      <legend className="mb-2 text-xs font-medium text-text-2">Estado</legend>
+      <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-text-2">Estado</legend>
       <div className="grid grid-cols-3 gap-1">
         {TASK_STATUS_STEPS.map((step) => {
           const Icon = STATUS_ICONS[step];
@@ -306,7 +306,7 @@ export function TaskDialog({
 
             {/* Selector visual de cuadrante */}
             <fieldset className="space-y-2">
-              <legend className="mb-2 text-xs font-medium text-text-2">
+              <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-text-2">
                 Cuadrante
               </legend>
               <div className="grid grid-cols-2 gap-2">
@@ -370,7 +370,7 @@ export function TaskDialog({
               <FieldError message={errors.hasDate?.message} />
 
               {hasDate ? (
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-1 gap-2 pt-1 min-[420px]:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="task-date" className="text-[11px] text-text-3">
                       Fecha
@@ -495,7 +495,7 @@ export function TaskDialog({
             <div id="task-more" className={cn("space-y-5", !showMore && "hidden")}>
             {/* Etiquetas */}
             <div className="space-y-2">
-              <p className="text-xs font-medium text-text-2">Etiquetas (opcional)</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-text-2">Etiquetas (opcional)</p>
               {labels.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {labels.map((label) => {

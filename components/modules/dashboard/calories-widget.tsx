@@ -37,8 +37,9 @@ function MacroBar({
         aria-label={meta.label}
       />
       <p className="text-[11px] text-text-3">{meta.label}</p>
-      <p className="text-xs tabular-nums text-text-2">
-        {formatNumber(value)} / {formatNumber(goal)} g
+      <p className="flex flex-wrap gap-x-1 text-xs tabular-nums text-text-2">
+        <span>{formatNumber(value)}</span>
+        <span className="whitespace-nowrap">/ {formatNumber(goal)} g</span>
       </p>
     </div>
   );

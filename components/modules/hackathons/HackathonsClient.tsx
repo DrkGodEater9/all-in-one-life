@@ -306,7 +306,7 @@ export function HackathonsClient() {
               <div
                 id="hk-filtros"
                 className={cn(
-                  "gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center",
+                  "gap-2 sm:grid-cols-2 lg:contents",
                   filtersOpen ? "grid" : "hidden"
                 )}
               >
@@ -402,7 +402,7 @@ export function HackathonsClient() {
       ) : null}
 
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Cargando hackatones">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]" aria-busy="true" aria-label="Cargando hackatones">
           <Skeleton className="h-52 w-full" />
           <Skeleton className="h-52 w-full" />
           <Skeleton className="h-52 w-full" />
@@ -434,7 +434,7 @@ export function HackathonsClient() {
                 }
               />
             ) : (
-              <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid items-start gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
                 {visible.map((h) => (
                   <HackathonCard
                     key={h.id}

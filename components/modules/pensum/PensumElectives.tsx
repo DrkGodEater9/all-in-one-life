@@ -162,7 +162,7 @@ export function PensumElectives({
                 {progress.route === group.id && <Badge variant="neutral">Tu ruta</Badge>}
                 <span className="text-xs font-normal text-text-3">{items.length}</span>
               </summary>
-              <ul className="grid gap-2 pb-2 md:grid-cols-2 xl:grid-cols-3">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2 pb-2">
                 {items.map((e) => {
                   const placedKey = placedIn(progress, e);
                   const placedSlot = PENSUM_SLOTS.find((s) => s.key === placedKey);

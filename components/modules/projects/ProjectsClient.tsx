@@ -212,6 +212,8 @@ export function ProjectsClient() {
   const emptyState = hasFilters ? (
     <EmptyState
       icon={Search}
+      // La búsqueda se repite en el título: sin esto, una palabra larga desborda.
+      className="[overflow-wrap:anywhere]"
       title={
         search.trim()
           ? `Nada coincide con «${search.trim()}»`
@@ -340,10 +342,11 @@ export function ProjectsClient() {
                   key={chip.key}
                   variant="secondary"
                   size="sm"
+                  className="max-w-full"
                   aria-label={`Quitar filtro ${chip.label}`}
                   onClick={chip.clear}
                 >
-                  {chip.label}
+                  <span className="min-w-0 truncate">{chip.label}</span>
                   <X aria-hidden />
                 </Button>
               ))}

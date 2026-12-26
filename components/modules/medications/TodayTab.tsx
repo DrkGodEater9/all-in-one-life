@@ -107,10 +107,8 @@ export function TodayTab({
         setData(r);
         setDoses(r.doses);
       })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setFailed(true);
-        toast({ variant: "destructive", title: "No se pudo cargar", description: errorText(e) });
+      .catch(() => {
+        if (!cancelled) setFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -236,12 +234,17 @@ export function TodayTab({
           focused ? "border-accent p-4" : "border-border p-3"
         )}
       >
-        <div className="flex gap-3">
-          <span className={cn("w-11 shrink-0 tabular-nums", focused ? "text-base font-medium text-text" : "text-sm text-text-2")}>
+        {/* En celular la hora y los botones van arriba y el texto usa todo el ancho. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-1 sm:grid-cols-[2.75rem_auto_minmax(0,1fr)_auto]">
+          <span className={cn("col-start-2 row-start-1 self-center tabular-nums sm:col-start-1 sm:self-start", focused ? "text-base font-medium text-text" : "text-sm text-text-2")}>
             {d.time}
           </span>
-          <ColorBar color={d.color} />
-          <div className="min-w-0 flex-1 space-y-1">
+          <span
+            className="col-start-1 row-span-2 row-start-1 w-1.5 rounded-full sm:col-start-2"
+            style={{ backgroundColor: COLOR_HEX[d.color] }}
+            aria-hidden
+          />
+          <div className="col-span-2 col-start-2 row-start-2 min-w-0 space-y-1 sm:col-span-1 sm:col-start-3 sm:row-start-1">
             {(late || d.status === "snoozed") && (
               <div className="flex flex-wrap gap-1.5">
                 {late && <Badge variant="warning">{date < today ? "Sin registrar" : "Atrasada"}</Badge>}
@@ -272,7 +275,7 @@ export function TodayTab({
             {extraNote}
           </div>
           {!focused && !isFuture && (
-            <div className="flex shrink-0 items-start gap-1">
+            <div className="col-start-3 row-start-1 flex items-start gap-1 sm:col-start-4">
               <Button variant="outline" size="sm" aria-label={`Marcar tomada ${d.name} de las ${d.time}`} onClick={() => void mark(d, "taken")}>
                 <Check className="h-4 w-4" />
                 <span className="sr-only sm:not-sr-only">Tomada</span>
@@ -482,7 +485,7 @@ export function TodayTab({
                         onClick={() => setDate(u.nextDate)}
                       >
                         <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: COLOR_HEX[u.color] }} aria-hidden />
-                        <span className="min-w-0 flex-1 truncate">{u.name}</span>
+                        <span className="min-w-0 flex-1 break-words">{u.name}</span>
                         <span className="shrink-0 text-xs text-accent">
                           {u.nextDate === addDays(today, 1) ? "mañana" : shortDate(u.nextDate, today)}
                         </span>
