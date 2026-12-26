@@ -1,39 +1,28 @@
 "use client";
 
 import * as React from "react";
-import { Check, Flame, MoreVertical, Plus, Trash2 } from "lucide-react";
+import { Check, Flame, Plus, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { cn, toDateKey } from "@/lib/utils";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Skeleton,
-  toast,
-} from "@/components/ui";
-import { WidgetError, WidgetShell } from "./widget-shell";
+import { Button, EmptyState, Skeleton, toast } from "@/components/ui";
+import { WidgetShell } from "./widget-shell";
 import { StreakDialog } from "./streak-dialog";
 import type { Streak } from "./streak-types";
-import { confirmAction } from "@/components/ui/confirm";
 
 const STATUS_LABEL: Record<Streak["status"], string> = {
   done: "Cumplida hoy",
   due: "Toca hoy",
   rest: "Día de descanso",
-  lost: "Perdida",
+  lost: "Perdida, empieza de nuevo",
   new: "Sin empezar",
 };
 
-/** Card de rachas: se crean, marcan y eliminan aquí mismo. */
+/** Rachas debajo del dashboard: se crean aquí y cuentan día a día. */
 export function StreaksSection() {
   const [streaks, setStreaks] = React.useState<Streak[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [busyId, setBusyId] = React.useState<number | null>(null);
-
-  const due = streaks?.filter((s) => s.status === "due").length ?? 0;
 
   React.useEffect(() => {
     api
@@ -67,7 +56,7 @@ export function StreaksSection() {
   }
 
   async function remove(streak: Streak) {
-    if (!(await confirmAction({ title: `¿Eliminar la racha «${streak.name}»?`, description: "Se borra todo su historial.", confirmLabel: "Eliminar racha" }))) return;
+    if (!window.confirm(`¿Eliminar la racha "${streak.name}"? Se borra todo su historial.`)) return;
     try {
       await api.delete(`/streaks/${streak.id}`);
       setStreaks((list) => list?.filter((s) => s.id !== streak.id) ?? list);
@@ -83,92 +72,70 @@ export function StreaksSection() {
   return (
     <WidgetShell title="Rachas" icon={Flame}>
       {error ? (
-        <WidgetError message={error} />
+        <p className="text-xs text-danger">{error}</p>
       ) : streaks === null ? (
         <div className="space-y-2">
-          <Skeleton className="h-11 w-full" />
-          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
         </div>
       ) : streaks.length === 0 ? (
-        <div className="space-y-2 py-1">
-          <p className="text-sm text-text-2">Crea una racha para llevar la cuenta de un hábito.</p>
-          <Button type="button" size="sm" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5" />
-            Nueva racha
-          </Button>
-        </div>
+        <EmptyState
+          icon={Flame}
+          title="Aún no tienes rachas"
+          description="Crea una para llevar la cuenta de un hábito."
+          className="py-4"
+        />
       ) : (
-        <>
-          <p className="mb-2 text-xs text-text-2" aria-live="polite">
-            {due > 0 ? `${due} por marcar hoy` : "Nada urgente por marcar hoy"}
-          </p>
-          <ul className="space-y-1.5 [container-type:inline-size]">
-            {streaks.map((s) => (
-              <li
-                key={s.id}
-                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg py-1.5 pl-2.5 pr-2"
-                style={{ backgroundColor: `color-mix(in srgb, ${s.color} 13%, transparent)` }}
+        <ul className="space-y-1.5">
+          {streaks.map((s) => (
+            <li
+              key={s.id}
+              className="group flex items-center gap-2.5 rounded-lg py-1.5 pl-2.5 pr-2"
+              style={{ backgroundColor: `color-mix(in srgb, ${s.color} 13%, transparent)` }}
+              title={`${STATUS_LABEL[s.status]} · mejor racha ${s.best}`}
+            >
+              <Flame
+                className={cn("h-4 w-4 shrink-0", s.current === 0 && "opacity-40")}
+                style={{ color: s.color }}
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-text">{s.name}</span>
+
+              <button
+                type="button"
+                aria-label={`Eliminar racha ${s.name}`}
+                onClick={() => remove(s)}
+                className="text-text-3 opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
               >
-                <Flame
-                  className={cn("h-4 w-4 shrink-0", s.current === 0 && "opacity-40")}
-                  style={{ color: s.color }}
-                  aria-hidden
-                />
-                {/* En cards angostas el nombre ocupa su propia línea y los controles bajan. */}
-                <div className="min-w-0 flex-1 [@container(max-width:17rem)]:basis-[calc(100%-2rem)]">
-                  <p className="line-clamp-2 break-words text-sm text-text">{s.name}</p>
-                  <p className="text-xs text-text-3">
-                    {STATUS_LABEL[s.status]} · mejor {s.best}
-                  </p>
-                </div>
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
 
-                <span className="shrink-0 text-right font-mono text-lg tabular-nums text-text [@container(max-width:17rem)]:ml-auto" title="Racha actual">
-                  <span className="sr-only">Racha actual: </span>
-                  {s.current}
-                </span>
+              <span className="w-6 shrink-0 text-right font-mono text-sm tabular-nums text-text-2">{s.current}</span>
 
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={`Más opciones de ${s.name}`}
-                      className="tap-target flex h-7 w-6 shrink-0 items-center justify-center rounded-sm text-text-3 hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    >
-                      <MoreVertical className="h-4 w-4" aria-hidden />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem className="text-danger" onSelect={() => void remove(s)}>
-                      <Trash2 />
-                      Eliminar racha
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={s.doneToday}
-                  aria-label={`${s.doneToday ? "Deshacer" : "Marcar"} ${s.name} hoy`}
-                  disabled={busyId === s.id}
-                  onClick={() => toggle(s)}
-                  className={cn(
-                    "tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50",
-                    s.doneToday ? "border-transparent text-white" : "border-text-3/60 text-text-3/50 hover:border-text hover:text-text"
-                  )}
-                  style={s.doneToday ? { backgroundColor: s.color } : undefined}
-                >
-                  <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Button type="button" size="sm" variant="ghost" className="-ml-2 mt-2" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5" />
-            Nueva racha
-          </Button>
-        </>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={s.doneToday}
+                aria-label={`${s.doneToday ? "Deshacer" : "Marcar"} ${s.name} hoy`}
+                disabled={busyId === s.id}
+                onClick={() => toggle(s)}
+                className={cn(
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50",
+                  s.doneToday ? "border-transparent text-white" : "border-text-3/50 text-transparent hover:border-text"
+                )}
+                style={s.doneToday ? { backgroundColor: s.color } : undefined}
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
+
+      <Button type="button" size="sm" variant="ghost" className="-ml-2 mt-2" onClick={() => setCreating(true)}>
+        <Plus className="h-3.5 w-3.5" />
+        Nueva racha
+      </Button>
 
       <StreakDialog
         open={creating}
