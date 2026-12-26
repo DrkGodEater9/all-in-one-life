@@ -53,3 +53,6 @@ docs/unicartagena-datos-abiertos-ia.json
 
 # Respaldos locales de datos
 /backups/
+
+# Ajustes locales del editor
+.vscode/
