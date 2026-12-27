@@ -15,6 +15,7 @@ export interface Medication {
   repeat: boolean;
   active: boolean;
   instructions: string | null;
+  howToTake: string | null;
   notes: string | null;
   doseUnit: string | null;
   bodyZone: string | null;
@@ -51,6 +52,7 @@ export interface TodayDose {
   bodyZone: string | null;
   warnings: string[];
   instructions: string | null;
+  howToTake: string | null;
   time: string;
   phaseLabel: string | null;
   phaseIndex: number;

@@ -57,6 +57,7 @@ interface FormValues {
   repeat: boolean;
   active: boolean;
   instructions: string;
+  howToTake: string;
   notes: string;
   bodyZone: string;
   alternateWith: string;
@@ -80,6 +81,7 @@ const emptyValues = (): FormValues => ({
   repeat: false,
   active: true,
   instructions: "",
+  howToTake: "",
   notes: "",
   bodyZone: "",
   alternateWith: "",
@@ -102,6 +104,7 @@ function fromMedication(m: Medication): FormValues {
     repeat: m.repeat,
     active: m.active,
     instructions: m.instructions ?? "",
+    howToTake: m.howToTake ?? "",
     notes: m.notes ?? "",
     bodyZone: m.bodyZone ?? "",
     alternateWith: m.alternateWith ?? "",
@@ -240,6 +243,7 @@ export function MedicationDialog({
         repeat: total === null ? false : values.repeat,
         active: values.active,
         instructions: values.instructions.trim(),
+        howToTake: values.howToTake.trim(),
         notes: values.notes.trim(),
         bodyZone: values.bodyZone.trim(),
         alternateWith: values.alternateWith.trim(),
@@ -375,6 +379,20 @@ export function MedicationDialog({
                   </div>
                 </>
               )}
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="med-how">Cómo se toma (opcional)</Label>
+                <Input
+                  id="med-how"
+                  placeholder="Ej: 3 veces a la semana"
+                  maxLength={200}
+                  aria-describedby="med-how-help"
+                  value={values.howToTake}
+                  onChange={(e) => set("howToTake", e.target.value)}
+                />
+                <p id="med-how-help" className="text-xs text-text-3">
+                  Solo para tenerlo presente: no cambia la pauta ni los recordatorios.
+                </p>
+              </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="med-instr">Indicaciones (opcional)</Label>
                 <Input

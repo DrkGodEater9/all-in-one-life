@@ -351,6 +351,7 @@ export function ConfigTab({ onChanged, openSettings = false }: { onChanged?: () 
                 La pauta se repite al terminar
               </p>
             )}
+            {m.howToTake && <p className="break-words">Cómo se toma: {m.howToTake}</p>}
             {m.instructions && <p className="break-words">{m.instructions}</p>}
             {m.warnings?.length > 0 && (
               <ul className="space-y-0.5 text-warning">

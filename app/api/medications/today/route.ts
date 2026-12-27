@@ -56,6 +56,7 @@ export const GET = withAuth(async ({ searchParams }) => {
       form: m.form,
       color: m.color,
       instructions: m.instructions,
+      howToTake: m.howToTake,
       bodyZone: m.bodyZone,
       doseUnit: m.doseUnit,
       warnings: (m.warnings as unknown as string[]) ?? [],

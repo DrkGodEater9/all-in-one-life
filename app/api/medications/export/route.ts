@@ -37,6 +37,7 @@ export const GET = withAuth(async () => {
       repeat: m.repeat,
       active: m.active,
       instructions: m.instructions,
+      howToTake: m.howToTake,
       notes: m.notes,
       doseUnit: m.doseUnit,
       bodyZone: m.bodyZone,

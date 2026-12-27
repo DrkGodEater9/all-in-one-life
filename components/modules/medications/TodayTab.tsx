@@ -260,6 +260,7 @@ export function TodayTab({
             {amount(d) || d.bodyZone ? (
               <p className="break-words text-sm text-text-2">{[amount(d), d.bodyZone].filter(Boolean).join(" · ")}</p>
             ) : null}
+            {d.howToTake && <p className="break-words text-sm text-text-2">Cómo se toma: {d.howToTake}</p>}
             {d.instructions && <p className="break-words text-sm text-text-2">{d.instructions}</p>}
             {d.warnings.length > 0 && (
               <ul className="space-y-0.5">

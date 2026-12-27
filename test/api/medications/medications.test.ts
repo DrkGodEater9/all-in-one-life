@@ -31,6 +31,14 @@ const med = {
 const body = { name: "Amoxicilina", startDate: "2026-01-01", phases };
 
 describe("crear / editar", () => {
+  it("guarda 'cómo se toma' como texto, sin tocar la pauta", async () => {
+    prismaMock.medication.create.mockResolvedValue(med);
+    await post(CREATE, "/api/medications", { ...body, howToTake: "  3 veces a la semana " });
+    const { data } = prismaMock.medication.create.mock.calls[0][0];
+    expect(data.howToTake).toBe("3 veces a la semana");
+    expect(data.phases.map((p: { every: number }) => p.every)).toEqual([1, 2]);
+  });
+
   it("crea ordenando y quitando horas repetidas", async () => {
     prismaMock.medication.create.mockResolvedValue(med);
     const { status } = await post(CREATE, "/api/medications", body);
