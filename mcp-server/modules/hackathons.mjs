@@ -32,6 +32,13 @@ const fields = {
   pending: z.array(z.string()).optional().describe("Lista COMPLETA de pendientes (reemplaza la anterior)"),
   datesConfidence: CONFIDENCE.optional(),
   notes: z.string().optional(),
+  resultsAt: WHEN.optional().describe("Fecha en que anuncian los resultados"),
+  result: z.enum(["ganador", "finalista", "participe", "no_entregue"]).nullable().optional(),
+  projectUrl: z.string().optional().describe("Enlace al proyecto; cadena vacía para quitarlo"),
+  repoUrl: z.string().optional().describe("Enlace al repositorio; cadena vacía para quitarlo"),
+  demoUrl: z.string().optional().describe("Enlace a la demo; cadena vacía para quitarlo"),
+  teammates: z.string().optional().describe("Con quién participó"),
+  learnings: z.string().optional().describe("Qué aprendió"),
 };
 
 const DATE_KEYS = [
@@ -42,6 +49,7 @@ const DATE_KEYS = [
   "submissionDueAt",
   "finalsStartsAt",
   "finalsEndsAt",
+  "resultsAt",
 ];
 
 export function register(tool) {
@@ -60,7 +68,7 @@ export function register(tool) {
 
   tool(
     "next_hackathon_dates",
-    "Hackatones: próximos hitos con fecha (apertura/cierre de inscripción, inicio, fin, entrega, finales) de los hackatones activos, en orden cronológico, desde hoy.",
+    "Hackatones: próximos hitos con fecha (apertura/cierre de inscripción, inicio, fin, entrega, finales, resultados) de los hackatones activos (y resultados pendientes de los finalizados), en orden cronológico, desde hoy.",
     { days: z.number().int().positive().optional().describe("Solo hitos dentro de estos días; por defecto todos") },
     async ({ days }) => {
       const now = Date.now();
@@ -68,8 +76,8 @@ export function register(tool) {
       const all = await call("GET", "/hackathons");
       const events = [];
       for (const h of all) {
-        if (["finalizado", "descartado"].includes(h.status)) continue;
-        for (const key of DATE_KEYS) {
+        if (h.status === "descartado") continue;
+        for (const key of h.status === "finalizado" ? ["resultsAt"] : DATE_KEYS) {
           const at = h[key];
           if (at && Date.parse(at) >= now && Date.parse(at) <= limit) {
             events.push({ at, milestone: key, id: h.id, name: h.name, status: h.status, datesConfidence: h.datesConfidence });

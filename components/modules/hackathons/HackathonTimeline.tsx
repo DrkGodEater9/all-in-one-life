@@ -1,8 +1,9 @@
+import * as React from "react";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { Badge, Button, EmptyState } from "@/components/ui";
 import { HACKATHON_STATUS_LABEL, HACKATHON_STATUS_TONE, HACKATHON_TZ } from "./constants";
 import type { Hackathon } from "./types";
-import { daysUntil, relativeDays, upcomingAgenda, urgency } from "./utils";
+import { agenda, daysUntil, relativeDays, urgency, type AgendaWhen } from "./utils";
 
 const MONTH_FMT = new Intl.DateTimeFormat("es-CO", { timeZone: HACKATHON_TZ, month: "long", year: "numeric" });
 const DAY_FMT = new Intl.DateTimeFormat("es-CO", { timeZone: HACKATHON_TZ, day: "numeric" });
@@ -20,7 +21,9 @@ const DAY_TONE = {
   later: "border-border bg-surface-2 text-text",
 } as const;
 
-/** Todos los hitos que vienen, agrupados por mes: "qué se me viene". */
+const WHEN_LABEL: Record<AgendaWhen, string> = { upcoming: "Próximas", past: "Pasadas" };
+
+/** Hitos agrupados por mes: "qué se me viene" y "qué ya pasó". */
 export function HackathonTimeline({
   items,
   onOpen,
@@ -30,16 +33,36 @@ export function HackathonTimeline({
   onOpen: (h: Hackathon) => void;
   onClearFilters?: () => void;
 }) {
-  const agenda = upcomingAgenda(items);
+  const [choice, setChoice] = React.useState<AgendaWhen | null>(null);
+  const lists = { upcoming: agenda(items, "upcoming"), past: agenda(items, "past") };
+  // Sin elegir nada: lo que viene; si no viene nada, lo que ya pasó.
+  const when = choice ?? (lists.upcoming.length === 0 && lists.past.length > 0 ? "past" : "upcoming");
+  const rows = lists[when];
 
-  if (agenda.length === 0) {
-    return (
+  const toggle = (
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Qué fechas ver">
+      {(["upcoming", "past"] as const).map((w) => (
+        <Button
+          key={w}
+          variant={w === when ? "secondary" : "ghost"}
+          size="sm"
+          aria-pressed={w === when}
+          onClick={() => setChoice(w)}
+        >
+          {WHEN_LABEL[w]}
+          <span className="font-mono tabular-nums">{lists[w].length}</span>
+        </Button>
+      ))}
+    </div>
+  );
+
+  const empty = (
       <EmptyState
         icon={CalendarDays}
-        title="No hay fechas por venir"
+        title={when === "past" ? "No hay fechas pasadas" : "No hay fechas por venir"}
         description={
           onClearFilters
-            ? "Ningún hackatón de esta búsqueda tiene fechas futuras."
+            ? `Ningún hackatón de esta búsqueda tiene fechas ${when === "past" ? "pasadas" : "futuras"}.`
             : "Agrega fechas a tus hackatones para verlas aquí en orden."
         }
         action={
@@ -50,17 +73,18 @@ export function HackathonTimeline({
           ) : undefined
         }
       />
-    );
-  }
+  );
 
-  const groups = new Map<string, typeof agenda>();
-  for (const item of agenda) {
+  const groups = new Map<string, typeof rows>();
+  for (const item of rows) {
     const key = MONTH_FMT.format(new Date(item.iso));
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
 
   return (
     <div className="max-w-3xl space-y-6">
+      {toggle}
+      {rows.length === 0 ? empty : null}
       {[...groups].map(([month, rows]) => (
         <section key={month}>
           <h3 className="mb-2 text-sm font-medium text-text first-letter:uppercase">{month}</h3>
@@ -76,7 +100,7 @@ export function HackathonTimeline({
                     className="flex w-full items-center gap-3 rounded-lg border border-border bg-surface p-3 text-left transition-colors hover:border-accent/50"
                   >
                     <span
-                      className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border ${DAY_TONE[urgency(daysUntil(iso))]}`}
+                      className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border ${DAY_TONE[when === "past" ? "later" : urgency(daysUntil(iso))]}`}
                     >
                       <span className="font-mono text-lg leading-5 tabular-nums">{DAY_FMT.format(date)}</span>
                       <span className="text-[11px] uppercase">{WEEKDAY_FMT.format(date)}</span>

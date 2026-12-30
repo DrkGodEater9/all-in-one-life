@@ -27,11 +27,14 @@ import { cn } from "@/lib/utils";
 import {
   DATES_CONFIDENCE,
   DATES_CONFIDENCE_LABEL,
+  HACKATHON_RESULTS,
+  HACKATHON_RESULT_LABEL,
   HACKATHON_STATUSES,
   HACKATHON_STATUS_LABEL,
   MODALITIES,
   MODALITY_LABEL,
   type DatesConfidence,
+  type HackathonResult,
   type HackathonStatus,
   type Modality,
 } from "./constants";
@@ -46,7 +49,8 @@ type DateKey =
   | "endsAt"
   | "submissionDueAt"
   | "finalsStartsAt"
-  | "finalsEndsAt";
+  | "finalsEndsAt"
+  | "resultsAt";
 
 const DATE_FIELDS: [DateKey, string][] = [
   ["appliedAt", "Te inscribiste el"],
@@ -57,7 +61,11 @@ const DATE_FIELDS: [DateKey, string][] = [
   ["submissionDueAt", "Entrega del proyecto"],
   ["finalsStartsAt", "Inicio de finales"],
   ["finalsEndsAt", "Fin de finales"],
+  ["resultsAt", "Fecha de resultados"],
 ];
+
+/** El Select no admite valor vacío: "none" es "todavía sin registrar". */
+const NO_RESULT = "none";
 
 interface FormValues {
   name: string;
@@ -78,6 +86,12 @@ interface FormValues {
   answersSent: string;
   pending: string;
   notes: string;
+  result: HackathonResult | typeof NO_RESULT;
+  projectUrl: string;
+  repoUrl: string;
+  demoUrl: string;
+  teammates: string;
+  learnings: string;
 }
 
 function toForm(h: Hackathon | null): FormValues {
@@ -103,16 +117,27 @@ function toForm(h: Hackathon | null): FormValues {
     answersSent: h?.answersSent ?? "",
     pending: (h?.pending ?? []).join("\n"),
     notes: h?.notes ?? "",
+    result: h?.result ?? NO_RESULT,
+    projectUrl: h?.projectUrl ?? "",
+    repoUrl: h?.repoUrl ?? "",
+    demoUrl: h?.demoUrl ?? "",
+    teammates: h?.teammates ?? "",
+    learnings: h?.learnings ?? "",
   };
 }
 
-type ErrorKey = "name" | "url" | "signupUrl" | "pending";
+type ErrorKey = "name" | "url" | "signupUrl" | "pending" | "projectUrl" | "repoUrl" | "demoUrl";
+
+const WORK_URLS: ErrorKey[] = ["projectUrl", "repoUrl", "demoUrl"];
 
 const ERROR_FIELD: Record<ErrorKey, string> = {
   name: "hk-name",
   url: "hk-url",
   signupUrl: "hk-signup",
   pending: "hk-pending",
+  projectUrl: "hk-project",
+  repoUrl: "hk-repo",
+  demoUrl: "hk-demo",
 };
 
 /** "devpost.com/x" → "https://devpost.com/x"; lo demás se deja como está. */
@@ -144,6 +169,9 @@ function validate(v: FormValues): Partial<Record<ErrorKey, string>> {
     name: v.name.trim() ? undefined : "Escribe el nombre del hackatón",
     url: urlError(v.url),
     signupUrl: urlError(v.signupUrl),
+    projectUrl: urlError(v.projectUrl),
+    repoUrl: urlError(v.repoUrl),
+    demoUrl: urlError(v.demoUrl),
     pending:
       lines.length > 50
         ? `Máximo 50 pendientes (hay ${lines.length})`
@@ -158,6 +186,10 @@ const hasFinals = (v: FormValues) => Boolean(v.dates.finalsStartsAt || v.dates.f
 
 const hasExtras = (v: FormValues) =>
   [v.signupUrl, v.teamSize, v.theme, v.prizes, v.eligibility, v.answersSent, v.notes].some(Boolean);
+
+const hasWork = (v: FormValues) =>
+  v.status === "finalizado" ||
+  [v.projectUrl, v.repoUrl, v.demoUrl, v.teammates, v.learnings].some(Boolean);
 
 function Field({
   id,
@@ -223,6 +255,7 @@ export function HackathonDialog({
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [showFinals, setShowFinals] = React.useState(false);
   const [showExtras, setShowExtras] = React.useState(false);
+  const [showWork, setShowWork] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
@@ -232,6 +265,7 @@ export function HackathonDialog({
     setSaveError(null);
     setShowFinals(hasFinals(next));
     setShowExtras(hasExtras(next));
+    setShowWork(hasWork(next));
   }, [open, initial]);
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
@@ -248,6 +282,7 @@ export function HackathonDialog({
     const first = (Object.keys(ERROR_FIELD) as ErrorKey[]).find((k) => found[k]);
     if (first) {
       if (first === "signupUrl") setShowExtras(true);
+      if (WORK_URLS.includes(first)) setShowWork(true);
       // Espera a que la sección plegada exista antes de enfocar.
       setTimeout(() => document.getElementById(ERROR_FIELD[first])?.focus(), 0);
       return;
@@ -276,6 +311,12 @@ export function HackathonDialog({
         answersSent: values.answersSent.trim(),
         pending: splitLines(values.pending),
         notes: values.notes.trim(),
+        result: values.result === NO_RESULT ? null : values.result,
+        projectUrl: withScheme(values.projectUrl),
+        repoUrl: withScheme(values.repoUrl),
+        demoUrl: withScheme(values.demoUrl),
+        teammates: values.teammates.trim(),
+        learnings: values.learnings.trim(),
       };
       if (initial) await api.patch(`/hackathons/${initial.id}`, body);
       else await api.post("/hackathons", body);
@@ -375,8 +416,21 @@ export function HackathonDialog({
                   maxLength: 80,
                   placeholder: "Devpost, Luma, Kaggle…",
                 })}
-                {select("hk-status", "Estado", values.status, (v) => set("status", v), HACKATHON_STATUSES, HACKATHON_STATUS_LABEL)}
+                {select("hk-status", "Estado", values.status, (v) => {
+                  set("status", v);
+                  if (v === "finalizado") setShowWork(true);
+                }, HACKATHON_STATUSES, HACKATHON_STATUS_LABEL)}
                 {select("hk-modality", "Modalidad", values.modality, (v) => set("modality", v), MODALITIES, MODALITY_LABEL)}
+                {values.status === "finalizado"
+                  ? select<FormValues["result"]>(
+                      "hk-result",
+                      "Resultado",
+                      values.result,
+                      (v) => set("result", v),
+                      [NO_RESULT, ...HACKATHON_RESULTS],
+                      { [NO_RESULT]: "Sin registrar", ...HACKATHON_RESULT_LABEL }
+                    )
+                  : null}
               </div>
               {field("hk-location", "Lugar", "location", { maxLength: 200 })}
               <label className="flex min-h-10 items-center gap-2 text-sm text-text">
@@ -392,7 +446,7 @@ export function HackathonDialog({
               <legend className="mb-1 text-sm font-medium text-text">Fechas</legend>
               <p className="text-xs text-text-2">En hora de Bogotá. Deja vacías las que no conozcas.</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                {(["signupOpensAt", "signupClosesAt", "startsAt", "endsAt", "submissionDueAt"] as const).map(dateField)}
+                {(["signupOpensAt", "signupClosesAt", "startsAt", "endsAt", "submissionDueAt", "resultsAt"] as const).map(dateField)}
                 {select(
                   "hk-confidence",
                   "¿Qué tan seguras son?",
@@ -418,6 +472,36 @@ export function HackathonDialog({
                 {...invalid("pending")}
               />
             </Field>
+
+            <Section title="Lo que hice (opcional)" open={showWork} onToggle={() => setShowWork((v) => !v)}>
+              {(
+                [
+                  ["projectUrl", "Enlace al proyecto"],
+                  ["repoUrl", "Enlace al repositorio"],
+                  ["demoUrl", "Enlace a la demo"],
+                ] as const
+              ).map(([key, label]) => (
+                <React.Fragment key={key}>
+                  {field(ERROR_FIELD[key], label, key, {
+                    type: "url",
+                    inputMode: "url",
+                    maxLength: 500,
+                    placeholder: "https://…",
+                    ...invalid(key),
+                  })}
+                </React.Fragment>
+              ))}
+              {field("hk-teammates", "Con quién participé", "teammates", { maxLength: 500 })}
+              <Field id="hk-learnings" label="Qué aprendí">
+                <Textarea
+                  id="hk-learnings"
+                  rows={3}
+                  maxLength={5000}
+                  value={values.learnings}
+                  onChange={(e) => set("learnings", e.target.value)}
+                />
+              </Field>
+            </Section>
 
             <Section title="Más detalles (opcional)" open={showExtras} onToggle={() => setShowExtras((v) => !v)}>
               {field("hk-signup", "Enlace de inscripción", "signupUrl", {

@@ -36,6 +36,7 @@ import {
   DEFAULT_FILTERS,
   filterHackathons,
   hasActiveFilters,
+  timelineHackathons,
   type Filters,
   type SortKey,
 } from "./utils";
@@ -154,6 +155,12 @@ export function HackathonsClient() {
       value: active.filter((h) => h.pending.length > 0).length,
       on: filters.onlyPending,
       go: () => setFilters({ ...DEFAULT_FILTERS, onlyPending: true }),
+    },
+    {
+      label: "Finalizados",
+      value: items.filter((h) => h.status === "finalizado").length,
+      on: filters.status === "finalizado",
+      go: () => setFilters({ ...DEFAULT_FILTERS, status: "finalizado" }),
     },
   ];
 
@@ -375,9 +382,11 @@ export function HackathonsClient() {
 
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-xs text-text-3" aria-live="polite">
-                {filtered
-                  ? `${visible.length} de ${items.length} hackatones`
-                  : `${visible.length} ${visible.length === 1 ? "hackatón activo" : "hackatones activos"}`}
+                {tab === "timeline" && filters.status === "active"
+                  ? "Fechas de tus hackatones activos y finalizados"
+                  : filtered
+                    ? `${visible.length} de ${items.length} hackatones`
+                    : `${visible.length} ${visible.length === 1 ? "hackatón activo" : "hackatones activos"}`}
               </p>
               {chips.map((c, i) => (
                 <button
@@ -452,7 +461,7 @@ export function HackathonsClient() {
               emptyFirstUse
             ) : (
               <HackathonTimeline
-                items={visible}
+                items={timelineHackathons(items, filters)}
                 onOpen={openDialog}
                 onClearFilters={filtered ? clearFilters : undefined}
               />

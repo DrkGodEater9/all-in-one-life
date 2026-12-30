@@ -37,6 +37,23 @@ export const MODALITY_LABEL: Record<Modality, string> = {
   hibrida: "Híbrida",
 };
 
+export const HACKATHON_RESULTS = ["ganador", "finalista", "participe", "no_entregue"] as const;
+export type HackathonResult = (typeof HACKATHON_RESULTS)[number];
+
+export const HACKATHON_RESULT_LABEL: Record<HackathonResult, string> = {
+  ganador: "Ganador",
+  finalista: "Finalista",
+  participe: "Participé",
+  no_entregue: "No entregué",
+};
+
+export const HACKATHON_RESULT_TONE: Record<HackathonResult, BadgeTone> = {
+  ganador: "success",
+  finalista: "default",
+  participe: "neutral",
+  no_entregue: "warning",
+};
+
 export const DATES_CONFIDENCE = ["confirmada", "estimada", "incierta"] as const;
 export type DatesConfidence = (typeof DATES_CONFIDENCE)[number];
 

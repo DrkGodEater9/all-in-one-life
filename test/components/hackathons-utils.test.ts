@@ -63,7 +63,8 @@ import {
   eventProgress,
   filterHackathons,
   hasActiveFilters,
-  upcomingAgenda,
+  agenda,
+  timelineHackathons,
   urgency,
 } from "@/components/modules/hackathons/utils";
 
@@ -115,10 +116,21 @@ describe("progreso y agenda", () => {
   it("la agenda junta hitos futuros de todos en orden", () => {
     const a = hk({ id: 1, name: "A", startsAt: "2027-01-10", endsAt: "2026-01-01" });
     const b = hk({ id: 2, name: "B", signupClosesAt: "2026-12-20" });
-    expect(upcomingAgenda([a, b], NOW).map((x) => `${x.hackathon.name}:${x.label}`)).toEqual([
-      "B:Cierra inscripción",
-      "A:Inicio",
-    ]);
+    const names = (when: "upcoming" | "past") =>
+      agenda([a, b], when, NOW).map((x) => `${x.hackathon.name}:${x.label}`);
+    expect(names("upcoming")).toEqual(["B:Cierra inscripción", "A:Inicio"]);
+    expect(names("past")).toEqual(["A:Fin"]);
+  });
+  it("las fechas pasadas van de la más reciente a la más antigua, con resultados", () => {
+    const h = hk({ name: "F", status: "finalizado", startsAt: "2026-10-01", resultsAt: "2026-11-01" });
+    expect(agenda([h], "past", NOW).map((x) => x.label)).toEqual(["Resultados", "Inicio"]);
+  });
+  it("la cronología incluye finalizados por defecto, pero no descartados", () => {
+    const list = [hk({ id: 1, name: "A" }), hk({ id: 2, name: "F", status: "finalizado" }), hk({ id: 3, name: "D", status: "descartado" })];
+    const ids = (status: "active" | "descartado") =>
+      timelineHackathons(list, { ...DEFAULT_FILTERS, status }, NOW).map((h) => h.id).sort();
+    expect(ids("active")).toEqual([1, 2]);
+    expect(ids("descartado")).toEqual([3]);
   });
 });
 

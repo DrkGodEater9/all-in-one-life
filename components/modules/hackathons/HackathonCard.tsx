@@ -21,6 +21,8 @@ import {
 import { cn } from "@/lib/utils";
 import {
   DATES_CONFIDENCE_LABEL,
+  HACKATHON_RESULT_LABEL,
+  HACKATHON_RESULT_TONE,
   HACKATHON_STATUS_LABEL,
   HACKATHON_STATUS_TONE,
   MODALITY_LABEL,
@@ -86,6 +88,12 @@ export function HackathonCard({
   const progress = eventProgress(h);
   const dated = MILESTONES.filter(([key]) => h[key]);
   const signupLink = h.signupUrl && h.signupUrl !== h.url ? h.signupUrl : null;
+  const result = h.status === "finalizado" ? h.result : null;
+  const projectLinks = [
+    { label: "Proyecto", href: h.projectUrl },
+    { label: "Repositorio", href: h.repoUrl },
+    { label: "Demo", href: h.demoUrl },
+  ].filter((l): l is { label: string; href: string } => Boolean(l.href));
   const hasDetails = Boolean(
     dated.length ||
       h.theme ||
@@ -95,6 +103,9 @@ export function HackathonCard({
       h.appliedAt ||
       h.answersSent ||
       h.notes ||
+      h.teammates ||
+      h.learnings ||
+      projectLinks.length ||
       signupLink
   );
   const meta = [h.organizer, h.platform, MODALITY_LABEL[h.modality], h.location]
@@ -122,6 +133,9 @@ export function HackathonCard({
           <p className="mt-0.5 break-words text-xs text-text-2">{meta}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Badge variant={HACKATHON_STATUS_TONE[h.status]}>{HACKATHON_STATUS_LABEL[h.status]}</Badge>
+            {result ? (
+              <Badge variant={HACKATHON_RESULT_TONE[result]}>{HACKATHON_RESULT_LABEL[result]}</Badge>
+            ) : null}
             {h.applied && h.status !== "inscrito" ? (
               <Badge variant="success">
                 <Check /> Ya inscrito
@@ -189,6 +203,12 @@ export function HackathonCard({
         <p className="text-xs text-text-3">No quedan fechas por venir.</p>
       ) : null}
 
+      {h.status === "finalizado" && !h.result ? (
+        <Button variant="outline" size="sm" className="self-start" onClick={onEdit}>
+          Registrar resultado
+        </Button>
+      ) : null}
+
       {h.pending.length > 0 ? (
         <section aria-label="Pendientes">
           <h4 className="mb-1 text-xs font-medium text-text">Pendientes ({h.pending.length})</h4>
@@ -244,6 +264,8 @@ export function HackathonCard({
             </ol>
           ) : null}
           <dl className="space-y-2">
+            {h.teammates ? <Detail label="Con quién participé">{h.teammates}</Detail> : null}
+            {h.learnings ? <Detail label="Qué aprendí">{h.learnings}</Detail> : null}
             {h.theme ? <Detail label="Temática">{h.theme}</Detail> : null}
             {h.prizes ? <Detail label="Premios">{h.prizes}</Detail> : null}
             {h.teamSize ? <Detail label="Tamaño de equipo">{h.teamSize}</Detail> : null}
@@ -252,6 +274,22 @@ export function HackathonCard({
             {h.answersSent ? <Detail label="Respuestas enviadas">{h.answersSent}</Detail> : null}
             {h.notes ? <Detail label="Notas">{h.notes}</Detail> : null}
           </dl>
+          {projectLinks.length > 0 ? (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
+              {projectLinks.map((l) => (
+                <li key={l.label}>
+                  <a
+                    className="inline-flex items-center gap-1 py-1 text-xs text-accent hover:underline [@media(pointer:coarse)]:min-h-10"
+                    href={l.href}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink className="h-3 w-3" /> {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {signupLink ? (
             <a
               className="inline-flex items-center gap-1 py-1 text-xs text-accent hover:underline"

@@ -684,6 +684,13 @@ model Hackathon {
   submissionDueAt     DateTime?
   finalsStartsAt      DateTime?
   finalsEndsAt        DateTime?
+  resultsAt           DateTime? // cuándo anuncian los resultados
+  result              String?   // 'ganador' | 'finalista' | 'participe' | 'no_entregue'
+  projectUrl          String?
+  repoUrl             String?
+  demoUrl             String?
+  teammates           String?
+  learnings           String?
   teamSize            String?
   theme               String?
   prizes              String?

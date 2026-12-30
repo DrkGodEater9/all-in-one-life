@@ -1,4 +1,4 @@
-import type { DatesConfidence, HackathonStatus, Modality } from "./constants";
+import type { DatesConfidence, HackathonResult, HackathonStatus, Modality } from "./constants";
 
 /** Las fechas viajan como ISO 8601 UTC (o null si no se sabe). */
 export interface Hackathon {
@@ -21,6 +21,13 @@ export interface Hackathon {
   submissionDueAt: string | null;
   finalsStartsAt: string | null;
   finalsEndsAt: string | null;
+  resultsAt: string | null;
+  result: HackathonResult | null;
+  projectUrl: string | null;
+  repoUrl: string | null;
+  demoUrl: string | null;
+  teammates: string | null;
+  learnings: string | null;
   teamSize: string | null;
   theme: string | null;
   prizes: string | null;

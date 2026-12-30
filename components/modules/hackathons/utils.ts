@@ -113,6 +113,7 @@ export const MILESTONES = [
   ["submissionDueAt", "Entrega del proyecto"],
   ["finalsStartsAt", "Inicio de finales"],
   ["finalsEndsAt", "Fin de finales"],
+  ["resultsAt", "Resultados"],
 ] as const satisfies readonly (readonly [keyof Hackathon, string])[];
 
 export const ARCHIVED = new Set(["finalizado", "descartado"]);
@@ -178,7 +179,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 function matchesSearch(h: Hackathon, q: string): boolean {
   const haystack = fold(
-    [h.name, h.organizer, h.platform, h.location, h.theme, h.prizes, h.notes, ...h.pending]
+    [h.name, h.organizer, h.platform, h.location, h.theme, h.prizes, h.notes, h.teammates, h.learnings, ...h.pending]
       .filter(Boolean)
       .join(" ")
   );
@@ -251,15 +252,30 @@ export interface AgendaItem {
   hackathon: Hackathon;
 }
 
-/** Todos los hitos que aún no pasan, en orden cronológico (para la Cronología). */
-export function upcomingAgenda(list: Hackathon[], now: Date = new Date()): AgendaItem[] {
+export type AgendaWhen = "upcoming" | "past";
+
+/**
+ * Qué hackatones entran en la Cronología. Con el filtro por defecto ("Activos")
+ * también van los finalizados: sus fechas pasadas y sus resultados pendientes
+ * son parte de la historia. Los descartados solo si se filtran a propósito.
+ */
+export function timelineHackathons(list: Hackathon[], f: Filters, now: Date = new Date()): Hackathon[] {
+  if (f.status !== "active") return filterHackathons(list, f, now);
+  return filterHackathons(list, { ...f, status: "all" }, now).filter((h) => h.status !== "descartado");
+}
+
+/**
+ * Hitos de la Cronología: los que vienen (hoy cuenta), del más cercano al más
+ * lejano, o los que ya pasaron, del más reciente al más antiguo.
+ */
+export function agenda(list: Hackathon[], when: AgendaWhen, now: Date = new Date()): AgendaItem[] {
+  const past = when === "past";
   const items: AgendaItem[] = [];
   for (const h of list) {
-    if (ARCHIVED.has(h.status)) continue;
     for (const [key, label] of MILESTONES) {
       const iso = h[key];
-      if (iso && daysUntil(iso, now) >= 0) items.push({ iso, label, hackathon: h });
+      if (iso && daysUntil(iso, now) < 0 === past) items.push({ iso, label, hackathon: h });
     }
   }
-  return items.sort((a, b) => Date.parse(a.iso) - Date.parse(b.iso));
+  return items.sort((a, b) => (past ? -1 : 1) * (Date.parse(a.iso) - Date.parse(b.iso)));
 }

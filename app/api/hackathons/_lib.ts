@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Hackathon, Prisma } from "@prisma/client";
 import {
   DATES_CONFIDENCE,
+  HACKATHON_RESULTS,
   HACKATHON_STATUSES,
   MODALITIES,
 } from "@/components/modules/hackathons/constants";
@@ -61,6 +62,13 @@ export const hackathonBodySchema = z.object({
   pending: z.array(z.string().trim().min(1).max(300)).max(50).optional(),
   datesConfidence: z.enum(DATES_CONFIDENCE).optional(),
   notes: text(5000),
+  resultsAt: nullableInstant,
+  result: z.enum(HACKATHON_RESULTS).nullable().optional(),
+  projectUrl: link,
+  repoUrl: link,
+  demoUrl: link,
+  teammates: text(500),
+  learnings: text(5000),
 });
 
 export const hackathonFiltersSchema = z.object({
@@ -76,7 +84,8 @@ const FIELDS = [
   "slug", "organizer", "location", "url", "signupUrl", "platform", "appliedAt",
   "signupOpensAt", "signupClosesAt", "startsAt", "endsAt", "submissionDueAt",
   "finalsStartsAt", "finalsEndsAt", "teamSize", "theme", "prizes", "eligibility",
-  "answersSent", "notes",
+  "answersSent", "notes", "resultsAt", "result", "projectUrl", "repoUrl", "demoUrl",
+  "teammates", "learnings",
 ] as const;
 
 /** Campos opcionales presentes en el body, listos para Prisma (create y update). */
